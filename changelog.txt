@@ -1,5 +1,11 @@
-ScrapeLock – Content & AI Bot Protection: changelog of 3.12.10 and earlier.
+ScrapeLock – Content & AI Bot Protection: changelog of 3.12.11 and earlier.
 The changes of later versions are in readme.txt.
+
+= 3.12.11 =
+* Fix: host malware scanners (for example SiteGround's Site Scanner) flagged ScrapeLock's files and could quarantine them. ScrapeLock no longer writes any PHP file while the site runs: the check of "PHP in the uploads folder" asks the server for an address that does not exist instead of writing a test file there, and the temporary copies of wp-config.php and of the early check are no longer .php files. The lines in wp-config.php and the early check's file in mu-plugins are plain, commented loaders of the plugin's own files.
+* Lockdown: the guard in mu-plugins is now a fixed file shipped with the plugin (the same on every site), and Lockdown keeps its data in JSON files, with the copy of the protected settings encrypted. Sites on 3.12.10 are converted automatically on the update; a locked site stays locked.
+* The lists of attack patterns (web shell names, injection patterns, probe addresses) no longer read as malware to these scanners, and match exactly the same requests as before. With "Block technology profilers" on, the server rules and the pre-cache check's data no longer spell out a security company's name that scanners take for a phishing kit (the same bots are blocked); if you copied ScrapeLock's server rules by hand, the Server rules tab tells you when to copy them again.
+* A visitor's request is unchanged: with APCu or Redis still no file access and no query of ScrapeLock.
 
 = 3.12.10 =
 * Fix: when WP-CLI ran as root (`--allow-root`) and a change turned on the pre-cache check or the early check, ScrapeLock rewrote wp-config.php (new file, then rename) as root:root with root's mode; PHP-FPM could no longer read it ("Failed opening required wp-config.php") and the site went down. Every file ScrapeLock rewrites now keeps its owner, group and permissions (wp-config.php, the mu-plugin, .htaccess, the Seal and Lockdown files, the server rules), and a file or folder it creates as root (mu-plugins/scrapelock-early.php, uploads/scrapelock/*, logs, caches) is given to the owner of the WordPress folder (0644 files, 0755 folders). The pre-cache check's cleanup, run as root, also hands back the data files 3.12.9 left to root.

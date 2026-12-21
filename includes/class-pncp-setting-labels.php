@@ -76,6 +76,10 @@ final class PNCP_Setting_Labels {
 			'bunny_strikes'           => __( 'Count IPs that are too fast at the CDN toward a temporary block', 'scrapelock' ),
 			'cdn_only'                => __( 'Only through the CDN: refuse (403) requests that do not bring the secret', 'scrapelock' ),
 			'cdn_secret'              => __( 'CDN shared secret (optional):', 'scrapelock' ),
+			// 3.14.0 challenge.
+			'challenge'               => __( 'Challenge suspicious visitors', 'scrapelock' ),
+			'challenge_level'         => __( 'Challenge level', 'scrapelock' ),
+			'challenge_exclude'       => __( 'Paths never challenged (one per line, * means “anything”):', 'scrapelock' ),
 			'content_paths'           => __( 'Content addresses: path prefixes of pages that other plugins show, one per line, e.g. /hub/space/', 'scrapelock' ),
 			'content_signal'          => __( 'Content Signals in robots.txt: search yes, AI training no', 'scrapelock' ),
 			'copy_mode'               => __( 'When someone copies', 'scrapelock' ),

@@ -227,6 +227,8 @@ final class PNCP_Settings_Io {
 				return __( 'Before allowing a User-Agent from the Traffic tab', 'scrapelock' );
 			case 'traffic_start':
 				return __( 'Before “Start collecting” on the Traffic tab', 'scrapelock' );
+			case 'wordfence': // 3.14.0 wordfence: PNCP_Compat_Wordfence.
+				return 'restore' === $what ? __( 'Before taking the sign-in limits back from Wordfence', 'scrapelock' ) : __( 'Before letting Wordfence handle the sign-in limits', 'scrapelock' );
 			case 'cli':
 				/* translators: %s: WP-CLI command */
 				return sprintf( __( 'Before “wp scrapelock settings %s”', 'scrapelock' ), $what );

@@ -1,0 +1,21 @@
+/* ScrapeLock Sites (3.14.0). */
+.pncp-hub-totals { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.pncp-hub-total { background: #fff; border: 1px solid #c3c4c7; border-left-width: 4px; padding: 8px 12px; min-width: 110px; }
+.pncp-hub-total strong { display: block; font-size: 20px; line-height: 1.3; }
+.pncp-hub-total.pncp-hub-ok { border-left-color: #00a32a; }
+.pncp-hub-total.pncp-hub-warn { border-left-color: #dba617; }
+.pncp-hub-total.pncp-hub-bad { border-left-color: #d63638; }
+.pncp-hub-total.pncp-hub-sites, .pncp-hub-total.pncp-hub-blocked { border-left-color: #2271b1; }
+.pncp-hub-table td { vertical-align: top; }
+.pncp-hub-row { border-left: 4px solid #c3c4c7; }
+.pncp-hub-row.pncp-hub-ok { border-left-color: #00a32a; }
+.pncp-hub-row.pncp-hub-warn { border-left-color: #dba617; }
+.pncp-hub-row.pncp-hub-bad { border-left-color: #d63638; }
+.pncp-hub-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #dcdcde; font-weight: 600; }
+.pncp-hub-ok .pncp-hub-badge { background: #d1f0d9; color: #005c12; }
+.pncp-hub-warn .pncp-hub-badge { background: #fcf0c3; color: #614a00; }
+.pncp-hub-bad .pncp-hub-badge { background: #facfd2; color: #8a1f11; }
+.pncp-hub-problems { margin: 0 0 4px 16px; list-style: disc; }
+.pncp-hub-busy { opacity: .6; }
+.pncp-hub-inline { display: inline-block; margin: 0 4px 4px 0; }
+.pncp-hub-actions .pncp-hub-inline { display: block; }

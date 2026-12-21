@@ -2060,7 +2060,8 @@ final class PNCP_Admin_Traffic {
 			/* translators: %s: company, e.g. Anthropic or Cloudflare */
 			$out[] = '<span class="pncp-badge">' . esc_html( sprintf( __( 'Official %s address', 'scrapelock' ), $owner ) ) . '</span>';
 		}
-		return implode( ' ', $out );
+		$out[] = trim( PNCP_Asn_Admin::ip_note( $ip ) ); // 3.14.0 asn: the hosting provider's network, '' when none.
+		return implode( ' ', array_filter( $out ) );
 	}
 
 	/**

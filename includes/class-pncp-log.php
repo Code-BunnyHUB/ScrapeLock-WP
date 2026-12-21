@@ -343,6 +343,9 @@ final class PNCP_Log {
 			'blocked_ref'     => __( 'Referrer in the always-blocked list', 'scrapelock' ),
 			'trap'            => __( 'Bot trap', 'scrapelock' ),
 			'probe'           => __( 'Scanner probe (.env, .git, backups…)', 'scrapelock' ), // 3.5: "Ban scanners on their first probe".
+			// 3.14.0 challenge: the challenge page shown instead of the content (429), an answer refused (403).
+			'challenge'       => __( 'Challenge page shown (suspicious client)', 'scrapelock' ),
+			'challenge_fail'  => __( 'Challenge page: answer refused', 'scrapelock' ),
 			'ban'             => __( 'New temporary block', 'scrapelock' ),
 			'manual'          => __( 'Blocked by hand', 'scrapelock' ),
 			'banned'          => __( 'Request from a blocked IP', 'scrapelock' ),
@@ -367,6 +370,12 @@ final class PNCP_Log {
 			'edge_rate'       => __( 'Too fast at Bunny CDN (seen in its logs)', 'scrapelock' ),
 			// 3.13.0: the login lock at Bunny, applied by WordPress too (PNCP_Bunny::origin_login_gate()).
 			'edge_login'      => __( 'wp-login.php is locked at Bunny CDN for this IP', 'scrapelock' ),
+			// 3.14.0 paycrawl: an AI crawler answered with HTTP 402 and the licensing terms (PNCP_Paycrawl).
+			'paycrawl'        => __( 'Asked to license (HTTP 402)', 'scrapelock' ),
+			// 3.14.0 webbotauth: a verified signed AI agent (PNCP_Webbotauth), blocked by its policy.
+			'signed_agent'    => __( 'Signed AI agent (verified), blocked by its policy', 'scrapelock' ),
+			'signed_agent_ai' => __( 'Signed AI agent (verified), blocked as an AI bot', 'scrapelock' ),
+			'asn'             => __( 'Hosting provider\'s network (ASN list)', 'scrapelock' ), // 3.14.0 asn.
 		);
 	}
 

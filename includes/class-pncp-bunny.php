@@ -190,6 +190,9 @@ final class PNCP_Bunny {
 		add_action( 'update_option_' . PNCP_OPTION, array( __CLASS__, 'settings_changed' ), 20, 2 );
 		add_filter( 'pre_update_option_' . PNCP_OPTION, array( __CLASS__, 'guard_login_allow' ), 20, 2 ); // 3.9.1.
 		add_action( 'update_option_' . PNCP_Edge::CONFIG, array( __CLASS__, 'edge_config_changed' ), 10, 2 );
+		// 3.14.0: the connection check and Bunny Shield (their classes load only when these run, never for a visitor).
+		add_action( 'admin_post_pncp_bunny_check', array( 'PNCP_Bunny_Check', 'handle' ) );
+		add_action( self::CRON, array( 'PNCP_Bunny_Shield', 'cron' ), 20, 0 );
 	}
 
 	/**
@@ -331,7 +334,7 @@ final class PNCP_Bunny {
 			return false;
 		}
 		$s = PNCP_Options::get();
-		return ( self::settings()['import'] && ! empty( $s['enabled'] ) ) || (bool) self::rules();
+		return ( self::settings()['import'] && ! empty( $s['enabled'] ) ) || (bool) self::rules() || PNCP_Bunny_Shield::wanted(); // 3.14.0: Shield.
 	}
 
 	/**
@@ -519,16 +522,18 @@ final class PNCP_Bunny {
 			$args['headers']['Content-Type'] = 'application/json';
 			$args['body']                    = (string) wp_json_encode( $body );
 		}
-		$response = wp_remote_request( $url, $args );
+		// 3.14.0: a timeout, a refused connection, Bunny's 5xx or 429 on a read is tried again after a short pause,
+		// only in cron and WP-CLI (never while a visitor or an administrator waits); see PNCP_Bunny_Check::retry().
+		$attempt = 0;
+		do {
+			$response = wp_remote_request( $url, $args );
+			$code     = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+		} while ( PNCP_Bunny_Check::retry( $method, $response, $code, ++$attempt, (int) $args['timeout'] ) );
 		if ( is_wp_error( $response ) ) {
-			/* translators: %s: error message */
-			$out['message'] = sprintf( __( 'Bunny could not be reached: %s', 'scrapelock' ), self::redact( substr( sanitize_text_field( $response->get_error_message() ), 0, 200 ), $c['token'] ) );
-			if ( 'http_request_not_executed' === $response->get_error_code() ) {
-				$out['message'] .= ' ' . __( 'WordPress blocks requests to other sites on this server (WP_HTTP_BLOCK_EXTERNAL): add api.bunny.net and logging.bunnycdn.com to WP_ACCESSIBLE_HOSTS.', 'scrapelock' );
-			}
+			// 3.14.0: the reason in plain words (timeout, DNS, TLS, blocked by WordPress), the key never in it.
+			$out['message'] = PNCP_Bunny_Check::transport_text( (string) $response->get_error_code(), self::redact( substr( sanitize_text_field( $response->get_error_message() ), 0, 200 ), $c['token'] ), (int) $args['timeout'] );
 			return $out;
 		}
-		$code             = (int) wp_remote_retrieve_response_code( $response );
 		$text             = (string) wp_remote_retrieve_body( $response );
 		$out['code']      = $code;
 		$out['body']      = $raw ? $text : '';
@@ -541,27 +546,27 @@ final class PNCP_Bunny {
 		}
 		$detail = isset( $out['json']['Message'] ) && is_scalar( $out['json']['Message'] ) ? (string) $out['json']['Message'] : '';
 		$detail = self::redact( substr( sanitize_text_field( $detail ), 0, 200 ), $c['token'] );
-		if ( 401 === $code || 403 === $code ) {
-			$out['status']  = 'denied';
-			$out['message'] = __( 'Bunny refused the API key. Use the API key from Account settings → API in the bunny.net dashboard.', 'scrapelock' );
-		} elseif ( 404 === $code ) {
-			$out['status']  = 'missing';
-			$out['message'] = __( 'Bunny does not know this address (pull zone, rule or log).', 'scrapelock' );
-		} elseif ( 429 === $code ) {
-			$out['status']  = 'wait';
-			$out['message'] = __( 'Bunny asked to slow down; ScrapeLock will continue in a few minutes.', 'scrapelock' );
-		} elseif ( $code >= 500 ) {
-			/* translators: %d: HTTP status code */
-			$out['message'] = sprintf( __( 'Bunny answered with an error (HTTP %d); ScrapeLock will try again later.', 'scrapelock' ), $code );
-		} else {
-			$out['status'] = 'refused';
-			/* translators: %d: HTTP status code */
-			$out['message'] = sprintf( __( 'Bunny did not accept the request (HTTP %d).', 'scrapelock' ), $code );
-		}
-		if ( '' !== $detail ) {
-			$out['message'] .= ' (' . $detail . ')';
-		}
+		// 3.14.0: the HTTP status in plain words, with what to do (PNCP_Bunny_Check::status_text()); the statuses
+		// (denied, missing, wait, error, refused) are those of 3.13.0.
+		$explained      = PNCP_Bunny_Check::status_text( $code, $detail );
+		$out['status']  = $explained['status'];
+		$out['message'] = $explained['message'];
 		return $out;
+	}
+
+	/**
+	 * 3.14.0: one call to Bunny's API ({api} + path) for the connection check and the Shield adapter, with the
+	 * same budget, retries, error texts and redaction as every other call here. Never on a visitor's request.
+	 *
+	 * @param array{zone:string, token:string} $c       Credentials.
+	 * @param string                           $method  Method.
+	 * @param string                           $path    Path from the API's root, starting with "/".
+	 * @param array<string, mixed>|null        $body    JSON body.
+	 * @param array<string, mixed>             $options See call().
+	 * @return array{status:string, code:int, json:array<mixed>, body:string, message:string, truncated:bool}
+	 */
+	public static function api( $c, $method, $path, $body = null, $options = array() ) {
+		return self::call( $c, $method, self::base( 'api' ) . '/' . ltrim( (string) $path, '/' ), $body, $options );
 	}
 
 	/**
@@ -1567,6 +1572,7 @@ final class PNCP_Bunny {
 		// 3.13.0: the rule that sends the CDN secret stays: server rules for "Only through the CDN" (Nginx, Apache)
 		// keep refusing every request without it, plugin or not. Deleting the plugin removes it.
 		self::remove_all( 15, true );
+		PNCP_Bunny_Shield::remove_all(); // 3.14.0: what ScrapeLock made in Bunny Shield.
 		wp_clear_scheduled_hook( self::CRON );
 		wp_clear_scheduled_hook( self::PURGE_EVENT );
 	}
@@ -1576,9 +1582,10 @@ final class PNCP_Bunny {
 	 */
 	public static function uninstall() {
 		self::remove_all( 15 );
+		PNCP_Bunny_Shield::remove_all(); // 3.14.0.
 		wp_clear_scheduled_hook( self::CRON );
 		wp_clear_scheduled_hook( self::PURGE_EVENT );
-		foreach ( array( self::CONFIG, self::STATE, self::RULES, self::CALLS, self::PURGE, self::LOGIN_ADMIN_IP, 'pncp_bunny_import_on' ) as $option ) {
+		foreach ( array( self::CONFIG, self::STATE, self::RULES, self::CALLS, self::PURGE, self::LOGIN_ADMIN_IP, 'pncp_bunny_import_on', 'pncp_bunny_check', 'pncp_bunny_backoff', 'pncp_bunny_shield' ) as $option ) {
 			delete_option( $option );
 		}
 	}
@@ -3004,6 +3011,9 @@ final class PNCP_Bunny {
 			self::maybe_schedule();
 			return $result;
 		}
+		if ( wp_doing_cron() && PNCP_Bunny_Check::backing_off() ) {
+			return $result; // 3.14.0: Bunny failed several runs in a row: cron waits longer before it asks again.
+		}
 		if ( ! PNCP_Log::cache_add( 'pncp_bunny_lock', time(), 5 * MINUTE_IN_SECONDS ) ) {
 			$result['error'] = __( 'Another import is running.', 'scrapelock' );
 			return $result;
@@ -3011,6 +3021,7 @@ final class PNCP_Bunny {
 		$end  = self::deadline();
 		$end  = $max > 0 ? min( $end, microtime( true ) + (int) $max ) : $end;
 		$zone = self::pull_zone( $c );
+		PNCP_Bunny_Check::note_run( $zone ); // 3.14.0: the backoff of the next cron runs.
 		if ( 'ok' === $zone['status'] ) {
 			$logging = self::bunny_logging_check( $zone['json'] );
 			self::sync_rules( $zone['json'], $end );
@@ -5161,6 +5172,8 @@ final class PNCP_Bunny {
 			self::render_rules( $locked );
 			self::render_secret( $locked );
 			self::render_presets( $locked );
+			PNCP_Bunny_Check::render( $locked ); // 3.14.0: the connection check.
+			PNCP_Bunny_Shield::render( $locked ); // 3.14.0: Bunny Shield (experimental, off by default).
 			// 3.13.0: Bunny must not keep ScrapeLock's refusals in its cache.
 			echo PNCP_Admin_Fields::para( __( 'Do not let Bunny cache refusals.', 'scrapelock' ), __( 'In the pull zone\'s Caching settings, make sure Bunny does not cache error responses (403, 429 and the human check page): otherwise one refused bot can make Bunny serve the refusal to every visitor of that page for as long as it keeps it. ScrapeLock sends these answers with “Cache-Control: no-store”; a cache time forced at Bunny (“Override Cache Time”) or an Edge Rule that caches every status overrides that.', 'scrapelock' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PNCP_Admin_Fields.
 			?>
@@ -5553,6 +5566,15 @@ final class PNCP_Bunny {
 		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
 		if ( ! in_array( $format, array( 'table', 'json', 'csv', 'yaml', 'count' ), true ) ) {
 			WP_CLI::error( __( 'Unknown --format. Use: table, json, csv, yaml or count.', 'scrapelock' ) );
+		}
+		if ( 'check' === $sub || 'shield' === $sub ) {
+			// 3.14.0: wp scrapelock bunny check | shield <…> (also without a connection: they say so).
+			if ( 'check' === $sub ) {
+				PNCP_Bunny_Check::cli( $args, $assoc_args );
+			} else {
+				PNCP_Bunny_Shield::cli( $args, $assoc_args );
+			}
+			return;
 		}
 		if ( 'parse' !== $sub && null === self::credentials() ) {
 			WP_CLI::error( __( 'Bunny CDN is not connected.', 'scrapelock' ) );

@@ -166,6 +166,23 @@ final class PNCP_Bots {
 	private static $dry = null;
 
 	/**
+	 * 3.14.0 challenge: why the last real request that check() let through passed (pass(); '' = none yet), for
+	 * PNCP_Challenge::guard(): only an ordinary visitor ('passed') can get the challenge page.
+	 *
+	 * @var string
+	 */
+	public static $passed = '';
+
+	/**
+	 * 3.14.0 review fix: the last real request that check() let through was vouched for (a signed agent whose
+	 * signature verified, or a Pay per crawl "allow" / token crawler): never the challenge page
+	 * (PNCP_Challenge::applies()).
+	 *
+	 * @var bool
+	 */
+	public static $vouched = false;
+
+	/**
 	 * 3.5: seconds after a first trap hit or probe in which another one of the same IP key is part of the same
 	 * first burst (first_ban_claim(); PNCP_Precheck_Runtime::BURST for the pre-cache check).
 	 */
@@ -266,8 +283,10 @@ final class PNCP_Bots {
 		}
 		$verdict = self::check( is_search() ? 'search' : 'page' );
 		if ( $verdict ) {
+			PNCP_Challenge::instead( $verdict ); // 3.14.0 challenge: over the human check's limit, the challenge page (exits).
 			self::die_html( $verdict['code'] );
 		}
+		PNCP_Challenge::guard( self::$passed ); // 3.14.0 challenge: a suspicious client gets the challenge page (exits).
 	}
 
 	/**
@@ -698,6 +717,9 @@ final class PNCP_Bots {
 	 */
 	public static function check( $context, $count = true, $cart = '', $cost = 1, $member = false ) {
 		$s = PNCP_Options::get();
+		if ( null === self::$dry ) {
+			self::$vouched = false; // 3.14.0 review fix.
+		}
 		// No exemption for wp_doing_ajax(): WooCommerce defines DOING_AJAX on wc-ajax, so every bot would
 		// get through (confirmed with real WooCommerce). On admin-ajax.php only WooCommerce's cart actions get
 		// here (cart_guard(), 3.4.2).
@@ -780,6 +802,15 @@ final class PNCP_Bots {
 		if ( self::referrer_blocked( $s ) ) {
 			return self::verdict( 403, 'blocked_ref', $ip );
 		}
+		// 3.14.0 webbotauth: an AI agent whose Web Bot Auth signature verifies with the stored keys of an agent the
+		// site turned on: allowed or blocked by its policy (PNCP_Webbotauth). Without a valid signature: as before.
+		// 3.14.0 review fix: a verified agent let through still gets the bans, CrowdSec, the countries, the networks
+		// and the limits below; only the bot list, the User-Agent and header checks and the challenge are skipped.
+		$signed = null === self::$dry ? PNCP_Webbotauth::decide( $s ) : null;
+		if ( null !== $signed && 'block' === $signed['action'] ) {
+			return self::verdict( 403, $signed['reason'], $ip );
+		}
+		$signed_ok = null !== $signed;
 
 		// Verification first: a real search engine gets through even if someone managed to
 		// get its IP blocked. Not for a shared CDN edge: its address is never the crawler's own, so a DNS lookup
@@ -874,6 +905,45 @@ final class PNCP_Bots {
 		// User-Agent, "Browsers only", headless): their fetchers never send browser headers. Looked up last, only
 		// for a request that would be refused (the lists are large and not autoloaded).
 
+		// 3.14.0 paycrawl: an AI crawler of a group answered with HTTP 402 and the licensing terms, or let through (its
+		// group allowed, or a valid access token); out of scope (REST, feeds, files…) the bot list's 403, as before.
+		// 3.14.0 review fix: a signed agent of the "ai" policy whose Pay per crawl group is answered with 402 or allowed
+		// gets Pay per crawl's answer (402, a token, allowed) instead of the 403 of the AI bots.
+		$pc_file  = $metadata || ( 'page' === $context && self::is_static_request() );
+		$pc_feed  = 'page' === $context && ( null !== self::$dry ? ! empty( self::$dry['feed'] ) : did_action( 'parse_query' ) && is_feed() );
+		$paycrawl = '';
+		if ( $signed_ok && 'paycrawl' === $signed['action'] ) {
+			$paycrawl = PNCP_Paycrawl::decide_group( isset( $signed['group'] ) ? $signed['group'] : '', $context, $pc_file, $pc_feed );
+			if ( 'block' === $paycrawl && empty( $s['block_bots'] ) ) {
+				$signed_ok = false; // Out of scope with "Block bots" off: checked as an unsigned request, as before.
+				$paycrawl  = '';
+			}
+		} elseif ( ! $signed_ok && ! $allowed_ua && '' !== PNCP_Paycrawl::group_of( $ua ) ) {
+			$paycrawl = PNCP_Paycrawl::decide( $ua, $ip, $s, $context, $pc_file, $pc_feed, null !== self::$dry );
+		}
+		if ( 'fake' === $paycrawl ) {
+			self::strike_once_a_minute( $ip, 'fake_ai_bot' );
+			return self::verdict( 403, 'fake_ai_bot', $ip );
+		} elseif ( 'pay' === $paycrawl && ! self::malicious_ua( self::raw_user_agent() ) ) {
+			return self::verdict( 402, PNCP_Paycrawl::REASON, $ip );
+		} elseif ( 'block' === $paycrawl && ! empty( $s['block_bots'] ) ) {
+			return self::verdict( 403, $signed_ok ? 'signed_agent_ai' : 'bot_ua', $ip );
+		} elseif ( 'allow' === $paycrawl || 'token' === $paycrawl ) {
+			$allowed_ua     = true;
+			$allowed_pinned = 'token' === $paycrawl; // A token proves who it is; a User-Agent alone does not.
+			$allowed_weak   = ! $allowed_pinned;
+		}
+		if ( $signed_ok ) {
+			// 3.14.0 review fix: past the bot list and "Browsers only" (allowed), but not pinned: the countries, the
+			// networks and the stricter limits still apply; the header checks are skipped below ($signed_ok).
+			$allowed_ua     = true;
+			$allowed_pinned = false;
+			$allowed_weak   = true;
+		}
+		$vouched = $signed_ok || 'allow' === $paycrawl || 'token' === $paycrawl;
+		if ( null === self::$dry ) {
+			self::$vouched = $vouched; // 3.14.0 review fix: never the challenge page (PNCP_Challenge::applies()).
+		}
 		if ( ! empty( $s['block_bots'] ) && ! $allowed_ua ) {
 			if ( '' === trim( $ua ) && ! empty( $s['block_empty_ua'] ) && ! $well_known && ! ( $per_ip && self::is_google_or_apple_ip( $ip ) ) ) {
 				return self::verdict( 403, 'empty_ua', $ip );
@@ -911,6 +981,12 @@ final class PNCP_Bots {
 		// bot list, the limits and the other checks still apply to them.
 		$feed = 'page' === $context && ( null !== self::$dry ? ! empty( self::$dry['feed'] ) : did_action( 'parse_query' ) && is_feed() );
 
+		// 3.14.0 asn: a hosting provider's network set to "refuse on content pages" (PNCP_Asn): pages and searches only,
+		// not feeds, static files or the site's metadata; not an "always allowed" entry an address confirms.
+		if ( $per_ip && ! $allowed_pinned && ! $feed && ! $metadata && ! $media && PNCP_Asn::blocks( $context, $ip ) ) {
+			return self::verdict( 403, 'asn', $ip );
+		}
+
 		// 3.6: a search engine whose verification could not finish (a DNS failure, or the DNS budget used up by
 		// a flood of fake ones) is not refused for lacking browser headers: crawlers never send them, and Emergency
 		// Mode turns that check on during the very attack that uses up the budget. The limits still apply to it.
@@ -931,7 +1007,7 @@ final class PNCP_Bots {
 		// switchers, Chromium forks and proxies that strip headers give one too): it gets the stricter page limit
 		// below ($mismatch). Only with another bad sign (a data center, a bad reputation, the CrowdSec list) a 403.
 		$mismatch = '';
-		if ( ! empty( $s['block_headless'] ) && ( ! $allowed_ua || $allowed_weak ) && ! $feed && ! $metadata && '' === $family && in_array( $context, array( 'page', 'search' ), true ) && ! self::is_wc_ajax() && '' === self::wc_admin_ajax_action() ) {
+		if ( ! empty( $s['block_headless'] ) && ( ! $allowed_ua || $allowed_weak ) && ! $signed_ok && ! $feed && ! $metadata && '' === $family && in_array( $context, array( 'page', 'search' ), true ) && ! self::is_wc_ajax() && '' === self::wc_admin_ajax_action() ) {
 			$fake     = self::fake_browser( $ua );
 			$mismatch = '' === $fake ? self::header_mismatch( $ua, self::request_headers(), is_ssl() ) : '';
 			if ( ( '' !== $fake || '' !== $mismatch ) && $per_ip && self::is_google_or_apple_ip( $ip ) ) {
@@ -1047,6 +1123,10 @@ final class PNCP_Bots {
 			if ( ! $dc_exempt && (int) $s['rate_limit_datacenter'] > 0 && '' !== PNCP_Ip::datacenter( $ip ) ) {
 				$stricter['rate_datacenter'] = (int) $s['rate_limit_datacenter'];
 			}
+			// 3.14.0 asn: a hosting provider's network (PNCP_Asn, "count as suspicious"): the same counter, the lower limit.
+			if ( ! $dc_exempt && $per_ip ) {
+				$stricter = PNCP_Asn::stricter( $stricter, $ip );
+			}
 			// 3.7: an IP with a bad reputation (blocked before, trapped, refused as a bot in the last days).
 			if ( ! $dc_exempt && (int) $s['rate_limit_lowrep'] > 0 && PNCP_Reputation::suspect( $ip ) ) {
 				$stricter['rate_lowrep'] = (int) $s['rate_limit_lowrep'];
@@ -1156,7 +1236,8 @@ final class PNCP_Bots {
 			PNCP_Reputation::record( $ip, 'page' );
 		}
 
-		return self::pass( 'passed' );
+		// 3.14.0 review fix: a reason of its own, so the challenge never follows (PNCP_Challenge::guard()).
+		return self::pass( $signed_ok ? 'signed_agent' : ( $vouched ? 'paycrawl' : 'passed' ) );
 	}
 
 	/**
@@ -1168,6 +1249,9 @@ final class PNCP_Bots {
 	private static function pass( $why ) {
 		if ( null !== self::$dry && ! isset( self::$dry['pass'] ) ) {
 			self::$dry['pass'] = $why;
+		}
+		if ( null === self::$dry ) {
+			self::$passed = (string) $why; // 3.14.0 challenge.
 		}
 		return null;
 	}
@@ -3032,6 +3116,9 @@ final class PNCP_Bots {
 	 * @param int $code HTTP status code.
 	 */
 	public static function die_html( $code ) {
+		if ( 402 === (int) $code ) {
+			PNCP_Paycrawl::respond(); // 3.14.0 paycrawl: the 402 with the licensing terms (ends the request).
+		}
 		self::no_cache();
 		if ( 429 === $code ) {
 			header( 'Retry-After: 60' );

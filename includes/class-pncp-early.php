@@ -38,7 +38,7 @@ final class PNCP_Early {
 		// All the files first: a plugin folder that is only partly there (an update copying its files, an
 		// incomplete upload) must not stop the whole site with a fatal error. The normal check decides then.
 		$files = array();
-		foreach ( array( 'options', 'ip', 'log', 'private-urls', 'paths', 'bots', 'plugin-bots', 'server-ips', 'self-check', 'verify-files', 'defer' ) as $name ) {
+		foreach ( array( 'options', 'ip', 'log', 'private-urls', 'paths', 'bots', 'plugin-bots', 'server-ips', 'self-check', 'verify-files', 'defer', 'paycrawl' ) as $name ) { // 3.14.0 paycrawl: PNCP_Options::blocked_agents() asks it.
 			$file = $dir . 'includes/class-pncp-' . $name . '.php';
 			if ( ! is_readable( $file ) ) {
 				return;
@@ -129,6 +129,11 @@ final class PNCP_Early {
 		if ( apply_filters( 'pncp_skip_guard', false, 'early', $ip ) ) {
 			return null;
 		}
+		// 3.14.0 webbotauth: a signed request (Web Bot Auth) is left to the normal check, which verifies the
+		// signature (PNCP_Webbotauth::decide()), when signed agents are recognised. The option is autoloaded.
+		// 3.14.0 review fix: only with all three headers, and only after the blocked addresses and the bans below.
+		$wba = ! empty( $_SERVER['HTTP_SIGNATURE_INPUT'] ) && ! empty( $_SERVER['HTTP_SIGNATURE'] ) && ! empty( $_SERVER['HTTP_SIGNATURE_AGENT'] ) ? get_option( 'pncp_webbotauth' ) : false;
+		$wba = is_array( $wba ) && ! empty( $wba['enabled'] );
 		// 3.13.0: a payment gateway's callback to WooCommerce (PNCP_Bots::is_payment_webhook()): never refused here.
 		// The other plugins are not loaded yet, so WooCommerce counts as active when it is in the active plugins.
 		$plugins = array_merge( (array) get_option( 'active_plugins', array() ), is_multisite() ? array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) : array() );
@@ -151,6 +156,9 @@ final class PNCP_Early {
 		}
 		if ( PNCP_Bots::referrer_blocked( $s ) ) {
 			return array( 403, 'blocked_ref', $ip );
+		}
+		if ( $wba ) {
+			return $per_ip && PNCP_Log::is_banned( $ip ) ? array( 403, 'banned', $ip ) : null; // 3.14.0 review fix.
 		}
 
 		// Googlebot, Bingbot etc. are verified with DNS in the normal check: here they always pass.
