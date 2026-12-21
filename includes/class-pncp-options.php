@@ -86,6 +86,8 @@ final class PNCP_Options {
 			// 3.12.5: who gets the screenshot blur: everyone, or only visitors who are not signed in (decided in the
 			// browser, so cached pages work: PNCP_Signin_Hint).
 			'blur_on_capture_scope' => array( 'all', 'guests' ),
+			// 3.14.0 challenge: which clients get the challenge page (PNCP_Challenge).
+			'challenge_level'       => array( 'normal', 'strict' ),
 		);
 	}
 
@@ -135,6 +137,7 @@ final class PNCP_Options {
 			'verify_ai_bots',
 			'block_headless',
 			'human_check',
+			'challenge', // 3.14.0 challenge.
 			'geo_db',
 			'trust_bunny',
 			'precheck',
@@ -239,7 +242,7 @@ final class PNCP_Options {
 	 * @return string[]
 	 */
 	public static function list_keys() {
-		return array( 'bot_list', 'allow_list', 'private_paths', 'block_referrers', 'content_paths' );
+		return array( 'bot_list', 'allow_list', 'private_paths', 'block_referrers', 'content_paths', 'challenge_exclude' ); // 3.14.0 challenge: challenge_exclude.
 	}
 
 	/**
@@ -260,7 +263,7 @@ final class PNCP_Options {
 	public static function sections() {
 		return array(
 			'general' => array( 'enabled', 'scope_posts', 'scope_pages', 'scope_home', 'scope_products', 'skip_woo_pages', 'excluded_ids', 'block_selection', 'block_context_menu', 'block_shortcuts', 'block_devtools', 'block_image_drag', 'block_text_drag', 'blur_on_capture', 'blur_on_capture_scope', 'copy_mode', 'attribution_min_chars', 'print_mode', 'exempt_cap', 'show_message', 'message', 'block_framing', 'tdm_reservation', 'tdm_policy_url', 'user_mark', 'user_mark_guests', 'user_mark_opacity', 'text_trace', 'rate_limit_account', 'shared_alert', 'shared_ips', 'shared_logout' ),
-			'bots'    => array( 'monitor_mode', 'block_bots', 'block_empty_ua', 'block_fake_crawlers', 'require_browser_headers', 'block_headless', 'trap_enabled', 'probe_ban', 'block_http_libs', 'block_archivers', 'block_seo_crawlers', 'block_tech_profilers', 'block_ip_host', 'ipv6_wide', 'bot_list', 'allow_list', 'allow_ips', 'allow_ai_search', 'verify_ai_bots', 'robots_ai_block', 'content_signal', 'block_ips', 'block_referrers', 'block_user_enum', 'block_author_archives', 'rate_limit', 'rate_limit_search', 'rate_limit_rest', 'rate_limit_404', 'rate_limit_sitemap', 'human_check', 'rate_limit_unverified', 'geo_db', 'countries_block', 'countries_strict', 'rate_limit_country', 'rate_limit_datacenter', 'rate_limit_cart', 'rate_limit_coupon', 'reputation', 'rate_limit_lowrep', 'rate_limit_apionly', 'crowdsec_mode', 'crowdsec_url', 'crowdsec_key', 'crowdsec_action', 'rate_limit_crowdsec', 'ban_strikes', 'ban_minutes', 'syslog_bans', 'auto_emergency', 'auto_emergency_mode', 'auto_emergency_min', 'early_mode', 'precheck', 'ip_header', 'trust_cloudflare', 'trust_bunny', 'trust_any_proxy', 'trusted_proxies', 'cdn_secret', 'cdn_only', 'login_limit', 'login_max', 'login_window', 'login_ban_minutes', 'login_user_max', 'login_user_minutes', 'login_user_email', 'login_generic_errors', 'login_slug', 'bunny_import', 'bunny_all_lines', 'bunny_flood_4xx', 'bunny_strikes', 'bunny_rate', 'bunny_login_allow' ),
+			'bots'    => array( 'monitor_mode', 'block_bots', 'block_empty_ua', 'block_fake_crawlers', 'require_browser_headers', 'block_headless', 'trap_enabled', 'probe_ban', 'block_http_libs', 'block_archivers', 'block_seo_crawlers', 'block_tech_profilers', 'block_ip_host', 'ipv6_wide', 'bot_list', 'allow_list', 'allow_ips', 'allow_ai_search', 'verify_ai_bots', 'robots_ai_block', 'content_signal', 'block_ips', 'block_referrers', 'block_user_enum', 'block_author_archives', 'rate_limit', 'rate_limit_search', 'rate_limit_rest', 'rate_limit_404', 'rate_limit_sitemap', 'human_check', 'rate_limit_unverified', 'challenge', 'challenge_level', 'challenge_exclude', 'geo_db', 'countries_block', 'countries_strict', 'rate_limit_country', 'rate_limit_datacenter', 'rate_limit_cart', 'rate_limit_coupon', 'reputation', 'rate_limit_lowrep', 'rate_limit_apionly', 'crowdsec_mode', 'crowdsec_url', 'crowdsec_key', 'crowdsec_action', 'rate_limit_crowdsec', 'ban_strikes', 'ban_minutes', 'syslog_bans', 'auto_emergency', 'auto_emergency_mode', 'auto_emergency_min', 'early_mode', 'precheck', 'ip_header', 'trust_cloudflare', 'trust_bunny', 'trust_any_proxy', 'trusted_proxies', 'cdn_secret', 'cdn_only', 'login_limit', 'login_max', 'login_window', 'login_ban_minutes', 'login_user_max', 'login_user_minutes', 'login_user_email', 'login_generic_errors', 'login_slug', 'bunny_import', 'bunny_all_lines', 'bunny_flood_4xx', 'bunny_strikes', 'bunny_rate', 'bunny_login_allow' ),
 			'content' => array( 'rest_hide_content', 'hide_rest_discovery', 'graphql_hide_content', 'feed_mode', 'feed_source_link', 'list_excerpts', 'private_paths', 'private_ips', 'disable_pingback', 'hide_versions', 'hide_fingerprint', 'block_upload_php', 'hotlink_originals' ),
 			'images'  => array( 'watermark_enabled', 'watermark_full', 'watermark_products', 'watermark_image_id', 'watermark_opacity', 'watermark_size', 'watermark_position', 'watermark_min_width' ),
 			// Log tab: how long the log is kept, and the addresses that count as "Pages" in it (until 3.3 on the
@@ -543,7 +546,7 @@ final class PNCP_Options {
 	public static function blocked_agents( $s ) {
 		// 3.6.1: built once per request for the same settings (about 200 names, each lowercased).
 		// 3.11: "Allow AI search" is part of the key too: its bots are left out of the list (below).
-		$memo = is_string( $s['bot_list'] ) ? $s['bot_list'] . "\0" . ( empty( $s['block_archivers'] ) ? '0' : '1' ) . ( empty( $s['block_http_libs'] ) ? '0' : '1' ) . ( empty( $s['block_seo_crawlers'] ) ? '0' : '1' ) . ( empty( $s['block_tech_profilers'] ) ? '0' : '1' ) . ( empty( $s['allow_ai_search'] ) ? '0' : '1' ) : null;
+		$memo = is_string( $s['bot_list'] ) ? $s['bot_list'] . "\0" . ( empty( $s['block_archivers'] ) ? '0' : '1' ) . ( empty( $s['block_http_libs'] ) ? '0' : '1' ) . ( empty( $s['block_seo_crawlers'] ) ? '0' : '1' ) . ( empty( $s['block_tech_profilers'] ) ? '0' : '1' ) . ( empty( $s['allow_ai_search'] ) ? '0' : '1' ) . ( class_exists( 'PNCP_Paycrawl' ) ? PNCP_Paycrawl::memo() : '' ) : null; // 3.14.0 paycrawl: its modes too.
 		if ( null !== $memo && null !== self::$agents && $memo === self::$agents[0] ) {
 			return self::$agents[1];
 		}
@@ -553,6 +556,8 @@ final class PNCP_Options {
 		// everywhere the list is used (WordPress, the early and pre-cache checks, the server rules, the Bunny log
 		// import), not only where the allowed ones were already let through first.
 		$skip = self::ai_search_skipped( $s );
+		// 3.14.0 paycrawl: the AI crawlers of the groups answered with HTTP 402 or allowed (PNCP_Paycrawl) are left to it.
+		$skip += class_exists( 'PNCP_Paycrawl' ) ? PNCP_Paycrawl::handled_agents() : array();
 		// 3.7: the site rippers always (with the bot list), the SEO data crawlers with their option.
 		// 3.12.1: with the option off, its bots are blocked from the built-in list, also when the stored list no longer
 		// names them (the 3.11 upgrade took them out); nothing is written back into the stored list.
@@ -737,6 +742,10 @@ final class PNCP_Options {
 			// Since 2.6. Existing sites get the values of new_in_260() on upgrade.
 			'human_check'             => 0,
 			'rate_limit_unverified'   => 20,
+			// 3.14.0 challenge: the challenge page for suspicious clients (PNCP_Challenge). Off, also for new installs.
+			'challenge'               => 0,
+			'challenge_level'         => 'normal',
+			'challenge_exclude'       => '',
 			'rate_limit_sitemap'      => 5,
 			'geo_db'                  => 0,
 			'countries_block'         => '',

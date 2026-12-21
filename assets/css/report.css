@@ -1,0 +1,92 @@
+/**
+ * ScrapeLock – Report tab (3.14.0): the controls, the report sheet and the print style sheet. The report itself
+ * carries its own inline styles (it is the email's HTML); this file only places it on the page and, when printed,
+ * leaves the report alone on the paper (the browser's "Save as PDF" makes the PDF).
+ */
+.pncp-report__controls {
+	margin: 0 0 16px;
+}
+.pncp-report__controls .button {
+	margin: 0 4px 6px 0;
+}
+.pncp-report__periods {
+	display: inline-block;
+	margin-right: 8px;
+}
+.pncp-report__sheet {
+	margin: 0 0 24px;
+	overflow-x: auto;
+}
+.pncp-report__logo {
+	display: block;
+	max-width: 200px;
+	max-height: 60px;
+	margin: 0 0 8px;
+}
+.pncp-report__logo[hidden],
+#pncp-report-logo-remove[hidden] {
+	display: none;
+}
+.pncp-report__form {
+	margin: 0 0 12px;
+}
+.pncp-report__form input[type="time"] {
+	vertical-align: middle;
+}
+
+@media print {
+	@page {
+		margin: 14mm;
+	}
+	html,
+	body,
+	#wpwrap,
+	#wpcontent,
+	#wpbody,
+	#wpbody-content {
+		background: #fff !important;
+		margin: 0 !important;
+		padding: 0 !important;
+	}
+	#adminmenumain,
+	#adminmenuback,
+	#adminmenuwrap,
+	#wpadminbar,
+	#wpfooter,
+	#screen-meta,
+	#screen-meta-links,
+	.notice,
+	.update-nag,
+	.pncp-header,
+	.pncp-tabs,
+	.nav-tab-wrapper,
+	.pncp-kpis,
+	.pncp-status-bar,
+	.pncp-report__controls,
+	.pncp-report__settings,
+	.wp-header-end {
+		display: none !important;
+	}
+	.wrap.pncp-admin,
+	.pncp-panel {
+		margin: 0 !important;
+		padding: 0 !important;
+		border: 0 !important;
+		box-shadow: none !important;
+		background: #fff !important;
+	}
+	.pncp-report__sheet {
+		overflow: visible;
+	}
+	.pncp-report__sheet .pncp-report-sheet {
+		border: 0 !important;
+	}
+	.pncp-report__sheet tr {
+		break-inside: avoid;
+		page-break-inside: avoid;
+	}
+	.pncp-report__sheet a {
+		color: inherit !important;
+		text-decoration: none !important;
+	}
+}

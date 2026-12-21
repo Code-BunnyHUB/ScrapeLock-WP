@@ -20,6 +20,12 @@ defined( 'ABSPATH' ) || exit;
 final class PNCP_Lockdown {
 
 	const OPTION        = 'pncp_lockdown';
+
+	/**
+	 * 3.14.0 review fix: protected options that ScrapeLock stores not autoloaded, put back the same way when their
+	 * row was deleted (write_protected()).
+	 */
+	const NOT_AUTOLOADED = array( 'pncp_hub_sites', 'pncp_paycrawl_tokens', 'pncp_alerts_secrets', 'pncp_report', 'pncp_copyfind', 'pncp_copyfind_key', 'pncp_wordfence', 'pncp_bunny_shield', PNCP_Bunny::CONFIG, PNCP_Edge::CONFIG );
 	const LOG_OPTION    = 'pncp_lockdown_log';
 	const PENDING_META  = 'pncp_lockdown_pending';
 	const ACTION        = 'pncp_lockdown';
@@ -362,6 +368,54 @@ final class PNCP_Lockdown {
 			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 			add_filter( 'wp_die_handler', array( __CLASS__, 'die_handler' ), PHP_INT_MAX );
 		}
+		// 3.14.0 lockdown: the automatic lock, the countdown in the admin bar, the log of blocked attempts, the
+		// emailed unlock code and what is frozen. Only hooks here: their classes load when a hook runs (never on a
+		// visitor's page view).
+		add_action( PNCP_Log::CRON, array( 'PNCP_Lockdown_Auto', 'check' ), 8 );
+		add_action( PNCP_Log::CRON, array( 'PNCP_Lockdown_Activity', 'prune' ), 9 );
+		add_action( 'admin_bar_menu', array( 'PNCP_Lockdown_Auto', 'admin_bar' ), 100 );
+		add_filter( 'wp_handle_upload_prefilter', array( 'PNCP_Lockdown_Scope', 'refuse_code_upload' ), 9999 );
+		add_filter( 'wp_handle_sideload_prefilter', array( 'PNCP_Lockdown_Scope', 'refuse_code_upload' ), 9999 );
+		add_action( 'upgrader_process_complete', array( 'PNCP_Lockdown_Scope', 'updated_while_locked' ), 10, 0 );
+		if ( is_admin() ) {
+			add_action( 'admin_init', array( 'PNCP_Lockdown_Auto', 'seen' ) );
+			add_action( 'admin_post_' . PNCP_Lockdown_Activity::CSV, array( 'PNCP_Lockdown_Activity', 'csv' ) );
+		}
+	}
+
+	/**
+	 * 3.14.0: is this account held to the lock on this request: the site is locked, or unlocked for a while by
+	 * another account or in another browser session (as map_meta_cap() decides)?
+	 *
+	 * @param int $user_id User.
+	 * @return bool
+	 */
+	public static function frozen_for( $user_id ) {
+		if ( self::is_locked() ) {
+			return true;
+		}
+		$by = (int) self::state()['unlocked_by'];
+		return $by > 0 && (bool) self::unlocked_until() && ( (int) $user_id !== $by || ! self::unlocking_session( (int) $user_id ) );
+	}
+
+	/**
+	 * 3.14.0: the groups frozen while locked (null: everything), as signed in the state. While the state is being
+	 * read (the seal asks for the protected options), everything: the safe answer.
+	 *
+	 * @return string[]|null
+	 */
+	public static function scope() {
+		if ( self::$reading || null === self::$state ) {
+			if ( self::$reading || ! function_exists( 'wp_salt' ) ) {
+				return null; // Before WordPress's keys can be read (the state is checked with them): everything.
+			}
+			self::state();
+		}
+		$scope = self::$state['scope'];
+		if ( '' !== self::$tamper ) {
+			return null; // Data that cannot be trusted does not make the lock lighter.
+		}
+		return is_array( $scope ) ? array_values( array_map( 'strval', $scope ) ) : null;
 	}
 
 	/* ---------- State ---------- */
@@ -424,6 +478,16 @@ final class PNCP_Lockdown {
 					// signed then: the lock line for wp-config.php names them (PNCP_Seal::CONFIG).
 					'lgen'           => 0,
 					'lmail'          => '',
+					// 3.14.0: signed with the state, so they cannot be changed in the database: what is frozen
+					// (null: everything, as before; else the groups of PNCP_Lockdown_Scope), the automatic lock
+					// (PNCP_Lockdown_Auto: hour of the night lock, -1 off; hours without admin activity, 0 off) and
+					// the addresses an unlock code may be emailed to (PNCP_Lockdown_Mailcode; none: off).
+					'scope'          => null,
+					'auto'           => array(
+						'night' => -1,
+						'idle'  => 0,
+					),
+					'mailcode'       => array(),
 				),
 				$stored
 			);
@@ -834,6 +898,10 @@ final class PNCP_Lockdown {
 				static function () use ( $option, $value ) {
 					if ( false === $value ) {
 						delete_option( $option );
+					} elseif ( false === get_option( $option, false ) ) {
+						// 3.14.0 review fix: a row deleted behind WordPress's back comes back as it was stored: not
+						// autoloaded for the options ScrapeLock keeps out of memory (API keys, tokens, lists).
+						add_option( $option, $value, '', ! in_array( (string) $option, self::NOT_AUTOLOADED, true ) );
 					} else {
 						update_option( $option, $value );
 					}
@@ -1037,7 +1105,7 @@ final class PNCP_Lockdown {
 	 * @return bool
 	 */
 	private static function noted( $option ) {
-		return in_array( (string) $option, self::sealed_options(), true ) && self::window_session();
+		return self::window_session() && in_array( (string) $option, self::sealed_options(), true );
 	}
 
 	/**
@@ -1746,8 +1814,7 @@ final class PNCP_Lockdown {
 		// unlocked with. Other staff, another session of the same account (a stolen cookie), an application
 		// password, XML-RPC and WooCommerce API keys stay as when locked: someone who can write to the database
 		// could have planted a password or key for that account in advance.
-		$by     = (int) self::state()['unlocked_by'];
-		$frozen = self::is_locked() || ( $by > 0 && self::unlocked_until() && ( (int) $user_id !== $by || ! self::unlocking_session( (int) $user_id ) ) );
+		$frozen = self::frozen_for( (int) $user_id );
 		$level  = $frozen ? self::staff_level( $user_id ) : 0;
 		// 3.6: a privileged capability stored for the user alone, which none of the user's roles grants, is
 		// refused while locked, whoever the user is. Before, a subscriber given edit_posts, delete_others_posts or
@@ -1768,6 +1835,11 @@ final class PNCP_Lockdown {
 		// refused, and keep_login() keeps the email and password as they are anyway).
 		if ( 'edit_user' === $cap && isset( $args[0] ) && (int) $args[0] === (int) $user_id && self::profile_view() ) {
 			return $caps;
+		}
+		// 3.14.0: a lock of chosen parts only (PNCP_Lockdown_Scope, off by default): administrators keep what is
+		// not frozen. Roles that keep their work are refused as always.
+		if ( $level > 1 && null !== self::scope() ) {
+			return PNCP_Lockdown_Scope::refuses( array_merge( array( (string) $cap ), array_map( 'strval', (array) $caps ) ) ) ? array( 'do_not_allow' ) : $caps;
 		}
 		if ( $level > 1 || self::limited_refuses( (array) $caps, (string) $cap, (int) $user_id, (array) $args ) ) {
 			return array( 'do_not_allow' );
@@ -1871,8 +1943,8 @@ final class PNCP_Lockdown {
 	 * @return bool
 	 */
 	public static function file_mod_allowed( $allowed, $context = '' ) {
-		if ( ! self::is_locked() ) {
-			return $allowed;
+		if ( ! self::is_locked() || ! PNCP_Lockdown_Scope::frozen( 'plugins' ) ) {
+			return $allowed; // 3.14.0: or plugins, themes and updates are not frozen (a lock of chosen parts).
 		}
 		return 'automatic_updater' === $context && self::core_minor_window() ? $allowed : false;
 	}
@@ -1885,7 +1957,7 @@ final class PNCP_Lockdown {
 	 * @return bool
 	 */
 	private static function files_frozen( $upgrader = null ) {
-		if ( ! self::is_locked() ) {
+		if ( ! self::is_locked() || ! PNCP_Lockdown_Scope::frozen( 'plugins' ) ) {
 			return false;
 		}
 		return ! ( $upgrader instanceof Core_Upgrader && self::core_minor_window() );
@@ -1942,7 +2014,9 @@ final class PNCP_Lockdown {
 	 * @param string $item The plugin file or theme folder.
 	 */
 	public static function refuse_delete( $item ) {
-		if ( ! self::files_frozen() ) {
+		// 3.14.0: ScrapeLock itself is never deleted while locked, also when plugins are not frozen.
+		$own = self::is_locked() && dirname( plugin_basename( PNCP_FILE ) ) === dirname( (string) $item );
+		if ( ! self::files_frozen() && ! $own ) {
 			return;
 		}
 		self::refused( 'delete:' . sanitize_text_field( (string) $item ) );
@@ -1956,7 +2030,7 @@ final class PNCP_Lockdown {
 	 * @return bool
 	 */
 	public static function updater_disabled( $disabled ) {
-		if ( ! self::is_locked() ) {
+		if ( ! self::is_locked() || ! PNCP_Lockdown_Scope::frozen( 'plugins' ) ) {
 			return $disabled;
 		}
 		return self::core_minor_window() ? $disabled : true;
@@ -2038,7 +2112,7 @@ final class PNCP_Lockdown {
 	 * @return bool|null
 	 */
 	public static function auto_update_core( $update, $item ) {
-		if ( ! self::is_locked() ) {
+		if ( ! self::is_locked() || ! PNCP_Lockdown_Scope::frozen( 'plugins' ) ) {
 			return $update;
 		}
 		$current = (string) get_bloginfo( 'version' );
@@ -2108,7 +2182,9 @@ final class PNCP_Lockdown {
 	 * @return string[]
 	 */
 	private static function protected_options() {
-		return array_values( array_unique( array_merge( self::base_options(), self::extra_options() ) ) );
+		$all = array_values( array_unique( array_merge( self::base_options(), self::extra_options() ) ) );
+		// 3.14.0: a lock of chosen parts only keeps (and seals) only the options of those parts.
+		return null === self::scope() ? $all : array_values( array_filter( $all, array( 'PNCP_Lockdown_Scope', 'option_frozen' ) ) );
 	}
 
 	/**
@@ -2193,7 +2269,7 @@ final class PNCP_Lockdown {
 		if ( '' === $type && ! empty( $postarr['ID'] ) ) {
 			$type = (string) get_post_type( (int) $postarr['ID'] );
 		}
-		if ( ! in_array( $type, self::template_types(), true ) || ! self::is_locked() ) {
+		if ( ! in_array( $type, self::template_types(), true ) || ! self::is_locked() || ! PNCP_Lockdown_Scope::frozen( 'settings' ) ) {
 			return $maybe_empty;
 		}
 		self::refused( 'post:' . $type );
@@ -2208,7 +2284,7 @@ final class PNCP_Lockdown {
 	 * @return mixed
 	 */
 	public static function keep_template_post( $check, $post ) {
-		if ( null !== $check || self::$writing || ! $post instanceof WP_Post || ! in_array( $post->post_type, self::template_types(), true ) || ! self::is_locked() ) {
+		if ( null !== $check || self::$writing || ! $post instanceof WP_Post || ! in_array( $post->post_type, self::template_types(), true ) || ! self::is_locked() || ! PNCP_Lockdown_Scope::frozen( 'settings' ) ) {
 			return $check;
 		}
 		self::refused( 'post:' . $post->post_type );
@@ -2243,6 +2319,9 @@ final class PNCP_Lockdown {
 		if ( self::$writing || ! self::is_locked() || $value === $old_value ) {
 			return $value;
 		}
+		if ( null !== self::scope() && ! PNCP_Lockdown_Scope::option_frozen( (string) $option ) ) {
+			return PNCP_Lockdown_Scope::keep_own_plugin( $value, $old_value, (string) $option ); // 3.14.0: not frozen.
+		}
 		self::refused( 'option:' . $option );
 		return $old_value;
 	}
@@ -2260,7 +2339,7 @@ final class PNCP_Lockdown {
 	 */
 	public static function keep_roles( $check, $user_id, $meta_key, $value ) {
 		global $wpdb;
-		if ( null !== $check || self::$writing || ! is_string( $meta_key ) || 'capabilities' !== substr( $meta_key, -12 ) || 0 !== strpos( $meta_key, $wpdb->base_prefix ) || ! self::is_locked() ) {
+		if ( null !== $check || self::$writing || ! is_string( $meta_key ) || 'capabilities' !== substr( $meta_key, -12 ) || 0 !== strpos( $meta_key, $wpdb->base_prefix ) || ! self::is_locked() || ! PNCP_Lockdown_Scope::frozen( 'users' ) ) {
 			return $check;
 		}
 		$old = get_user_meta( $user_id, $meta_key, true );
@@ -2403,6 +2482,7 @@ final class PNCP_Lockdown {
 			return;
 		}
 		$seen[ $what ] = true;
+		PNCP_Lockdown_Activity::note( (string) $what ); // 3.14.0: who tried what, with its own limit per account and IP.
 		// The same refusal is logged at most once every 10 minutes: code that retries on every page (a cache
 		// plugin rewriting its settings, for example) would otherwise write to the database on every request.
 		$key = 'pncp_ld_ref_' . md5( $what );
@@ -3207,6 +3287,7 @@ final class PNCP_Lockdown {
 		}
 		if ( '' === $result ) {
 			self::event( 'failed' );
+			PNCP_Lockdown_Activity::note( 'code:wrong' ); // 3.14.0.
 		}
 		foreach ( $lockouts as $lockout ) {
 			self::lockout_notice( $lockout[0], $lockout[1] );
@@ -4179,6 +4260,8 @@ final class PNCP_Lockdown {
 		wp_enqueue_script( 'pncp-qrcode', PNCP_URL . 'assets/js/vendor/qrcode.js', array(), '1.4.4', true );
 		wp_enqueue_script( 'pncp-lockdown', PNCP_URL . 'assets/js/lockdown.js', array( 'pncp-qrcode' ), PNCP_VERSION, true );
 		wp_localize_script( 'pncp-lockdown', 'pncpLockdown', array( 'working' => __( 'Please wait…', 'scrapelock' ) ) );
+		PNCP_Lockdown_Auto::script(); // 3.14.0: the time left while unlocked for a while.
+		wp_enqueue_style( 'pncp-lockdown-extra', PNCP_URL . 'assets/css/lockdown-extra.css', array(), PNCP_VERSION );
 	}
 
 	/**
@@ -4193,6 +4276,9 @@ final class PNCP_Lockdown {
 		if ( self::server_unlocked() && $owner ) {
 			echo '<div class="notice notice-error"><p>' . esc_html__( 'ScrapeLock Lockdown is off from the server: SCRAPELOCK_UNLOCK is set in wp-config.php. Remove that line as soon as you can.', 'scrapelock' ) . '</p></div>';
 			return;
+		}
+		if ( $owner && ( self::is_locked() || self::unlocked_until() || '' !== self::tampered() ) ) {
+			echo PNCP_Lockdown_Panel::tamper_notice(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 3.14.0, escaped in tamper_notice().
 		}
 		if ( $owner && ( self::is_locked() || self::unlocked_until() ) && '' === self::tampered() && PNCP_Seal::needs_config() && 'current' !== PNCP_Seal::config_status() ) {
 			// 3.4.2: nothing outside the database keeps the lock yet.
@@ -4285,7 +4371,8 @@ final class PNCP_Lockdown {
 		if ( ! $user instanceof WP_User || ( '' !== (string) $redirect_to && 'wp-admin/' !== $redirect_to && admin_url() !== $redirect_to ) ) {
 			return $redirect_to;
 		}
-		if ( ! self::is_locked() || ! self::is_staff( $user->ID ) ) {
+		// 3.14.0: also while unlocked for a while (a new sign-in is another session: it is held to the lock too).
+		if ( ! ( self::is_locked() || self::unlocked_until() ) || ! self::is_staff( $user->ID ) ) {
 			return $redirect_to;
 		}
 		return is_multisite() && ! get_active_blog_for_user( $user->ID ) && ! is_super_admin( $user->ID ) ? $redirect_to : admin_url( 'index.php' );
@@ -4381,7 +4468,7 @@ final class PNCP_Lockdown {
 			self::$via_login = true;
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in handle().
 			$op = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
-			if ( 'unlock' !== $op ) {
+			if ( 'unlock' !== $op && 'mailcode' !== $op ) {
 				self::back( 'error' );
 			}
 			self::handle(); // Ends with a redirect back here.
@@ -4419,9 +4506,10 @@ final class PNCP_Lockdown {
 			echo '<p><label><input type="checkbox" name="others" value="1"> ' . esc_html__( 'Also sign out all other sessions of this account', 'scrapelock' ) . '</label></p>';
 			echo '<p class="submit"><input type="submit" class="button button-primary button-large" value="' . esc_attr__( 'Unlock', 'scrapelock' ) . '"></p>';
 			echo '</form>';
+			PNCP_Lockdown_Panel::mail_form( self::unlock_url() ); // 3.14.0: only when the owner turned it on.
 		} elseif ( $until ) {
 			/* translators: %s: time */
-			echo '<p>' . esc_html( sprintf( __( 'Unlocked until %s, then it locks again by itself.', 'scrapelock' ), wp_date( (string) get_option( 'time_format' ), $until ) ) ) . '</p>';
+			echo '<p>' . esc_html( sprintf( __( 'Unlocked until %s, then it locks again by itself.', 'scrapelock' ), wp_date( (string) get_option( 'time_format' ), $until ) ) ) . ' ' . PNCP_Lockdown_Panel::countdown( $until ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in countdown().
 		} else {
 			echo '<p>' . esc_html__( 'The site is not locked.', 'scrapelock' ) . '</p>';
 		}
@@ -4460,7 +4548,10 @@ final class PNCP_Lockdown {
 		$user = get_current_user_id();
 		// phpcs:ignore WordPress.Security.NonceVerification -- Only skips the page for the lock's own pages.
 		$own = self::on_tab() || ( isset( $_REQUEST['action'] ) && self::ACTION === $_REQUEST['action'] );
-		if ( $user && ! $own && self::is_locked() && self::is_staff( $user ) ) {
+		// 3.14.0: also an account held to the lock while it is unlocked for a while in another session.
+		if ( $user && ! $own && self::frozen_for( $user ) && self::is_staff( $user ) ) {
+			global $pagenow;
+			PNCP_Lockdown_Activity::note( 'page:' . sanitize_file_name( (string) $pagenow ) );
 			// 3.4.3: a page that stops before themes are set up (the Customizer, on setup_theme) would load the
 			// translations "just in time", which WordPress reports as too early. The site language's file is
 			// loaded here directly (a language pack, else the plugin's languages/ folder); without one, the page is
@@ -4513,6 +4604,8 @@ final class PNCP_Lockdown {
 		$html  = $style . '<div class="pncp-locked">'
 			. '<div class="pncp-locked-icon">' . $lock . '</div>'
 			. '<h1>' . esc_html__( 'The site is locked', 'scrapelock' ) . '</h1>'
+			// 3.14.0: held to the lock while it is unlocked for a while in another browser session.
+			. ( self::is_locked() ? '' : '<p><strong>' . esc_html__( 'The site is unlocked for a while, but only in the browser session that unlocked it. This session (another browser, another device, or a new sign-in) stays locked until then.', 'scrapelock' ) . '</strong></p>' )
 			. '<p>' . ( 1 === self::staff_level( get_current_user_id() )
 				? esc_html__( 'ScrapeLock Lockdown is on: you can keep working on orders, products, coupons, reports and content, but plugins, themes, menus and widgets, users, settings, import and export are frozen. This keeps the site safe even if someone has stolen a password.', 'scrapelock' )
 				: esc_html__( 'ScrapeLock Lockdown is on, so nothing can be changed right now: plugins, themes, users, settings and content are frozen. This keeps the site safe even if someone has stolen a password.', 'scrapelock' ) ) . '</p>'
@@ -4773,12 +4866,15 @@ final class PNCP_Lockdown {
 				self::render_setup();
 			} else {
 				self::render_status( $state, $fmt );
+				PNCP_Lockdown_Panel::render_options(); // 3.14.0: what is frozen, the automatic lock, the emailed code.
 				PNCP_Integrity::render( $fmt );
 				if ( ! self::is_locked() ) {
 					self::render_quarantine( $state );
 				}
 			}
 			self::render_report();
+			PNCP_Lockdown_Panel::render_tamper(); // 3.14.0: the checks against tampering, and what the lock cannot stop.
+			PNCP_Lockdown_Activity::render( $fmt ); // 3.14.0: blocked attempts while locked, with CSV export.
 			self::render_log( $fmt );
 			?>
 		</div>
@@ -4813,6 +4909,7 @@ final class PNCP_Lockdown {
 			'savefail'  => array( 'error', __( 'The change could not be saved: the database refused the write. Nothing was changed; your code was not used up and the site is as it was. Try again in a moment; if it keeps failing, check the database (disk space, read-only mode) or the PHP error log.', 'scrapelock' ) ),
 			'guard'     => array( 'error', __( 'The site was not unlocked: the guard file wp-content/mu-plugins/scrapelock-lockdown-guard.php could not be changed. Check that the web server may write to that folder, or unlock from the server with SCRAPELOCK_UNLOCK.', 'scrapelock' ) ),
 		);
+		$messages = array_merge( $messages, PNCP_Lockdown_Panel::messages() ); // 3.14.0.
 		if ( isset( $messages[ $code ] ) ) {
 			printf( '<div class="notice notice-%s inline"><p>%s</p></div>', esc_attr( $messages[ $code ][0] ), esc_html( $messages[ $code ][1] ) );
 		}
@@ -4926,7 +5023,11 @@ final class PNCP_Lockdown {
 		<div class="pncp-ld-box pncp-ld-warning" role="note">
 			<h2><span class="dashicons dashicons-warning" aria-hidden="true"></span> <?php esc_html_e( 'Important: there is only one way to unlock', 'scrapelock' ); ?></h2>
 			<ul>
-				<li><?php esc_html_e( 'Only the 6-digit code from the authenticator app on your phone unlocks the site. There is no reset by email or SMS, no "forgot code" link, and no other administrator, your hosting company or ScrapeLock support can unlock it from WordPress.', 'scrapelock' ); ?></li>
+				<?php if ( PNCP_Lockdown_Mailcode::enabled() ) : ?>
+					<li><?php esc_html_e( 'The 6-digit code from the authenticator app on your phone unlocks the site, and, as you chose below, a code emailed to the addresses you set. There is no "forgot code" link, and no other administrator, your hosting company or ScrapeLock support can unlock it from WordPress.', 'scrapelock' ); ?></li>
+				<?php else : ?>
+					<li><?php esc_html_e( 'Only the 6-digit code from the authenticator app on your phone unlocks the site. There is no reset by email or SMS, no "forgot code" link, and no other administrator, your hosting company or ScrapeLock support can unlock it from WordPress.', 'scrapelock' ); ?></li>
+				<?php endif; ?>
 				<li><?php esc_html_e( 'Backup: the 10 recovery codes shown once when you connect the app. Print them and keep them away from the phone; each one unlocks the site once.', 'scrapelock' ); ?></li>
 				<li><?php esc_html_e( 'Lost both the phone and the recovery codes? Only someone with access to the server files (FTP or your hosting panel) can unlock the site, by adding a line to wp-config.php.', 'scrapelock' ); ?></li>
 				<li><?php esc_html_e( 'While locked, password resets for staff are frozen too: if you forget your WordPress password, the same line in wp-config.php is the way back.', 'scrapelock' ); ?></li>
@@ -5243,7 +5344,9 @@ final class PNCP_Lockdown {
 				echo '<p><label><input type="checkbox" name="others" value="1"> ' . esc_html__( 'Also sign out all other sessions of this account', 'scrapelock' ) . '</label></p>';
 				submit_button( __( 'Unlock', 'scrapelock' ), 'primary', 'submit', false, self::submit_attrs() );
 				echo '</form>';
+				PNCP_Lockdown_Panel::mail_form( admin_url( 'admin-post.php' ) ); // 3.14.0: only when the owner turned it on.
 			} elseif ( $until ) {
+				echo '<p class="pncp-ld-countdown-line">' . PNCP_Lockdown_Panel::countdown( $until ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in countdown().
 				self::form_open( 'relock' );
 				submit_button( __( 'Lock again now', 'scrapelock' ), 'primary', 'submit', false, self::submit_attrs() );
 				echo '</form>';
@@ -5423,6 +5526,9 @@ final class PNCP_Lockdown {
 			'removed'       => __( 'App removed', 'scrapelock' ),
 			'refused'       => __( 'Change refused', 'scrapelock' ),
 			'roles'         => __( 'Frozen roles changed', 'scrapelock' ),
+			'mailcode'      => __( 'Unlock code emailed', 'scrapelock' ),
+			'options'       => __( 'Lockdown options changed', 'scrapelock' ),
+			'auto_locked'   => __( 'Locked automatically', 'scrapelock' ),
 			'integrity'     => __( 'Changed files found', 'scrapelock' ),
 			'quarantine'    => __( 'Quarantine', 'scrapelock' ),
 			'quarantine_setting' => __( 'Quarantine setting', 'scrapelock' ),
@@ -5502,6 +5608,8 @@ final class PNCP_Lockdown {
 		check_admin_referer( self::ACTION );
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked above.
 		$op   = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
+		// 3.14.0: "Lock now" in the admin bar is a link (with the nonce): only locking again comes that way.
+		$op   = '' === $op && isset( $_GET['op'] ) && 'relock' === $_GET['op'] ? 'relock' : $op; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Checked above.
 		$code = isset( $_POST['code'] ) ? sanitize_text_field( wp_unslash( $_POST['code'] ) ) : '';
 		$mins = isset( $_POST['minutes'] ) ? absint( $_POST['minutes'] ) : 30;
 		$mins = in_array( $mins, array( 0, 15, 30, 60, 120 ), true ) ? $mins : 30;
@@ -5536,6 +5644,11 @@ final class PNCP_Lockdown {
 			delete_user_meta( $user, self::PENDING_META );
 			self::back( 'cancelled' );
 		}
+		// 3.14.0: email an unlock code to the addresses signed before the site was locked (off by default). It
+		// only sends; the code is typed in the unlock field and checked like the others (limits, one at a time).
+		if ( 'mailcode' === $op ) {
+			self::back( self::is_locked() && '' === self::tampered() ? PNCP_Lockdown_Mailcode::send( $user ) : 'error' );
+		}
 		// While locked, no app can be connected: with the state deleted in the database the site stays locked
 		// (check_seal()), and a new app would otherwise unlock it. The way out is SCRAPELOCK_UNLOCK.
 		if ( in_array( $op, array( 'setup', 'confirm' ), true ) && self::is_locked() ) {
@@ -5560,7 +5673,7 @@ final class PNCP_Lockdown {
 		if ( ! self::server_unlocked() && in_array( self::tampered(), array( 'replay', 'forged' ), true ) && ( ! self::$sig_ok || self::$older || ! self::configured() ) ) {
 			self::back( 'tampered' );
 		}
-		if ( ! in_array( $op, array( 'confirm', 'lock', 'unlock', 'sessions', 'codes', 'remove', 'roles', 'quarantine' ), true ) ) {
+		if ( ! in_array( $op, array( 'confirm', 'lock', 'unlock', 'sessions', 'codes', 'remove', 'roles', 'quarantine', 'options' ), true ) ) {
 			self::back( 'error' );
 		}
 		// A recovery code (8 characters; app codes have 6 digits) is accepted to unlock and to sign out the other
@@ -5568,6 +5681,8 @@ final class PNCP_Lockdown {
 		// with one, even while a stolen session of the same account keeps typing wrong codes elsewhere.
 		$recovery = in_array( $op, array( 'unlock', 'sessions' ), true );
 		$shape    = $recovery && 8 === strlen( (string) preg_replace( '/[^a-z0-9]/i', '', $code ) );
+		// 3.14.0: an emailed code (10 digits) only unlocks, and only when the owner turned that on before locking.
+		$mailed = 'unlock' === $op && PNCP_Lockdown_Mailcode::shape( $code ) && PNCP_Lockdown_Mailcode::enabled();
 
 		if ( 'confirm' === $op ) {
 			$secret = '';
@@ -5641,7 +5756,7 @@ final class PNCP_Lockdown {
 		if ( 'unlock' === $op && 0 !== $mins && '' === wp_get_session_token() ) {
 			self::back( 'error' );
 		}
-		if ( ! self::configured() || ( 'lock' === $op && ( $locked || self::unlocked_until() ) ) || ( 'unlock' === $op && ! $locked ) || ( in_array( $op, array( 'codes', 'remove', 'roles', 'quarantine' ), true ) && $locked ) || ( 'remove' === $op && self::unlocked_until() ) || ( ( 'sessions' === $op || $out ) && '' === wp_get_session_token() ) ) {
+		if ( ! self::configured() || ( 'lock' === $op && ( $locked || self::unlocked_until() ) ) || ( 'unlock' === $op && ! $locked ) || ( in_array( $op, array( 'codes', 'remove', 'roles', 'quarantine', 'options' ), true ) && $locked ) || ( 'options' === $op && self::unlocked_until() ) || ( 'remove' === $op && self::unlocked_until() ) || ( ( 'sessions' === $op || $out ) && '' === wp_get_session_token() ) ) {
 			self::back( 'error' );
 		}
 		// 3.4: a code with the shape of a recovery code is compared with the (slow, bcrypt) hashes before the lock
@@ -5657,13 +5772,13 @@ final class PNCP_Lockdown {
 			$match = self::recovery_match( $code );
 		}
 		$how = self::attempt(
-			static function () use ( $code, $recovery, $match ) {
-				return self::check_code_locked( $code, $recovery, $match );
+			static function () use ( $code, $recovery, $match, $mailed, $user ) {
+				return $mailed ? PNCP_Lockdown_Mailcode::check( $code, $user ) : self::check_code_locked( $code, $recovery, $match );
 			},
 			$shape,
-			( null !== $match && '' !== $match ) || self::app_code_ok( $code )
+			( null !== $match && '' !== $match ) || ( ! $mailed && self::app_code_ok( $code ) )
 		);
-		if ( ! in_array( $how, array( 'app', 'recovery' ), true ) ) {
+		if ( ! in_array( $how, array( 'app', 'recovery', 'mail' ), true ) ) {
 			self::back( self::code_message( $how ) );
 		}
 		$state = self::state();
@@ -5671,6 +5786,20 @@ final class PNCP_Lockdown {
 		if ( 'sessions' === $op ) {
 			self::sign_out_others();
 			self::back( 'sessions' );
+		}
+		if ( 'options' === $op ) {
+			// 3.14.0: what is frozen, the automatic lock and the emailed code (PNCP_Lockdown_Panel). Only while the
+			// site is unlocked for good, with a code from the app: signed with the state, never changed while locked.
+			$changes = PNCP_Lockdown_Panel::posted( $state );
+			if ( is_string( $changes ) ) {
+				self::back( $changes );
+			}
+			if ( ! self::save( array_merge( $state, $changes ) ) ) {
+				self::back( self::save_message() );
+			}
+			PNCP_Lockdown_Auto::opened();
+			self::event( 'options', PNCP_Lockdown_Panel::summary( $changes ) );
+			self::back( 'options' );
 		}
 
 		if ( 'lock' === $op ) {
@@ -5751,8 +5880,11 @@ final class PNCP_Lockdown {
 			if ( 0 === $mins && PNCP_Integrity::fingerprint_while_locked() ) {
 				PNCP_Integrity::forget(); // It could not be marked (changed in the database): it would still say "locked".
 			}
+			if ( 0 === $mins ) {
+				PNCP_Lockdown_Auto::opened(); // 3.14.0: the automatic lock counts from now.
+			}
 			/* translators: %d: minutes */
-			self::event( 'unlocked', $mins ? sprintf( __( '%d min', 'scrapelock' ), $mins ) : __( 'until locked again', 'scrapelock' ) );
+			self::event( 'unlocked', ( 'mail' === $how ? __( 'emailed code', 'scrapelock' ) . ', ' : '' ) . ( $mins ? sprintf( __( '%d min', 'scrapelock' ), $mins ) : __( 'until locked again', 'scrapelock' ) ) );
 			$line = 0 === $mins && null !== PNCP_Seal::config_lock() ? "\n\n" . self::config_remove_text() : '';
 			self::mail( __( 'The site was unlocked', 'scrapelock' ), __( 'The site was unlocked on the Lockdown page. If it was not you, lock it again and change the administrators\' passwords.', 'scrapelock' ) . ( $unknown ? "\n\n" . self::unknown_text( $unknown ) : '' ) . $line );
 			self::back( $out && self::sign_out_others() ? 'unlocked_out' : 'unlocked' );
@@ -5779,6 +5911,9 @@ final class PNCP_Lockdown {
 		}
 		if ( 'quarantine' === $op ) {
 			$state['quarantine'] = ! empty( $_POST['quarantine'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked at the top of handle().
+			if ( $state['quarantine'] && is_array( $state['scope'] ) && ! in_array( 'plugins', $state['scope'], true ) ) {
+				self::back( 'scope_quarantine' ); // 3.14.0: updates would be taken for an attack.
+			}
 			if ( ! self::save( $state ) ) {
 				self::back( self::save_message() );
 			}
@@ -5796,6 +5931,53 @@ final class PNCP_Lockdown {
 			self::back( 'codes' );
 		}
 		self::remove_app( $state );
+	}
+
+	/**
+	 * 3.14.0: locks the site without a code (PNCP_Lockdown_Auto): it only makes the site safer. Only a site whose
+	 * owner has locked it before with this app (the recovery codes confirmed), with the guard file (never the
+	 * weaker lock), while the Lockdown data is in order and SCRAPELOCK_UNLOCK is not set. Unlocked for a while: it
+	 * locks again now, as "Lock again now" does.
+	 *
+	 * @param string $why Why (for the log and the email).
+	 * @return bool Whether it locked.
+	 */
+	public static function auto_lock( $why ) {
+		$state = self::state();
+		if ( self::server_unlocked() || '' !== self::tampered() || ! self::configured() || empty( $state['ack'] ) || self::is_locked() ) {
+			return false;
+		}
+		if ( self::unlocked_until() ) {
+			$state['until']          = 0;
+			$state['unlocked_by']    = 0;
+			$state['unlock_session'] = '';
+			if ( ! self::save( $state ) ) {
+				return false;
+			}
+			PNCP_Integrity::snapshot();
+			PNCP_Seal::check_apps_all( true );
+			PNCP_Seal::take_snapshot();
+			PNCP_Seal::forget_window();
+		} else {
+			if ( ! PNCP_Seal::can_write_guard() || ! PNCP_Seal::write_guard( true, 0 ) ) {
+				return false;
+			}
+			$state['locked']         = true;
+			$state['until']          = 0;
+			$state['since']          = time();
+			$state['unlocked_by']    = 0;
+			$state['unlock_session'] = '';
+			if ( ! self::save( $state ) ) {
+				PNCP_Seal::write_guard( false, 0 );
+				return false;
+			}
+			PNCP_Seal::take_snapshot();
+			PNCP_Seal::forget_window();
+			PNCP_Integrity::snapshot();
+		}
+		self::event( 'auto_locked', $why );
+		self::mail( __( 'The site was locked automatically', 'scrapelock' ), __( 'ScrapeLock Lockdown locked the site by itself, as set on the Lockdown page:', 'scrapelock' ) . ' ' . $why );
+		return true;
 	}
 
 	/**

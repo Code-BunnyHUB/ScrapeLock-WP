@@ -40,6 +40,7 @@ final class PNCP_Admin_Fields {
 			// 3.8: a new sign-in address must be written down; "Lost your password" links in old emails change.
 			'login_slug'              => true,
 			'bunny_strikes'           => true, // 3.8: an IP too fast at the CDN is blocked temporarily, also on cached pages.
+			'challenge'               => true, // 3.14.0 challenge: suspicious visitors wait a few seconds; needs JavaScript.
 		);
 	}
 
@@ -105,6 +106,8 @@ final class PNCP_Admin_Fields {
 		$add( array( 'bunny_all_lines', 'bunny_flood_4xx', 'bunny_strikes' ), 'bunny_import', 'on', __( 'Import attacks from Bunny CDN\'s logs', 'scrapelock' ) );
 		$add( 'bunny_rate', 'bunny_strikes', 'on', __( 'Count IPs that are too fast at the CDN toward a temporary block', 'scrapelock' ) );
 		$add( array( 'attack_retention', 'report_weekly' ), 'attack_record', 'on', __( 'Record where bots and attackers hit the site', 'scrapelock' ) );
+		// 3.14.0 challenge.
+		$add( array( 'challenge_level', 'challenge_exclude' ), 'challenge', 'on', __( 'Challenge suspicious visitors', 'scrapelock' ) );
 		return $map;
 	}
 

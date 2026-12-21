@@ -52,3 +52,54 @@
 .pncp-ld-ways li {
 	margin-bottom: 8px;
 }
+
+/* 3.14.0: the emailed code, the time left, and phones. */
+.pncp-unlock .pncp-ld-mailform {
+	border-top: 1px solid #dcdcde;
+	margin-top: 16px;
+	padding-top: 12px;
+}
+
+.pncp-unlock #pncp-unlock-code {
+	font-size: 22px;
+	letter-spacing: 0.08em;
+	text-align: center;
+}
+
+.pncp-ld-countdown {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+@media screen and (max-width: 480px) {
+	.pncp-unlock {
+		margin-top: 12px;
+		padding: 16px;
+	}
+
+	.pncp-unlock .button-large,
+	.pncp-unlock .pncp-ld-mailform .button {
+		box-sizing: border-box;
+		min-height: 44px;
+		width: 100%;
+	}
+
+	.pncp-unlock .pncp-unlock-links a {
+		display: inline-block;
+		padding: 8px 0;
+	}
+}
+
+/* WordPress draws every form on the sign-in page as a box: inside the unlock box, the forms are plain. */
+.login .pncp-unlock form {
+	background: none;
+	border: 0;
+	box-shadow: none;
+	margin: 0;
+	padding: 0;
+}
+
+.pncp-unlock label input[type="checkbox"] {
+	margin-right: 6px;
+	vertical-align: middle;
+}

@@ -1,0 +1,49 @@
+/* ScrapeLock 3.14.0 Lockdown: options, protection checks, blocked attempts. */
+.pncp-ld-checks {
+	margin: 0;
+}
+
+.pncp-ld-checks li {
+	padding: 4px 0 4px 26px;
+	position: relative;
+}
+
+.pncp-ld-checks .dashicons {
+	left: 0;
+	position: absolute;
+	top: 4px;
+}
+
+.pncp-ld-checks .is-ok .dashicons {
+	color: #00a32a;
+}
+
+.pncp-ld-checks .is-warn .dashicons {
+	color: #dba617;
+}
+
+.pncp-ld-checks .is-error .dashicons {
+	color: #d63638;
+}
+
+.pncp-ld-scope label {
+	display: inline-block;
+	margin: 4px 0;
+}
+
+.pncp-ld-advanced summary,
+.pncp-ld-tamper summary {
+	cursor: pointer;
+	font-weight: 600;
+	margin: 12px 0 8px;
+}
+
+.pncp-ld-scroll {
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+.pncp-ld-countdown {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}

@@ -177,6 +177,11 @@ final class PNCP_Ip {
 	 * @return string The provider's name, or ''.
 	 */
 	public static function datacenter( $ip ) {
+		// 3.14.0 asn: the hosting providers' networks chosen in PNCP_Asn (only with that option on).
+		$by_asn = PNCP_Asn::name( (string) $ip );
+		if ( '' !== $by_asn ) {
+			return $by_asn;
+		}
 		$bin = @inet_pton( (string) $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid value = false.
 		if ( false === $bin ) {
 			return '';

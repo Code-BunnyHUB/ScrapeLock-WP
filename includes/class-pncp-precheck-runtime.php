@@ -136,6 +136,14 @@ final class PNCP_Precheck_Runtime {
 	public static $monitored = false;
 
 	/**
+	 * 3.14.0 challenge: whether verdict() reached the page limits with this request (an ordinary GET / HEAD page view
+	 * of a client none of its exemptions covers), so challenge() may look at it.
+	 *
+	 * @var bool
+	 */
+	public static $plain = false;
+
+	/**
 	 * 3.6: the addresses the request passed through (REMOTE_ADDR and the trusted proxies after the visitor), as
 	 * found by client_ip(). See is_local_request().
 	 *
@@ -383,6 +391,10 @@ final class PNCP_Precheck_Runtime {
 		$start   = hrtime( true );
 		try {
 			$verdict = self::verdict( $c, time() );
+			// 3.14.0 challenge: a page view that passed, from a client whose browser headers do not fit (challenge()).
+			if ( null === $verdict && self::$plain && isset( $c['challenge'] ) ) {
+				$verdict = self::challenge( $c );
+			}
 		} catch ( Throwable $e ) {
 			$verdict = null;
 		}
@@ -401,6 +413,10 @@ final class PNCP_Precheck_Runtime {
 			return;
 		}
 		self::event( $c, $code, $reason, $ip );
+		// 3.14.0 challenge: the challenge page (also instead of the human check's 429, as WordPress does).
+		if ( 'challenge' === $reason || ( 'rate_unverified' === $reason && isset( $c['challenge'] ) && self::challenge_open( $c, $ip ) ) ) {
+			self::challenge_page( $c );
+		}
 		if ( ! headers_sent() ) {
 			http_response_code( $code );
 			header( 'Content-Type: text/html; charset=utf-8' );
@@ -413,11 +429,69 @@ final class PNCP_Precheck_Runtime {
 			if ( 429 === $code ) {
 				header( 'Retry-After: 60' );
 			}
+			if ( 402 === $code && isset( $c['paycrawl']['headers'] ) ) {
+				foreach ( (array) $c['paycrawl']['headers'] as $line ) {
+					header( str_replace( array( "\r", "\n" ), '', (string) $line ) ); // 3.14.0 paycrawl: price, terms, JSON.
+				}
+			}
 		}
 		if ( 'HEAD' !== self::method() ) {
-			echo 429 === $code ? 'Too many requests.' : 'Access denied.';
+			if ( 402 === $code && isset( $c['paycrawl']['body'] ) ) {
+				echo (string) $c['paycrawl']['body']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 3.14.0 paycrawl: JSON from wp_json_encode() (PNCP_Paycrawl::body()), served as application/json.
+			} else {
+				echo 429 === $code ? 'Too many requests.' : 'Access denied.';
+			}
 		}
 		exit;
+	}
+
+	/**
+	 * 3.14.0 paycrawl: the decision of Pay per crawl (PNCP_Paycrawl::decide(), its part that needs no WordPress): 'pay'
+	 * for an AI crawler of a group answered with 402 on a page view (GET / HEAD; not a feed unless turned on, not the
+	 * REST API, not a static file, not with a login cookie), 'token' when it sends an accepted access token, else ''
+	 * (WordPress decides). Only the configuration in memory: no file, no query.
+	 *
+	 * @param array<string, mixed> $c  Configuration.
+	 * @param string               $ua User-Agent (lowercase).
+	 * @return string
+	 */
+	public static function paycrawl( $c, $ua ) {
+		$p = isset( $c['paycrawl'] ) && is_array( $c['paycrawl'] ) ? $c['paycrawl'] : array();
+		if ( empty( $p['pay'] ) || '' === $ua || ! self::countable() || self::login_cookie() || ! self::ua_listed( $ua, (array) $p['pay'] ) ) {
+			return '';
+		}
+		if ( ( self::is_feed() && empty( $p['feeds'] ) ) || ( isset( $c['media'] ) && is_array( $c['media'] ) && self::is_media( $c ) ) ) {
+			return '';
+		}
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '/';
+		$path = strtolower( rawurldecode( (string) parse_url( $uri, PHP_URL_PATH ) ) );
+		if ( ( ! empty( $p['rest'] ) && 0 === strpos( rtrim( $path, '/' ) . '/', (string) $p['rest'] ) ) || false !== stripos( (string) parse_url( $uri, PHP_URL_QUERY ), 'rest_route=' ) ) {
+			return '';
+		}
+		$token = '';
+		foreach ( array( 'HTTP_SCRAPELOCK_CRAWLER_TOKEN', 'HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION' ) as $key ) {
+			$value = isset( $_SERVER[ $key ] ) ? trim( (string) $_SERVER[ $key ] ) : '';
+			if ( 'HTTP_SCRAPELOCK_CRAWLER_TOKEN' !== $key ) {
+				$value = preg_match( '/^Bearer\s+(\S+)$/i', $value, $m ) ? $m[1] : '';
+			}
+			if ( preg_match( '/^slpc_[a-f0-9]{40}$/', $value ) ) {
+				$token = $value;
+				break;
+			}
+		}
+		if ( '' !== $token && ! empty( $p['hashes'] ) ) {
+			$hash  = hash( 'sha256', $token );
+			$valid = false;
+			foreach ( (array) $p['hashes'] as $known ) {
+				if ( hash_equals( (string) $known, $hash ) ) {
+					$valid = true;
+				}
+			}
+			if ( $valid ) {
+				return 'token';
+			}
+		}
+		return 'pay';
 	}
 
 	/**
@@ -613,6 +687,15 @@ final class PNCP_Precheck_Runtime {
 			$allowed = true;
 			$strong  = true; // 3.13.0: as before, never the human check's stricter limit there.
 		}
+		// 3.14.0 paycrawl: an AI crawler of a group answered with HTTP 402 (PNCP_Paycrawl): the 402 here, before a page
+		// cache could serve it the page; with a valid access token it goes on as an allowed User-Agent.
+		$paycrawl = $allowed || $well_known ? '' : self::paycrawl( $c, $ua );
+		if ( 'pay' === $paycrawl ) {
+			return array( 402, 'paycrawl', $ip );
+		} elseif ( 'token' === $paycrawl ) {
+			$allowed = true;
+			$strong  = true;
+		}
 		if ( ! $allowed ) {
 			if ( '' === trim( $ua ) && ! empty( $c['empty_ua'] ) && ! $well_known && ! ( $per_ip && self::official_ip( $c, $ip ) ) ) {
 				return array( 403, 'empty_ua', $ip );
@@ -668,6 +751,7 @@ final class PNCP_Precheck_Runtime {
 		if ( ! self::countable() || self::shop_page( $c ) ) {
 			return null;
 		}
+		self::$plain = true; // 3.14.0 challenge.
 		$limit = (int) $c['limit'];
 		if ( $limit < 1 ) {
 			return null;
@@ -3342,5 +3426,139 @@ final class PNCP_Precheck_Runtime {
 				self::sync_bans( $c, time(), true, self::SWEEP_MS );
 			}
 		);
+	}
+
+	/* ---------- 3.14.0 challenge: the challenge page for suspicious clients (PNCP_Challenge) ---------- */
+
+	/**
+	 * 3.14.0 challenge: the challenge page for a page view that passed (verdict() set $plain), from a client whose
+	 * browser headers do not fit its User-Agent (fake_browser(), header_mismatch(): nothing is looked up), unless it
+	 * may never get it here (challenge_open()). The other signs of PNCP_Challenge::signals() (data centers,
+	 * reputation, CrowdSec, "strict") need a lookup: WordPress decides those for the pages it builds.
+	 *
+	 * @param array<string, mixed> $c Configuration.
+	 * @return array{0:int, 1:string, 2:string}|null
+	 */
+	public static function challenge( $c ) {
+		$ip = self::client_ip( $c, $reliable );
+		if ( ! self::challenge_open( $c, $ip ) ) {
+			return null;
+		}
+		$raw   = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
+		$https = self::https( $c );
+		if ( '' === self::fake_browser( $raw, $https ) && '' === self::header_mismatch( $raw, self::request_headers(), $https ) ) {
+			return null;
+		}
+		return self::official_ip( $c, $ip ) ? null : array( 429, 'challenge', $ip );
+	}
+
+	/**
+	 * 3.14.0 challenge: may this request get the challenge page here? A page view (not admin-ajax.php, the REST API,
+	 * the sign-in page, a feed, a text or XML file, /.well-known/, a static file or a prefetch), outside the excluded
+	 * paths, from a client that has no valid challenge cookie, no login cookie, does not claim to be a search engine
+	 * and is not "always allowed".
+	 *
+	 * @param array<string, mixed> $c  Configuration.
+	 * @param string               $ip IP.
+	 * @return bool
+	 */
+	public static function challenge_open( $c, $ip ) {
+		$ch = isset( $c['challenge'] ) && is_array( $c['challenge'] ) ? $c['challenge'] : array();
+		if ( '' === $ip || ! isset( $ch['html'] ) || ! self::countable() || self::login_cookie() || self::challenge_cookie_ok( $c, $ip ) ) {
+			return false;
+		}
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '/';
+		$path = '/' . ltrim( rawurldecode( (string) parse_url( $uri, PHP_URL_PATH ) ), '/' );
+		if ( preg_match( '#/(?:wp-admin/|wp-login\.php|wp-json(?:/|$)|xmlrpc\.php|wp-cron\.php|wp-comments-post\.php|wp-trackback\.php|\.well-known/)|\.(?:txt|xml|json|php)$#i', $path ) || self::in_query( 'rest_route' ) || self::is_feed() || self::is_prefetch() || ( isset( $c['media'] ) && is_array( $c['media'] ) && self::is_media( $c ) ) ) {
+			return false;
+		}
+		$home = isset( $c['home'] ) ? (string) $c['home'] : '';
+		if ( '' !== $home && ( 0 === strcasecmp( $path, $home ) || 0 === stripos( $path, $home . '/' ) ) ) {
+			$path = '/' . ltrim( substr( $path, strlen( $home ) ), '/' );
+		}
+		if ( isset( $c['open'] ) && is_array( $c['open'] ) && isset( $c['open'][ $path ] ) ) {
+			return false;
+		}
+		if ( self::challenge_excluded( $path, isset( $ch['skip_paths'] ) ? (array) $ch['skip_paths'] : array() ) ) {
+			return false;
+		}
+		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? strtolower( (string) $_SERVER['HTTP_USER_AGENT'] ) : '';
+		foreach ( isset( $c['crawlers'] ) ? (array) $c['crawlers'] : array() as $crawler ) {
+			if ( is_array( $crawler ) && isset( $crawler['ua'] ) && self::ua_in( $ua, (array) $crawler['ua'] ) ) {
+				return false;
+			}
+		}
+		self::client_ip( $c, $reliable );
+		return ! self::ua_allowed( $c, $ua, $ip, $reliable );
+	}
+
+	/**
+	 * 3.14.0 challenge: does the request carry a valid challenge cookie (PNCP_Challenge::cookie_value(): its third
+	 * part, signed with the key of this configuration) for this network and browser?
+	 *
+	 * @param array<string, mixed> $c  Configuration.
+	 * @param string               $ip IP.
+	 * @return bool
+	 */
+	public static function challenge_cookie_ok( $c, $ip ) {
+		$name = isset( $c['challenge']['cookie'] ) ? (string) $c['challenge']['cookie'] : '';
+		$key  = isset( $c['challenge']['key'] ) ? (string) $c['challenge']['key'] : '';
+		if ( '' === $name || strlen( $key ) < 32 || empty( $_COOKIE[ $name ] ) || ! is_string( $_COOKIE[ $name ] ) ) {
+			return false;
+		}
+		$parts = explode( '.', (string) $_COOKIE[ $name ] );
+		if ( 3 !== count( $parts ) || ! ctype_digit( $parts[0] ) || (int) $parts[0] < time() ) {
+			return false;
+		}
+		$net = self::network_key( $ip );
+		$ua  = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
+		return hash_equals( hash_hmac( 'sha256', $parts[0] . '|' . ( '' !== $net ? $net : $ip ) . '|' . md5( $ua ), $key ), $parts[2] );
+	}
+
+	/**
+	 * 3.14.0 challenge: does a path match a pattern of the exclusion list? As PNCP_Challenge::path_excluded().
+	 *
+	 * @param string   $path     Path relative to the site.
+	 * @param string[] $patterns Patterns.
+	 * @return bool
+	 */
+	public static function challenge_excluded( $path, $patterns ) {
+		$path = strtolower( '/' . ltrim( (string) $path, '/' ) );
+		$path = '/' === $path ? '/' : rtrim( $path, '/' );
+		foreach ( $patterns as $pattern ) {
+			$pattern = strtolower( trim( (string) $pattern ) );
+			if ( '' === $pattern ) {
+				continue;
+			}
+			$pattern = '*' === $pattern[0] ? $pattern : '/' . ltrim( $pattern, '/' );
+			$pattern = '/' === $pattern ? '/' : rtrim( $pattern, '/' );
+			if ( preg_match( '#^' . str_replace( '\*', '.*', preg_quote( $pattern, '#' ) ) . '$#', $path ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * 3.14.0 challenge: sends the challenge page WordPress stored in the configuration (status 429, never cached) and
+	 * ends the request.
+	 *
+	 * @param array<string, mixed> $c Configuration.
+	 */
+	public static function challenge_page( $c ) {
+		if ( ! headers_sent() ) {
+			http_response_code( 429 );
+			$headers = isset( $c['challenge']['headers'] ) && is_array( $c['challenge']['headers'] ) ? $c['challenge']['headers'] : array();
+			foreach ( $headers as $name => $value ) {
+				if ( preg_match( '/^[A-Za-z0-9-]{1,40}$/', (string) $name ) && ! preg_match( '/[\r\n]/', (string) $value ) ) {
+					header( $name . ': ' . $value );
+				}
+			}
+			header( 'X-ScrapeLock: challenge' );
+		}
+		if ( 'HEAD' !== self::method() ) {
+			echo (string) $c['challenge']['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The page WordPress built and escaped (PNCP_Challenge::shell()), from the configuration file only WordPress writes.
+		}
+		exit;
 	}
 }

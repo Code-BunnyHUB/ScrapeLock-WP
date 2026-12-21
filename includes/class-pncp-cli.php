@@ -627,6 +627,8 @@ final class PNCP_Cli {
 			'media'         => __( 'image or file; counted in the media limit, not as a page', 'scrapelock' ), // 3.12.1: as on the card.
 			'media_preview' => __( 'a link preview in the “Always allowed” list; its images and files are not counted', 'scrapelock' ), // 3.12.2: as on the card.
 			'webhook'       => __( 'a payment gateway\'s callback to WooCommerce (never refused or counted)', 'scrapelock' ), // 3.13.0.
+			'signed_agent'  => __( 'a signed AI agent whose signature verified, allowed by its policy', 'scrapelock' ), // 3.14.0 webbotauth.
+			'paycrawl'      => __( 'an AI crawler that Pay per crawl allows, or with a valid access token', 'scrapelock' ), // 3.14.0 review fix.
 			'passed'        => __( 'it passes every check, and is within the limits this minute', 'scrapelock' ),
 		);
 	}
@@ -1236,7 +1238,7 @@ final class PNCP_Cli {
 	 * ## OPTIONS
 	 *
 	 * [<subcommand>]
-	 * : status, import, rules, presets, preview <preset|harden_point>, lock <preset>, unlock <preset|rule-id>, logging [--enable], parse <file>.
+	 * : status, import, rules, presets, preview <preset|harden_point>, lock <preset>, unlock <preset|rule-id>, logging [--enable], parse <file>, check (3.14.0), shield <status|plan|probe|sync|remove|enable|disable> (3.14.0, experimental).
 	 *
 	 * [<arg>]
 	 * : Preset (login, xmlrpc, probes, core_files), rule ID or log file.
@@ -1252,6 +1254,7 @@ final class PNCP_Cli {
 	 *     wp scrapelock bunny status
 	 *     wp scrapelock bunny lock probes
 	 *     wp scrapelock bunny unlock preset_login
+	 *     wp scrapelock bunny check
 	 *
 	 * @param string[]              $args       Arguments.
 	 * @param array<string, string> $assoc_args Options.

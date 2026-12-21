@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       ScrapeLock – Content & AI Bot Protection
  * Description:       Protects your content: makes copying text and images harder, hides the text in the REST API, GraphQL and RSS, blocks scrapers, AI bots and fake Googlebots, temporarily blocks persistent IPs, protects XML feeds with a token and adds an optional watermark. Lockdown freezes every change to the site until it is unlocked with an authenticator app. Forms, cart, checkout and search engines are not affected.
- * Version:           3.13.0
+ * Version:           3.14.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            CodeBunny
@@ -19,7 +19,7 @@ if ( defined( 'PNCP_VERSION' ) ) {
 	return;
 }
 
-define( 'PNCP_VERSION', '3.13.0' );
+define( 'PNCP_VERSION', '3.14.0' );
 define( 'PNCP_FILE', __FILE__ );
 define( 'PNCP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PNCP_URL', plugin_dir_url( __FILE__ ) );
@@ -45,6 +45,7 @@ if ( is_admin() ) {
 	require_once PNCP_DIR . 'includes/class-pncp-admin.php';
 	PNCP_Admin::init();
 	PNCP_Rules_State::init(); // 3.12.3: the notice when the server rules on the server are out of date.
+	PNCP_Copyfind_Admin::init(); // 3.14.0 copyfind: Tools → Find copies.
 }
 
 // 3.12.9: queues in the object cache or APCu, written by a scheduled event (first: it also answers ScrapeLock's
@@ -68,6 +69,7 @@ PNCP_Private_Urls::init();
 PNCP_Status::init();
 PNCP_Surge::init();
 PNCP_Human::init();
+PNCP_Challenge::init(); // 3.14.0 challenge: the challenge page for suspicious clients (off by default).
 PNCP_Geo::init();
 PNCP_Precheck::init();
 PNCP_Lockdown::init();
@@ -83,6 +85,10 @@ if ( $pncp_backend ) {
 	PNCP_Health::init();
 	PNCP_Wizard::watch(); // 3.12.6: "For my site" notes the settings chosen against its proposals.
 	PNCP_Breaker_Status::init(); // 3.12.9: the circuit breaker's notice, "Resume counting" and hourly tidy-up.
+	PNCP_Report::init(); // 3.14.0 report: the weekly or monthly report (email, Report tab), never on a visitor's request.
+	PNCP_Review::init(); // 3.14.0 review: the review request on ScrapeLock's page (admin only), hourly tracking.
+	PNCP_Hub::init(); // 3.14.0 hub: ScrapeLock Sites (its page, its 15-minute refresh, wp scrapelock hub).
+	PNCP_Compat_Wordfence::init(); // 3.14.0 wordfence: the "Wordfence detected" card, its Site Health test, the sign-in limits handed over.
 } else {
 	// The file check's hourly event is kept scheduled while the site is locked (PNCP_Integrity::ensure_cron()).
 	add_action(
@@ -97,6 +103,17 @@ if ( $pncp_backend ) {
 	add_action( 'rest_api_init', array( 'PNCP_Health', 'init' ) );
 }
 unset( $pncp_backend );
+// 3.14.0 hub: the routes of ScrapeLock Sites (only REST requests; none until the site makes a code or has a hub), and
+// its hubs kept while Lockdown keeps the site locked (no class is loaded for this).
+add_action( 'rest_api_init', array( 'PNCP_Hub', 'rest' ) );
+// 3.14.0 review fix: and the settings of the other 3.14.0 features (not their state, queues or caches, which change on
+// their own: the fetched keys, the alerts' queue and status, findings, backoff, check results).
+add_filter(
+	'pncp_lockdown_protected_options',
+	static function ( $names ) {
+		return array_merge( (array) $names, array( 'pncp_hub_site', 'pncp_hub_sites', 'pncp_paycrawl', 'pncp_paycrawl_tokens', 'pncp_webbotauth', 'pncp_alerts', 'pncp_alerts_secrets', 'pncp_dc_asn_settings', 'pncp_report', 'pncp_copyfind', 'pncp_copyfind_key', 'pncp_wordfence', 'pncp_bunny_shield' ) );
+	}
+);
 if ( function_exists( 'wp_register_ability' ) ) {
 	add_action( 'wp_abilities_api_categories_init', array( 'PNCP_Abilities', 'category' ) );
 	add_action( 'wp_abilities_api_init', array( 'PNCP_Abilities', 'register' ) );
@@ -131,6 +148,14 @@ PNCP_Site_Files::init(); // 3.10.1: apple-touch-icon.png and OneSignalSDKWorker.
 PNCP_Fluent_Community::init(); // 3.11: FluentCommunity's portal in the content addresses, its members' REST reads off the REST limit.
 PNCP_Traffic::init(); // 3.12: every request from the CDN logs, the access log and WordPress (off until turned on).
 PNCP_Signin_Hint::init(); // 3.12.5: the cookie that tells the page's script the browser is signed in (screenshot blur).
+PNCP_Paycrawl::init(); // 3.14.0 paycrawl: AI crawlers answered with HTTP 402 and licensing terms (off by default).
+PNCP_Webbotauth::init(); // 3.14.0 webbotauth: signed AI agents (Web Bot Auth), off by default.
+// 3.14.0 copyfind: the fingerprints when a post is saved, and the optional weekly search. Class names as strings:
+// nothing is loaded on a visitor's request.
+add_action( 'save_post', array( 'PNCP_Copyfind', 'on_save' ), 20, 2 );
+add_action( 'pncp_copyfind_scan', array( 'PNCP_Copyfind', 'cron' ) );
+PNCP_Alerts::init(); // 3.14.0 alerts: email, Telegram, Slack and webhook alerts (off until a channel is turned on).
+PNCP_Asn::init(); // 3.14.0 asn: hosting providers' networks (ASN lists) as data centers (off until turned on).
 // 3.11: the translations shipped in languages/ (Greek). WordPress 6.7+ finds them through "Domain Path" on its own
 // (not for a network-activated plugin); 6.2 to 6.6 need this. A language pack in wp-content/languages/plugins/ is
 // still read first.
@@ -139,6 +164,8 @@ add_action( 'init', 'pncp_load_textdomain', 0 );
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once PNCP_DIR . 'includes/class-pncp-cli.php';
 	PNCP_Cli::init();
+	WP_CLI::add_command( 'scrapelock copies', 'PNCP_Copyfind_Cli' ); // 3.14.0 copyfind.
+	PNCP_Report_Cli::init(); // 3.14.0 report: "wp scrapelock report send|html".
 }
 
 /**
@@ -248,6 +275,11 @@ function pncp_deactivate_site() {
 	foreach ( array( PNCP_Ip::CRON, PNCP_Log::CRON, PNCP_Log::CRON . '_more', PNCP_Integrity::OFFICIAL, PNCP_Integrity::RESUME, PNCP_Surge::MAIL, PNCP_Surge::MAIL_ALERT, PNCP_Defer::CRON, PNCP_Watermark::CRON_UNMARK, 'pncp_background_purge', 'pncp_upgrade_files', PNCP_Crowdsec::CRON, PNCP_Bunny::CRON, 'pncp_attack_report_weekly', PNCP_Traffic::CRON ) as $pncp_hook ) {
 		wp_unschedule_hook( $pncp_hook );
 	}
+	wp_unschedule_hook( 'pncp_copyfind_scan' ); // 3.14.0 copyfind: the weekly search.
+	wp_unschedule_hook( PNCP_Asn::CRON ); // 3.14.0 asn: the weekly download of the providers' networks.
+	// 3.14.0 review fix: the alerts' events here too: PNCP_Alerts::on_deactivate() returns early while locked.
+	wp_unschedule_hook( 'pncp_alerts_tick' );
+	wp_unschedule_hook( 'pncp_alerts_send' );
 	// The blocks ScrapeLock made at the CDN go away with it (the bans themselves end with the plugin).
 	PNCP_Edge::remove_all();
 	PNCP_Bunny::deactivate(); // 3.8: ScrapeLock's Edge Rules at Bunny (15 s at most) and the cron event.
@@ -256,11 +288,16 @@ function pncp_deactivate_site() {
 	PNCP_Hardening::deactivate();
 	PNCP_Stealth::plugin_deactivated();
 	PNCP_Attack_Report::deactivate();
+	PNCP_Report::deactivate(); // 3.14.0 report: its scheduled email.
 	// 3.12.2: the way straight to the server for the site's requests to itself (asked again after a reactivation).
 	delete_transient( PNCP_Self_Check::ROUTE );
 	// 3.12.6: the verification files are temporary: without the plugin nothing would remove them on time (a copy
 	// in the root folder would stay served for good), so they go now, with their event.
 	PNCP_Verify_Files::remove_all();
+	// 3.14.0 hub: the refresh of ScrapeLock Sites and the actions a hub asked for.
+	foreach ( array( 'pncp_hub_cron', 'pncp_hub_refresh_lists', 'pncp_hub_purge_cdn' ) as $pncp_hook ) {
+		wp_unschedule_hook( $pncp_hook );
+	}
 	pncp_purge_page_cache();
 }
 
@@ -385,6 +422,7 @@ function pncp_upgrade() {
 	}
 
 	PNCP_Log::install();
+	PNCP_Paycrawl::install(); // 3.14.0 paycrawl: its settings (off), so no visitor's request asks for a missing option.
 	PNCP_Traffic::maybe_install(); // 3.12: the Traffic tables, only where collection is on (or an older schema is stored).
 	// 3.10: rows that counted /llms.txt, /.well-known/* and other site-metadata files as scanner probes (once).
 	PNCP_Attacks::purge_site_metadata();
@@ -443,6 +481,7 @@ function pncp_upgrade() {
 	// 3.13.0: server addresses learned from the old self-signature (X-ScrapeLock-Self, replayable) are checked
 	// again once (PNCP_Server_Ips::purge_legacy()).
 	PNCP_Server_Ips::purge_legacy();
+	PNCP_Review::start(); // 3.14.0 review: the install (or first-seen after this update) time, once.
 	update_option( 'pncp_version', PNCP_VERSION, true ); // Autoloaded: read on every request by pncp_maybe_upgrade().
 	PNCP_Options::flush();
 	// The rest touches files (mu-plugins, wp-config.php, uploads/.htaccess), downloads lists and empties the

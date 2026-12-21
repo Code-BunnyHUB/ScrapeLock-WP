@@ -104,7 +104,7 @@ final class PNCP_Admin_Tabs {
 			),
 			'records'  => array(
 				'label' => __( 'Records', 'scrapelock' ),
-				'tabs'  => array( 'log', 'traffic', 'attacks' ),
+				'tabs'  => array( 'log', 'traffic', 'attacks', 'report' ), // 3.14.0 report: the Report tab.
 			),
 		);
 		/**

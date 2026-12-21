@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.13.0
+Stable tag: 3.14.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,19 +19,20 @@ Most content protection plugins only disable right click. Scrapers and AI crawle
 
 = Key features =
 
-* **AI crawlers and fake bots:** blocks AI training crawlers (GPTBot, ClaudeBot, CCBot, Bytespider…) and fake Googlebot or Bingbot, checked against the official IP lists and DNS. AI search assistants can stay allowed.
-* **Limits and blocks:** per-IP limits for pages, search, REST / GraphQL, 404s and WooCommerce cart and coupon attempts, temporary blocks (also at Cloudflare or Bunny CDN), Emergency Mode and a human check without a captcha.
+* **AI crawlers and fake bots:** blocks AI training crawlers (GPTBot, ClaudeBot, CCBot, Bytespider…) and fake Googlebot or Bingbot, checked against the official IP lists and DNS. AI search assistants can stay allowed; pay per crawl (HTTP 402) and Web Bot Auth are optional.
+* **Limits and blocks:** per-IP limits for pages, search, REST / GraphQL, 404s and WooCommerce, temporary blocks (also at Cloudflare or Bunny CDN), Emergency Mode and a human check without a captcha.
 * **Your text stays yours:** post text hidden from the REST API, WPGraphQL and full-text RSS, private XML feeds with a token, a TDM opt-out, watermarks, and traceable copies and screenshots for members.
-* **Attacks and Vulnerable points:** see where bots attack (failed sign-ins, XML-RPC, scanner probes) and lock those points with one click.
+* **Attacks and Vulnerable points:** see where bots attack (sign-ins, XML-RPC, scanners) and lock those points in one click.
 * **Page cache and servers:** a pre-cache check, and ready-made Nginx, Apache and Cloudflare rules.
-* **Stealth (optional):** hides that the site runs on WordPress from BuiltWith, Wappalyzer and scanners.
+* **Stealth (optional):** hides WordPress from BuiltWith, Wappalyzer and scanners.
 * **Lockdown:** freezes plugins, themes, users and settings until you unlock it with your authenticator app.
-* **Traffic:** every request from your CDN, your access log or WordPress, with User-Agents, failing pages and email alerts, kept in your own database.
-* **Check a request, Site Health and WP-CLI:** see why a request would be allowed or blocked, without side effects.
+* **Traffic:** every request from your CDN, your access log or WordPress, kept in your own database.
+* **Copies, alerts, reports:** find copies of your posts (DMCA notice), alerts by email, Telegram or Slack, a weekly report.
+* **Check a request, Site Health and WP-CLI:** see why a request would be allowed or blocked.
 
 = What it cannot do =
 
-Whatever a visitor sees has already reached their device, so nothing stops a person copying by hand or taking screenshots. ScrapeLock closes the automated routes and leaves traces: watermarks, a source link on copied text and a TDM declaration.
+Whatever a visitor sees is already on their device, so nothing stops copying by hand or screenshots. ScrapeLock closes the automated routes and leaves traces: watermarks, a source link on copied text and a TDM declaration.
 
 The full feature list and more answers are in the [user guide](https://github.com/Code-BunnyHUB/ScrapeLock-WP/blob/main/docs/user-guide.md).
 
@@ -75,7 +76,19 @@ Optional blocking at the CDN (off by default) uses the API of the CDN you choose
 * **Bunny CDN logging API (logging.bunnycdn.com)** – only when "Import attacks from Bunny CDN's logs" is on: every 15 minutes the site downloads the new lines of its own pull zone's log, from https://logging.bunnycdn.com/DATE/PULL_ZONE_ID.log. Nothing about your visitors is sent; the log Bunny returns contains your visitors' IPs, addresses asked for, referrers, User-Agents and countries. Only attack-looking lines are kept, unless Traffic collects (3.12): then every line is kept in your own database for the days you choose. Provided by BunnyWay d.o.o. (bunny.net): [Terms of service](https://bunny.net/tos/), [Privacy policy](https://bunny.net/privacy/).
 * **Bunny CDN API (api.bunny.net)** – when Bunny CDN is connected: reads the pull zone (GET https://api.bunny.net/pullzone/PULL_ZONE_ID: logging status, Edge Rules); when you click "Lock at Bunny" or "Turn on logging at Bunny" it creates, updates or deletes Edge Rules made by ScrapeLock (POST /pullzone/PULL_ZONE_ID/edgerules/addOrUpdate, DELETE /pullzone/PULL_ZONE_ID/edgerules/RULE_ID: URL or User-Agent patterns, a description starting with "ScrapeLock:", and for the login page the IPs and ranges listed under "Allowed IPs for the login page at Bunny", the exact IP of the administrator who locked it and the server's own addresses) or turns logging on (POST /pullzone/PULL_ZONE_ID). "Send the secret from Bunny" (3.13.0) makes an Edge Rule that adds your CDN shared secret to the requests Bunny sends to your server (header X-ScrapeLock-CDN): only with it are Bunny's real-IP header and new Bunny edges trusted. Purges (3.13.0: after a change of Stealth or the watermark, at most once every 10 minutes; and `wp scrapelock cdn purge`): POST /pullzone/PULL_ZONE_ID/purgeCache, or POST /purge?url=ADDRESS for this site's addresses. Same provider and terms as above.
 
-Vulnerable points and Stealth (3.8) only request the site's own pages and files, from the site itself (loopback), to check what a visitor gets. The weekly attack report and the sign-in protection's emails go through the site's own wp_mail().
+**3.14.0 features (each off by default).** Nothing is sent while a visitor waits: these requests are made from scheduled events, wp-admin or WP-CLI.
+
+* **Google Programmable Search (Custom Search JSON API)** – only when you turn on "Automatic weekly search" on the Find copies page (Tools) and enter your own API key and search engine ID: once a week (or with `wp scrapelock copies scan`) a few phrases of your published posts are sent, with your key and engine ID, to https://www.googleapis.com/customsearch/v1. The results are stored on your site. Provided by Google LLC: [Terms of service](https://developers.google.com/terms), [Privacy policy](https://policies.google.com/privacy).
+* **RDAP (rdap.org)** – only when you click "Look up the abuse contacts" for a copy found: the copy's domain name and server IP address are sent to rdap.org, which redirects to the registry or regional internet registry that holds the record. Nothing about your site or your visitors is sent. [About rdap.org, terms and privacy](https://about.rdap.org/). "Check a copy" downloads only the one page you enter, when you click it.
+* **Telegram (api.telegram.org)** – only when the Telegram alert channel is on: the bot token (in the address), the chat ID and the message text (site name, event, counts, a link to the ScrapeLock page, and IPs or usernames when the event is about them). Provided by Telegram: [Terms of service](https://telegram.org/tos), [Privacy policy](https://telegram.org/privacy).
+* **Slack (hooks.slack.com)** – only when the Slack alert channel is on: the same message text, sent to your incoming webhook. Provided by Slack Technologies: [Terms of service](https://slack.com/terms-of-service), [Privacy policy](https://slack.com/trust/privacy/privacy-policy).
+* **Your own webhook** – only when the webhook alert channel is on: a JSON POST (site address, plugin version, event, title, details, count, times and text; optionally signed with HMAC) to the address you enter.
+* **AI agents' key directories (Web Bot Auth)** – only when "Signed AI agents" is on and at least one agent domain is enabled (none by default): about once a day from the hourly scheduled event, when the card is saved, or with `wp scrapelock webbotauth refresh`, a plain HTTPS GET of https://AGENT_DOMAIN/.well-known/http-message-signatures-directory (for example chatgpt.com, operated by OpenAI). Nothing about your visitors or content is sent. OpenAI: [Terms of use](https://openai.com/policies/terms-of-use/), [Privacy policy](https://openai.com/policies/privacy-policy/).
+* **IP to ASN database** – only when "Hosting providers' networks" is on: once a week, with "Download now" or `wp scrapelock asn update`, a GET (User-Agent "ScrapeLock/version") with no site or visitor data. By default IPLocate's "IP to ASN" list served from GitHub (media.githubusercontent.com); IP address data powered by [IPLocate.io](https://www.iplocate.io), CC BY-SA 4.0. GitHub: [Terms of service](https://docs.github.com/site-policy/github-terms/github-terms-of-service), [Privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement); IPLocate: [Privacy policy](https://www.iplocate.io/privacy). Alternative: DB-IP "IP to ASN Lite" (download.db-ip.com), CC BY 4.0, "IP Geolocation by DB-IP" ([db-ip.com](https://db-ip.com)): [Terms of use](https://db-ip.com/terms-of-use), [Privacy policy](https://db-ip.com/privacy).
+* **Bunny Shield (experimental; api.bunny.net)** – only when you turn on the Bunny Shield adapter and its API map is marked verified: the blocked IPs and ranges, blocked countries and AS numbers, and the page rate limit are sent to the Shield of your own Bunny account. Until then the only call is a read of the Shield zone when you click "Test the Shield API". Same provider and terms as Bunny CDN above.
+* **ScrapeLock Sites** – no third party: a hub site contacts only your own sites that you connected to it with a one-time code, over HTTPS, every 15 minutes and when you click Refresh. The request is signed and carries no personal data; the site answers with totals, and with visitor IPs only if that site turns on "Include the top blocked IP addresses".
+
+Vulnerable points and Stealth (3.8) only request the site's own pages and files, from the site itself (loopback), to check what a visitor gets. The weekly attack report, the security report (3.14.0), email alerts and the sign-in protection's emails go through the site's own wp_mail().
 
 If a list has not been downloaded, ScrapeLock verifies search engine bots with reverse DNS, and uses a built-in copy of the Cloudflare ranges. AI search bots are not verified until their list has been downloaded. Reverse DNS lookups are made only for requests that claim to be a search engine, through your server's own DNS resolver.
 
@@ -177,6 +190,17 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.14.0 =
+* New, off by default: pay per crawl (HTTP 402). AI crawler groups can get your licensing terms (price, terms link, contact) instead of a block, and licensed crawlers pass with access tokens you issue. ScrapeLock processes no payments.
+* New, off by default: signed AI agents (Web Bot Auth). AI agents that sign their requests are recognised; allow them, treat them as AI bots or block them.
+* New "Find copies" page (Tools): fingerprints of your posts, exact-phrase search links, an optional weekly search with your own Google key, the copies found, DMCA notice text and abuse contacts (RDAP), `wp scrapelock copies`.
+* New, off by default: alerts by email, Telegram, Slack or webhook (Emergency Mode, attack surges, failed sign-ins, Lockdown, failing list downloads, the circuit breaker, updates, a daily summary), and a weekly or monthly security report (Report tab, HTML email, Print / Save as PDF, `wp scrapelock report`). Sent in the background, never while a visitor waits.
+* New, off by default: a JavaScript challenge page for suspicious clients (never for verified search engines, signed-in users, feeds or REST), and "Hosting providers' networks": visitors from Hetzner, OVH, Vultr, Contabo and other VPS providers get a stricter limit or are blocked.
+* New: ScrapeLock Sites (Settings → ScrapeLock Sites): see all your ScrapeLock sites from one of them, read-only by default.
+* Lockdown: admin-bar countdown and Lock now, optional automatic lock, lock groups, an emailed code as a fallback, and a log of blocked attempts.
+* Bunny CDN: a one-click Connection check (`wp scrapelock bunny check`), plain-language API errors and retries in cron. Wordfence: a compatibility card and Site Health check for settings that clash. A polite, dismissible review request on ScrapeLock's own page.
+* Settings kept; every new option starts off.
+
 = 3.13.0 =
 * Lockdown never locks the administrator out of wp-admin: after signing in while locked you land on the Dashboard, your profile opens read-only, a new unlock screen at wp-login.php?action=scrapelock-unlock works even when another plugin keeps locked users out of wp-admin, and every way back in (recovery code, SCRAPELOCK_UNLOCK in wp-config.php) is shown where you need it. The frozen actions stay frozen.
 * Security: fixes a replayable self-signature that could make an address "the server's own", a CrowdSec key that followed a changed address, cross-site trap bans on old browsers, floods of unlock emails, and real crawlers refused when the DNS check budget ran out.
@@ -190,15 +214,12 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 = 3.12.12 =
 * Fix: after "Upload Plugin", the "Activate Plugin" button of 3.12.11 pointed at the Lockdown guard file (includes/lockdown-guard.php) instead of scrapelock.php, and activating ended in "The plugin does not have a valid header." The guard file now sits where WordPress does not look for plugins (includes/lockdown/guard.php). Activating from the Plugins list or with WP-CLI was not affected. A guard already in mu-plugins is refreshed on the update.
 
-= 3.12.11 =
-* Fix: host malware scanners (for example SiteGround's Site Scanner) flagged ScrapeLock's files and could quarantine them. ScrapeLock no longer writes any PHP file while the site runs: the check of "PHP in the uploads folder" asks the server for an address that does not exist instead of writing a test file there, and the temporary copies of wp-config.php and of the early check are no longer .php files. The lines in wp-config.php and the early check's file in mu-plugins are plain, commented loaders of the plugin's own files.
-* Lockdown: the guard in mu-plugins is now a fixed file shipped with the plugin (the same on every site), and Lockdown keeps its data in JSON files, with the copy of the protected settings encrypted. Sites on 3.12.10 are converted automatically on the update; a locked site stays locked.
-* The lists of attack patterns (web shell names, injection patterns, probe addresses) no longer read as malware to these scanners, and match exactly the same requests as before. With "Block technology profilers" on, the server rules and the pre-cache check's data no longer spell out a security company's name that scanners take for a phishing kit (the same bots are blocked); if you copied ScrapeLock's server rules by hand, the Server rules tab tells you when to copy them again.
-* A visitor's request is unchanged: with APCu or Redis still no file access and no query of ScrapeLock.
-
-The changes of 3.12.10 and earlier versions are in changelog.txt in the plugin folder.
+The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.14.0 =
+New, all off until you turn them on: pay per crawl (HTTP 402), signed AI agents, Find copies, alerts, a security report, a challenge page, hosting providers' networks and ScrapeLock Sites. Settings kept; nothing changes for visitors after the update.
 
 = 3.13.0 =
 Recommended: Lockdown no longer locks administrators out of wp-admin, security fixes, safer Bunny CDN rules, and payment webhooks are never blocked. Settings kept; new options start off on existing sites.

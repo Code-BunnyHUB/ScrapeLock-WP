@@ -158,6 +158,7 @@ final class PNCP_Admin {
 			'attacks'   => __( 'Attacks', 'scrapelock' ),
 			// 3.12: every request the site answered (PNCP_Admin_Traffic).
 			'traffic'   => __( 'Traffic', 'scrapelock' ),
+			'report'    => __( 'Report', 'scrapelock' ), // 3.14.0 report: PNCP_Report_Admin.
 			'hardening' => __( 'Vulnerable points', 'scrapelock' ),
 			'lockdown'  => __( 'Lockdown', 'scrapelock' ),
 		);
@@ -756,6 +757,7 @@ final class PNCP_Admin {
 			'log'       => 'chart-bar',
 			'attacks'   => 'warning',
 			'traffic'   => 'chart-line',
+			'report'    => 'media-document', // 3.14.0 report.
 			'hardening' => 'shield-alt',
 			'lockdown'  => $locked ? 'lock' : 'unlock',
 		);
@@ -1586,6 +1588,24 @@ final class PNCP_Admin {
 				self::number( $s, 'rate_limit_unverified', __( 'Pages per minute without the cookie (0 = off):', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'People get the cookie with their first scroll or tap.', 'scrapelock' ), __( 'A person reads far fewer pages per minute, and gets the cookie with the first scroll or tap.', 'scrapelock' ) ) );
 				?>
 		<?php self::row_close(); ?>
+		<?php // 3.14.0 challenge: the challenge page for suspicious visitors (PNCP_Challenge). ?>
+		<?php self::row_open( 'challenge', __( 'Challenge page', 'scrapelock' ) ); ?>
+				<?php
+				self::checkbox( $s, 'challenge', __( 'Challenge suspicious visitors', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Suspicious clients wait a few seconds on a check page; others notice nothing.', 'scrapelock' ), __( 'A client from a data center, with a bad reputation, with browser headers that do not fit its User-Agent or in the CrowdSec list gets a short page instead of the content (status 429, never cached). Its browser solves a puzzle that needs a real layout engine, a proof of work and a few checks of the browser itself, waits a moment and gets a cookie for a few hours. No captcha and no outside service; screen readers announce the progress, and without JavaScript the page says what to do. Never for verified search engines, signed-in users, the “Always allowed” lists, payment callbacks, feeds, sitemaps, the REST API and the shop\'s cart and checkout. With a page cache, turn on the pre-cache check so that cached pages are checked too (there only the browser headers count: the other signs need a lookup). Honest limit: a real browser driven by a script passes too, as a person does; the check makes scraping cost a browser and seconds per network, not impossible.', 'scrapelock' ) ) );
+				echo '<p><label for="pncp-challenge_level">' . esc_html__( 'Challenge level', 'scrapelock' ) . '</label> ';
+				self::select(
+					$s,
+					'challenge_level',
+					array(
+						'normal' => __( 'Normal: the signs above, a light proof of work, the cookie lasts 4 hours', 'scrapelock' ),
+						'strict' => __( 'Strict: also clients without browser headers and “Always allowed” names no address confirms; more work and a longer wait, the cookie lasts 1 hour', 'scrapelock' ),
+					)
+				);
+				echo '</p>';
+				self::textarea( $s, 'challenge_exclude', __( 'Paths never challenged (one per line, * means “anything”):', 'scrapelock' ), __( 'E.g. /api-docs/* or a landing page of an app that cannot run JavaScript.', 'scrapelock' ), 3 );
+				echo PNCP_Challenge::stats_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in stats_html().
+				?>
+		<?php self::row_close(); ?>
 		<?php self::row_open( 'reputation', __( 'Reputation', 'scrapelock' ) ); ?>
 				<?php
 				// 3.7: PNCP_Reputation.
@@ -1777,6 +1797,8 @@ final class PNCP_Admin {
 		self::render_edge( $s );
 		PNCP_Bunny::render_card(); // 3.8: Bunny CDN logs and Edge Rules (own forms).
 		echo '</details>';
+		PNCP_Webbotauth::render_card(); // 3.14.0 webbotauth: signed AI agents (own form).
+		PNCP_Asn_Admin::render(); // 3.14.0 asn: hosting providers' networks (a form of its own).
 		self::render_ip_lists();
 		PNCP_Admin_Accordion::stop();
 	}
@@ -2056,6 +2078,7 @@ final class PNCP_Admin {
 				unset( $names[ $list ] );
 			}
 		}
+		PNCP_Paycrawl_Admin::render(); // 3.14.0 paycrawl: Pay per crawl (HTTP 402).
 		?>
 		<?php // 3.11: a folded part of the accordion, under "Advanced". ?>
 		<details class="pncp-advanced pncp-acc pncp-acc--lists" id="pncp-acc-lists"<?php echo self::ip_lists_open() ? ' open' : ''; ?>>
@@ -2563,6 +2586,7 @@ final class PNCP_Admin {
 	 */
 	private static function tab_attacks( $s ) {
 		PNCP_Attack_Report::render_tab( $s );
+		PNCP_Alerts_Admin::render_section(); // 3.14.0 alerts: the Alerts card.
 		if ( ! PNCP_Attacks::ready() ) {
 			return;
 		}
@@ -2598,6 +2622,15 @@ final class PNCP_Admin {
 	 */
 	private static function tab_traffic( $s ) {
 		PNCP_Admin_Traffic::render( $s );
+	}
+
+	/**
+	 * 3.14.0 report: the Report tab (PNCP_Report_Admin).
+	 *
+	 * @param array<string, mixed> $s Settings.
+	 */
+	private static function tab_report( $s ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Same signature as every tab.
+		PNCP_Report_Admin::render();
 	}
 
 	/**
@@ -2686,6 +2719,7 @@ final class PNCP_Admin {
 			)
 		);
 		echo '<div id="pncp-sec-points">';
+		PNCP_Compat_Wordfence::render_card(); // 3.14.0 wordfence: only while Wordfence is active.
 		PNCP_Hardening::render_card();
 		echo '</div><div id="pncp-sec-login"><div id="pncp-login-status">';
 		PNCP_Login::render_status_card();
@@ -2893,6 +2927,10 @@ final class PNCP_Admin {
 		echo '<div class="pncp-tools">';
 		PNCP_Tester_View::render( $s );
 		PNCP_Trace::render(); // 3.6: "Find whose copy this is".
+		PNCP_Copyfind_Admin::link(); // 3.14.0 copyfind: Tools → Find copies.
+		if ( current_user_can( 'manage_options' ) ) { // 3.14.0 hub: Settings → ScrapeLock Sites.
+			echo '<p class="description"><a href="' . esc_url( PNCP_Hub_Admin::url() ) . '">' . esc_html__( 'See all your ScrapeLock sites on one page (ScrapeLock Sites)', 'scrapelock' ) . '</a></p>';
+		}
 		echo '</div>';
 		$views = array(
 			'all'     => __( 'All events', 'scrapelock' ),
@@ -2944,6 +2982,7 @@ final class PNCP_Admin {
 			<?php endif; ?>
 		<?php endif; ?>
 		</div>
+		<?php echo PNCP_Challenge::stats_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 3.14.0 challenge: escaped in stats_html(). ?>
 		<div class="pncp-cards">
 			<section class="pncp-card">
 				<h3><?php esc_html_e( 'By reason', 'scrapelock' ); ?></h3>
@@ -3009,9 +3048,10 @@ final class PNCP_Admin {
 					</tr>
 				</thead>
 				<tbody>
+					<?php PNCP_Compat_Wordfence::prefetch( array_keys( array_slice( $bans, 0, 200, true ) ) ); // 3.14.0 wordfence: off by default. ?>
 					<?php foreach ( array_slice( $bans, 0, 200, true ) as $ip => $ban ) : ?>
 						<tr>
-							<td><code><?php echo esc_html( $ip ); ?></code></td>
+							<td><code><?php echo esc_html( $ip ); ?></code><?php echo PNCP_Compat_Wordfence::log_badge( (string) $ip ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped there. ?></td>
 							<td><?php echo esc_html( PNCP_Log::reason_label( $ban['reason'] ) ); ?></td>
 							<td><?php echo esc_html( wp_date( $format, (int) $ban['until'] ) ); ?></td>
 							<td>
@@ -3039,6 +3079,7 @@ final class PNCP_Admin {
 		<section class="pncp-card pncp-card--wide pncp-card--table" id="pncp-sec-events" aria-labelledby="pncp-events-title">
 		<h2 id="pncp-events-title"><?php esc_html_e( 'Latest events', 'scrapelock' ); ?></h2>
 		<?php $rows = PNCP_Log::recent( 100, $view ); ?>
+		<?php PNCP_Compat_Wordfence::prefetch( wp_list_pluck( $rows, 'ip' ) ); // 3.14.0 wordfence: off by default. ?>
 		<?php if ( ! $rows ) : ?>
 			<p class="pncp-empty"><?php esc_html_e( 'No events.', 'scrapelock' ); ?></p>
 		<?php else : ?>
@@ -3067,7 +3108,7 @@ final class PNCP_Admin {
 									<?php // Events added up because the log reached its limit of new rows for that minute (PNCP_Log::add()). ?>
 									<span class="pncp-badge" title="<?php esc_attr_e( 'Too many different IPs in this minute: their requests are added up in one row.', 'scrapelock' ); ?>"><?php esc_html_e( 'Many IPs', 'scrapelock' ); ?></span>
 								<?php else : ?>
-									<code><?php echo esc_html( $row['ip'] ); ?></code>
+									<code><?php echo esc_html( $row['ip'] ); ?></code><?php echo PNCP_Compat_Wordfence::log_badge( (string) $row['ip'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped there. ?>
 								<?php endif; ?>
 								<?php
 								// The button once per IP: the first (most recent) row of each.
@@ -3487,7 +3528,7 @@ final class PNCP_Admin {
 			<tbody>
 				<?php foreach ( $rows as $row ) : ?>
 					<tr>
-						<td><code><?php echo esc_html( $row['ip'] ); ?></code></td>
+						<td><code><?php echo esc_html( $row['ip'] ); ?></code><?php echo PNCP_Asn_Admin::ip_note( $row['ip'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 3.14.0 asn: escaped in ip_note(). ?></td>
 						<td><?php echo esc_html( number_format_i18n( $row['bans'] ) ); ?></td>
 						<td><?php echo esc_html( number_format_i18n( $row['total'] ) ); ?></td>
 						<td><?php echo esc_html( PNCP_Log::reason_label( $row['reason'] ) ); ?></td>
