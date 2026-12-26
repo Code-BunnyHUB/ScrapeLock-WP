@@ -334,7 +334,13 @@ final class PNCP_Report_Data {
 				if ( 'ai_bot' !== $class['family'] && ! $signed ) {
 					continue;
 				}
-				$name           = 'ai_bot' !== $class['family'] ? __( 'Signed AI agent', 'scrapelock' ) : ( '' !== $class['name'] ? $class['name'] : __( 'Other AI crawler', 'scrapelock' ) );
+				if ( 'ai_bot' === $class['family'] && '' !== $class['name'] ) {
+					$name = $class['name'];
+				} elseif ( 'ai_bot' !== $class['family'] && 'paycrawl' !== $row['reason'] ) {
+					$name = __( 'Signed AI agent', 'scrapelock' );
+				} else {
+					$name = __( 'Other AI crawler', 'scrapelock' ); // 3.14.3: also a 402 to an unknown User-Agent: it need not be signed.
+				}
 				$names[ $name ] = ( isset( $names[ $name ] ) ? $names[ $name ] : 0 ) + $hits;
 			}
 			arsort( $names );
