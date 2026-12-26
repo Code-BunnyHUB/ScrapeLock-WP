@@ -105,7 +105,7 @@ Forms, cart, checkout, the WooCommerce Store API and payment webhooks are never 
 2. In WordPress: **Plugins → Add New → Upload Plugin**, choose the zip, then **Activate**.
 3. Open **Settings → ScrapeLock**, pick a preset (Balanced is a good start) and check the **Real visitor IP** setting if your site is behind a CDN.
 
-The full description for the WordPress.org directory is in [`readme.txt`](readme.txt). A user guide in Greek is in [`docs/user-guide-el.md`](docs/user-guide-el.md).
+The full description for the WordPress.org directory is in [`readme.txt`](readme.txt). The user guide is in [`docs/user-guide.md`](docs/user-guide.md). New to the subject? Read [How to block AI bots on WordPress](docs/block-ai-bots-wordpress.md), which also covers ways without a plugin.
 
 ### Upgrading from Content Protect
 
