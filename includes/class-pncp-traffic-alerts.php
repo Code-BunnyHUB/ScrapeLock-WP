@@ -676,9 +676,10 @@ final class PNCP_Traffic_Alerts {
 				$status = PNCP_Traffic::sources_status();
 			}
 			$out[ $src ] = array(
-				'last'  => $last,
-				'usual' => $usual,
-				'error' => isset( $status[ $src ]['error'] ) ? (string) $status[ $src ]['error'] : '',
+				'last'    => $last,
+				'usual'   => $usual,
+				'error'   => isset( $status[ $src ]['error'] ) ? (string) $status[ $src ]['error'] : '',
+				'message' => isset( $status[ $src ]['error_message'] ) ? (string) $status[ $src ]['error_message'] : '',
 			);
 		}
 		return $out;
@@ -863,7 +864,7 @@ final class PNCP_Traffic_Alerts {
 					self::time_text( $row['last'] ),
 					self::num( $row['usual'], 1 )
 				);
-				$why = self::error_text( $src, $row['error'] );
+				$why = self::error_text( $src, $row['error'], isset( $row['message'] ) ? $row['message'] : '' );
 				if ( '' !== $why ) {
 					/* translators: %s: why the source does not deliver */
 					$l[] = '  ' . sprintf( __( 'Last error: %s', 'scrapelock' ), $why );
