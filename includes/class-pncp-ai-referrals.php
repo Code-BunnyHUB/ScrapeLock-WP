@@ -213,6 +213,10 @@ final class PNCP_Ai_Referrals {
 				return substr( $path, 0, 191 ); // Percent-encoded, like the log; shown with PNCP_Log::display_path().
 			}
 		}
+		// 3.14.3: every search is one row: the address of a search is whatever the visitor typed.
+		if ( is_search() ) {
+			return '/' . $GLOBALS['wp_rewrite']->search_base . '/';
+		}
 		$uri  = PNCP_Log::request_uri();
 		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
 		$base = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
