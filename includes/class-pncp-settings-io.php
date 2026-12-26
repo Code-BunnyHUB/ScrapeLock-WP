@@ -37,6 +37,18 @@ final class PNCP_Settings_Io {
 	const FORMAT = 1;
 
 	/**
+	 * 3.14.3: written in the export instead of a credential in an address (mask_url()).
+	 */
+	const MASK = '***';
+
+	/**
+	 * 3.14.3: the last restore left "Only through the CDN" off (restored()).
+	 *
+	 * @var bool
+	 */
+	private static $cdn_left_off = false;
+
+	/**
 	 * Settings that are never exported, shown or imported: secrets. The API token for blocking at the CDN and
 	 * the private feed tokens (stored only as hashes) are kept in their own options and are not part of the
 	 * settings at all, so they are never exported either.
@@ -63,6 +75,41 @@ final class PNCP_Settings_Io {
 	 */
 	public static function public_keys() {
 		return array_values( array_diff( array_keys( PNCP_Options::defaults() ), self::secret_keys(), self::internal_keys() ) );
+	}
+
+	/**
+	 * 3.14.3: the address of the CrowdSec list as it is exported: the user, the password and the values of its query
+	 * are credentials when they are typed in the address, so "***" is written for each.
+	 *
+	 * @param string $url Address.
+	 * @return string
+	 */
+	public static function mask_url( $url ) {
+		$url   = (string) preg_replace( '~^([a-z][a-z0-9+.\-]*://)[^/?#]*@~i', '$1' . self::MASK . ':' . self::MASK . '@', explode( '#', (string) $url, 2 )[0] );
+		$parts = explode( '?', $url, 2 );
+		if ( ! isset( $parts[1] ) || '' === $parts[1] ) {
+			return $url;
+		}
+		$query = array();
+		foreach ( explode( '&', $parts[1] ) as $arg ) {
+			$query[] = false === strpos( $arg, '=' ) ? self::MASK : explode( '=', $arg, 2 )[0] . '=' . self::MASK;
+		}
+		return $parts[0] . '?' . implode( '&', $query );
+	}
+
+	/**
+	 * 3.14.3: an address from an export: as it is, the stored one when it is that one masked, or null when it is the
+	 * masked address of another site (it cannot be used, and must not replace the one here).
+	 *
+	 * @param string $url Address.
+	 * @return string|null
+	 */
+	private static function unmask_url( $url ) {
+		if ( false === strpos( (string) $url, self::MASK ) ) {
+			return (string) $url;
+		}
+		$stored = (string) PNCP_Options::stored()['crowdsec_url'];
+		return self::mask_url( $stored ) === (string) $url ? $stored : null;
 	}
 
 	/* ---------- Saved versions (undo) ---------- */
@@ -158,6 +205,8 @@ final class PNCP_Settings_Io {
 	 *   the saved version only had it on because it was saved during that first week: undoing a preset does
 	 *   not bring the trial back after "Enforce now". "Monitor only" the administrator turned on by hand (no
 	 *   end date) is restored like any other setting, without an end date.
+	 * - 3.14.3: "Only through the CDN" is not turned on again unless this request brought the secret, as when it is
+	 *   saved in the form: the CDN may not send it any more, and everyone, the owner too, would be refused.
 	 *
 	 * @param array<string, mixed> $current The settings now.
 	 * @param array<string, mixed> $saved   The saved version.
@@ -184,7 +233,29 @@ final class PNCP_Settings_Io {
 		if ( empty( $values['monitor_mode'] ) ) {
 			$values['monitor_until'] = 0;
 		}
+		self::$cdn_left_off = ! empty( $values['cdn_only'] ) && empty( $current['cdn_only'] ) && ! PNCP_Origin::has_secret( isset( $values['cdn_secret'] ) ? (string) $values['cdn_secret'] : '' );
+		if ( self::$cdn_left_off ) {
+			$values['cdn_only'] = 0;
+		}
 		return $values;
+	}
+
+	/**
+	 * 3.14.3: what to tell after a restore that left "Only through the CDN" off ('' = it did not).
+	 *
+	 * @return string
+	 */
+	public static function cdn_left_off() {
+		return self::$cdn_left_off ? self::cdn_left_off_text() : '';
+	}
+
+	/**
+	 * The text of cdn_left_off(), also for the notice on the settings page (another request).
+	 *
+	 * @return string
+	 */
+	public static function cdn_left_off_text() {
+		return __( 'The earlier settings were restored, except “Only through the CDN”, which stays off: this request did not bring the CDN shared secret, so everyone could have been refused. Turn it on again once the CDN sends the header.', 'scrapelock' );
 	}
 
 	/**
@@ -264,6 +335,13 @@ final class PNCP_Settings_Io {
 		foreach ( self::public_keys() as $key ) {
 			$settings[ $key ] = $stored[ $key ];
 		}
+		$excluded = array( 'cdn_secret', 'crowdsec_key', 'edge_api_token', 'private_feed_tokens' );
+		if ( isset( $settings['crowdsec_url'] ) ) {
+			$settings['crowdsec_url'] = self::mask_url( (string) $settings['crowdsec_url'] ); // 3.14.3.
+			if ( false !== strpos( $settings['crowdsec_url'], self::MASK ) ) {
+				$excluded[] = 'crowdsec_url';
+			}
+		}
 		return array(
 			'plugin'   => 'scrapelock',
 			'format'   => self::FORMAT,
@@ -271,7 +349,7 @@ final class PNCP_Settings_Io {
 			'exported' => gmdate( 'c' ),
 			'site'     => home_url( '/' ),
 			// Told in the file too, so whoever imports it knows what to set again by hand.
-			'excluded' => array( 'cdn_secret', 'crowdsec_key', 'edge_api_token', 'private_feed_tokens' ),
+			'excluded' => $excluded,
 			'settings' => $settings,
 		);
 	}
@@ -345,6 +423,9 @@ final class PNCP_Settings_Io {
 		if ( ! is_scalar( $value ) ) {
 			return null;
 		}
+		if ( 'crowdsec_url' === $key && null === self::unmask_url( (string) $value ) ) {
+			return null; // 3.14.3: masked, and not the address stored here.
+		}
 		if ( in_array( $key, PNCP_Options::bool_keys(), true ) ) {
 			if ( is_string( $value ) ) {
 				$value = filter_var( trim( $value ), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE );
@@ -376,7 +457,14 @@ final class PNCP_Settings_Io {
 	public static function prepare( $values ) {
 		global $wp_settings_errors;
 		$stored = PNCP_Options::stored();
-		$input  = array_merge( $stored, array_intersect_key( (array) $values, array_flip( self::public_keys() ) ) );
+		$values = (array) $values;
+		if ( isset( $values['crowdsec_url'] ) ) {
+			$values['crowdsec_url'] = self::unmask_url( (string) $values['crowdsec_url'] ); // 3.14.3.
+			if ( null === $values['crowdsec_url'] ) {
+				unset( $values['crowdsec_url'] );
+			}
+		}
+		$input  = array_merge( $stored, array_intersect_key( $values, array_flip( self::public_keys() ) ) );
 		// Empty = keep the stored secret, as in the form. The end of the first-week monitoring stays this site's.
 		foreach ( array_merge( self::secret_keys(), self::internal_keys() ) as $key ) {
 			unset( $input[ $key ] );

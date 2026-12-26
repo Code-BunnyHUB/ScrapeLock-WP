@@ -32,6 +32,11 @@ final class PNCP_Options {
 	const MONITOR_ENDED_OPTION = 'pncp_monitor_ended';
 
 	/**
+	 * 3.14.3: the longest line of a list (parse_list()).
+	 */
+	const MAX_LINE = 300;
+
+	/**
 	 * Cache of get() for the current request.
 	 *
 	 * @var array<string, mixed>|null
@@ -1551,6 +1556,7 @@ final class PNCP_Options {
 					'feed_mode'               => 'excerpt',
 					'require_browser_headers' => 0,
 					'blur_on_capture'         => 0,
+					'block_devtools'          => 0, // 3.14.3: Strict and Maximum turn it on; Balanced left it on after them.
 					// 3.13.0: lists show excerpts (new installs have it on too, install_values_31214()).
 					'list_excerpts'           => 1,
 					'rate_limit'              => 60,
@@ -2086,6 +2092,17 @@ final class PNCP_Options {
 			}
 			$clean[ $key ] = implode( "\n", self::parse_list( $raw ) );
 		}
+		// 3.14.3: a line is never cut (an address at its end became another range): one that is too long is not saved.
+		foreach ( array_merge( self::list_keys(), self::ip_list_keys() ) as $key ) {
+			$long = isset( $input[ $key ] ) && self::saved_here( $key, $input ) ? self::long_lines( (string) $input[ $key ] ) : array();
+			if ( $long ) {
+				self::notify(
+					'pncp_' . $key . '_line',
+					/* translators: 1: name of the setting, 2: number of characters, 3: the lines that were not saved */
+					sprintf( __( 'These lines of “%1$s” were not saved, because they are longer than %2$d characters: %3$s.', 'scrapelock' ), PNCP_Setting_Labels::label( $key ), self::MAX_LINE, self::name_lines( $long ) )
+				);
+			}
+		}
 		// 3.5: addresses after "@" that are not IPs are ignored at runtime (split_allow_entry()); the line is saved
 		// as before, and the administrator is told which addresses do nothing.
 		if ( self::saved_here( 'allow_list', $input ) ) {
@@ -2185,7 +2202,7 @@ final class PNCP_Options {
 				$value = (string) $stored[ $text_key ];
 				if ( function_exists( 'add_settings_error' ) && isset( $input[ $text_key ] ) && self::saved_here( $text_key, $input ) ) {
 					/* translators: 1: what was typed, 2: why it cannot be used */
-					add_settings_error( PNCP_OPTION, 'pncp_' . $text_key, sprintf( __( 'Stealth: “%1$s” was not saved. %2$s', 'scrapelock' ), $raw, $why ) );
+					add_settings_error( PNCP_OPTION, 'pncp_' . $text_key, sprintf( __( 'Stealth: “%1$s” was not saved. %2$s', 'scrapelock' ), self::display_line( $raw ), $why ) );
 				}
 			}
 			$clean[ $text_key ] = ( 'stealth_base' === $text_key && '' === $value ) ? 'assets' : $value;
@@ -2529,7 +2546,8 @@ final class PNCP_Options {
 	}
 
 	/**
-	 * Line list: no blanks, duplicates or control characters, up to 200 lines of 100 characters.
+	 * Line list: no blanks, duplicates or control characters, up to 200 lines of MAX_LINE characters. 3.14.3: a
+	 * longer line is left out, never cut: "…@203.0.113.0/24" cut one character short is "/2", a far wider range.
 	 *
 	 * @param string $raw Text with one value per line.
 	 * @return string[]
@@ -2549,8 +2567,8 @@ final class PNCP_Options {
 		foreach ( $lines as $line ) {
 			// 3.4.3: sanitize_text_field() keeps control characters other than tabs and line breaks (\x01, \x7f).
 			$line = trim( (string) preg_replace( '/[\x00-\x1F\x7F]+/', '', sanitize_text_field( $line ) ) );
-			if ( '' !== $line ) {
-				$out[ strtolower( $line ) ] = mb_substr( $line, 0, 100 );
+			if ( '' !== $line && mb_strlen( $line ) <= self::MAX_LINE ) {
+				$out[ strtolower( $line ) ] = $line;
 			}
 		}
 		$out = array_slice( array_values( $out ), 0, 200 );
@@ -2559,6 +2577,23 @@ final class PNCP_Options {
 				self::$lists = array();
 			}
 			self::$lists[ $raw ] = $out;
+		}
+		return $out;
+	}
+
+	/**
+	 * 3.14.3: the lines parse_list() leaves out because they are too long.
+	 *
+	 * @param string $raw Text with one value per line.
+	 * @return string[]
+	 */
+	private static function long_lines( $raw ) {
+		$out = array();
+		foreach ( strlen( $raw ) > self::MAX_LINE ? preg_split( '/\r\n|\r|\n/', $raw ) : array() as $line ) {
+			$line = trim( (string) preg_replace( '/[\x00-\x1F\x7F]+/', '', sanitize_text_field( $line ) ) );
+			if ( mb_strlen( $line ) > self::MAX_LINE ) {
+				$out[] = $line;
+			}
 		}
 		return $out;
 	}
@@ -2664,7 +2699,8 @@ final class PNCP_Options {
 	 * @param string $list The sanitized list.
 	 */
 	private static function report_allow_pins( $list ) {
-		$bad = array();
+		$bad  = array();
+		$wide = array();
 		foreach ( self::parse_list( $list ) as $entry ) {
 			$parts = explode( '@', $entry, 2 );
 			if ( ! isset( $parts[1] ) ) {
@@ -2673,6 +2709,8 @@ final class PNCP_Options {
 			foreach ( preg_split( '/[\s,]+/', $parts[1] ) as $range ) {
 				if ( '' !== $range && ! PNCP_Ip::valid_range( $range ) ) {
 					$bad[ $range ] = $range;
+				} elseif ( '' !== $range && self::range_too_wide( $range ) ) {
+					$wide[ $range ] = $range;
 				}
 			}
 		}
@@ -2681,6 +2719,15 @@ final class PNCP_Options {
 				'pncp_allow_list_pins',
 				/* translators: %s: the addresses that are ignored */
 				sprintf( __( 'In “Always allowed User-Agents”, these addresses after “@” are not valid IPs and are ignored: %s. An entry whose addresses are all invalid is never accepted.', 'scrapelock' ), self::name_lines( array_values( $bad ) ) ),
+				'warning'
+			);
+		}
+		if ( $wide ) {
+			// 3.14.3: earlier versions cut a line after 100 characters, which could leave such a range at its end.
+			self::notify(
+				'pncp_allow_list_wide',
+				/* translators: %s: the ranges */
+				sprintf( __( 'In “Always allowed User-Agents”, these ranges after “@” hold a large part of the internet: %s. Check that the line is complete.', 'scrapelock' ), self::name_lines( array_values( $wide ) ) ),
 				'warning'
 			);
 		}
