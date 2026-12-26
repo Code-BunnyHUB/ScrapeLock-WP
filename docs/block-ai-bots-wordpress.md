@@ -94,3 +94,5 @@ The first should answer `403`. The second should not. If the first answers `200`
 **What about bots that lie about their name?** A name-based rule misses them. Checks of the official IP addresses catch fake search engines, and limits per address slow down the rest.
 
 More on ScrapeLock's settings: [user guide](user-guide.md).
+
+If you use Claude, the [ScrapeLock skill](https://claude.ai/customize/plugins/id/0db6b67b-bccf-402f-b98e-055c0e4fb9df%40anthropic-plugin-directory?via=directory) helps it set up and check the plugin on your site over WP-CLI.
