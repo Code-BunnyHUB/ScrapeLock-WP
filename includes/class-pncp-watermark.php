@@ -1795,7 +1795,9 @@ final class PNCP_Watermark {
 			return false;
 		}
 		if ( $turn > 1 ) {
-			$icc = "\xFF\xE1\x00\x22Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0" . chr( $turn ) . "\0\0\0\0\0\0\0" . $icc;
+			// An Exif segment with one tag, Orientation (0x0112, a short).
+			$tiff = "II*\0" . pack( 'VvvvVvvV', 8, 1, 0x0112, 3, 1, $turn, 0, 0 );
+			$icc  = "\xFF\xE1" . pack( 'n', 8 + strlen( $tiff ) ) . "Exif\0\0" . $tiff . $icc;
 		}
 		if ( '' !== $icc ) {
 			self::jpeg_put_icc( $dest, $icc );
