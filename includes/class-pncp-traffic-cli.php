@@ -459,7 +459,12 @@ final class PNCP_Traffic_Cli {
 	 * Runs the scheduled job now (the server log, the daily figures, the cleanup, the alerts).
 	 */
 	private static function run() {
-		PNCP_Log::cache_delete( 'pncp_traffic_lock' );
+		// 3.14.3: only a lock left behind is removed: a second run next to the first reads the same log lines again.
+		if ( (int) PNCP_Log::cache_get( PNCP_Traffic::LOCK ) > time() - 3 * MINUTE_IN_SECONDS ) {
+			WP_CLI::warning( __( 'The traffic job is running already: nothing was started. Try again in a few minutes.', 'scrapelock' ) );
+			return;
+		}
+		PNCP_Log::cache_delete( PNCP_Traffic::LOCK );
 		PNCP_Traffic::run();
 		$st = PNCP_Traffic::sources_status();
 		/* translators: 1: date and time, 2: number of days */
