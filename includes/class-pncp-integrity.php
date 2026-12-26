@@ -53,6 +53,11 @@ final class PNCP_Integrity {
 	const MAX_SECONDS = 25;
 
 	/**
+	 * 3.14.3: most new, changed and removed files kept in the report (of each).
+	 */
+	const MAX_LISTED = 1000;
+
+	/**
 	 * Which folders a fingerprint covers: 1 = before 3.4 (the WordPress folder without its other subfolders,
 	 * caches and the updater's folders left out), 2 = since 3.4 (the whole WordPress folder, see roots() and
 	 * excluded()).
@@ -323,6 +328,7 @@ final class PNCP_Integrity {
 				if ( ! self::is_code( $entry ) || ! is_readable( $path ) ) {
 					continue;
 				}
+				$key = self::text_path( $path ); // 3.14.3: the name it is noted under.
 				// 3.4.1: the copy of the wrong-code counters next to the guard changes on every wrong code. Exactly
 				// as ScrapeLock writes it, it cannot run (see PNCP_Lockdown::fails_inert()) and is not noted;
 				// with anything else in it, it is checked like any other file.
@@ -334,7 +340,7 @@ final class PNCP_Integrity {
 					continue;
 				}
 				if ( PNCP_Paths::clean( $path ) === $guard && PNCP_Seal::guard_genuine() ) {
-					$files[ $path ] = 'scrapelock-lockdown-guard';
+					$files[ $key ] = 'scrapelock-lockdown-guard';
 					continue;
 				}
 				if ( count( $files ) >= self::MAX_FILES ) {
@@ -352,13 +358,13 @@ final class PNCP_Integrity {
 				$read = true;
 				$stat = @stat( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Unreadable = hashed below.
 				$sig  = false !== $stat ? $stat['size'] . ':' . $stat['mtime'] . ':' . $stat['ctime'] . ':' . $stat['ino'] : '';
-				if ( '' !== $sig && null !== $known && isset( $known[ $path ] ) && $known[ $path ][0] === $sig ) {
-					$cached = (string) $known[ $path ][1];
+				if ( '' !== $sig && null !== $known && isset( $known[ $key ] ) && $known[ $key ][0] === $sig ) {
+					$cached = (string) $known[ $key ][1];
 					// Reused only while its folder is of the same kind as at the last pass (the filter may change).
 					if ( ( 'inert' === $cached || 0 === strpos( $cached, self::VOLATILE ) ) === $volatile ) {
-						$stats[ $path ] = $known[ $path ];
+						$stats[ $key ] = $known[ $key ];
 						if ( 'inert' !== $cached ) {
-							$files[ $path ] = $cached;
+							$files[ $key ] = $cached;
 						}
 						continue;
 					}
@@ -367,7 +373,7 @@ final class PNCP_Integrity {
 					// A cache's data file that cannot run: not noted (if code is put in it, it is no longer inert
 					// and shows as a new file).
 					if ( '' !== $sig ) {
-						$stats[ $path ] = array( $sig, 'inert' );
+						$stats[ $key ] = array( $sig, 'inert' );
 					}
 					continue;
 				}
@@ -375,13 +381,13 @@ final class PNCP_Integrity {
 				if ( null === $hashes ) {
 					// Cannot be read now (e.g. its permissions were changed): it stays in the list with an empty
 					// hash, so the change is reported instead of the file silently leaving the fingerprint.
-					$files[ $path ] = $volatile ? self::VOLATILE : '';
+					$files[ $key ] = $volatile ? self::VOLATILE : '';
 					continue;
 				}
-				$files[ $path ] = ( $volatile ? self::VOLATILE : '' ) . $hashes[0];
-				$md5[ $path ]   = $hashes[1];
+				$files[ $key ] = ( $volatile ? self::VOLATILE : '' ) . $hashes[0];
+				$md5[ $key ]   = $hashes[1];
 				if ( '' !== $sig ) {
-					$stats[ $path ] = array( $sig, $files[ $path ] );
+					$stats[ $key ] = array( $sig, $files[ $key ] );
 				}
 			}
 		}
@@ -416,6 +422,27 @@ final class PNCP_Integrity {
 			'complete' => $complete,
 			'done'     => true,
 			'state'    => null,
+		);
+	}
+
+	/**
+	 * 3.14.3: the path a file is noted under: the path itself, or, when it is not valid UTF-8, the same with those
+	 * bytes written as %XX. The fingerprint is stored as JSON, which changes such a name, so the file was reported
+	 * as new and removed at every check.
+	 *
+	 * @param string $path Path.
+	 * @return string
+	 */
+	private static function text_path( $path ) {
+		if ( preg_match( '//u', $path ) ) {
+			return $path;
+		}
+		return (string) preg_replace_callback(
+			'/[\x80-\xff]/',
+			static function ( $m ) {
+				return '%' . strtoupper( bin2hex( $m[0] ) );
+			},
+			$path
 		);
 	}
 
@@ -675,15 +702,72 @@ final class PNCP_Integrity {
 		if ( is_array( $stored ) && ! empty( $stored['files'] ) ) {
 			$json  = self::unpack_json( $stored['files'] ); // Damaged data = no fingerprint.
 			$files = false !== $json ? json_decode( $json, true ) : array();
+			$files = is_array( $files ) ? $files : array();
+			$files = ! empty( $stored['complete'] ) ? self::moved( $files ) : $files;
 		}
 		return array(
 			'time'     => is_array( $stored ) && isset( $stored['time'] ) ? (int) $stored['time'] : 0,
-			'files'    => is_array( $files ) ? $files : array(),
+			'files'    => $files,
 			'complete' => ! is_array( $stored ) || ! isset( $stored['complete'] ) || ! empty( $stored['complete'] ),
 			'stale'    => is_array( $stored ) && ! empty( $stored['stale'] ),
 			'tampered' => $tampered,
 			'scope'    => is_array( $stored ) && isset( $stored['scope'] ) ? (int) $stored['scope'] : 1,
+			// 3.14.3: a fingerprint of the code in the database was stored too (check_db_code()).
+			'db_code'  => is_array( $stored ) && ! empty( $stored['db_code'] ),
 		);
+	}
+
+	/**
+	 * 3.14.3: the files of the fingerprint under the folder WordPress is in now. The paths are absolute, so after
+	 * the site was moved to another folder (or another host) every file was reported as removed and new. The old
+	 * folder is known from the fingerprint itself: the one that holds wp-includes/version.php. The hashes stay, so
+	 * a file that changed on the way is still reported.
+	 *
+	 * @param array<string, string> $files Files of the stored fingerprint.
+	 * @return array<string, string>
+	 */
+	private static function moved( $files ) {
+		$core = self::locations()['core'];
+		$mark = '/' . WPINC . '/version.php';
+		if ( ! $files || isset( $files[ self::text_path( $core . $mark ) ] ) ) {
+			return $files;
+		}
+		$old = null;
+		foreach ( $files as $path => $hash ) {
+			$path = (string) $path;
+			if ( substr( $path, -strlen( $mark ) ) === $mark ) {
+				$root = substr( $path, 0, -strlen( $mark ) );
+				// Another WordPress in a subfolder has a longer path.
+				if ( isset( $files[ $root . '/wp-load.php' ] ) && ( null === $old || strlen( $root ) < strlen( $old ) ) ) {
+					$old = $root;
+				}
+			}
+		}
+		if ( null === $old || '' === $old ) {
+			return $files;
+		}
+		// Folders next to WordPress (wp-content or wp-config.php elsewhere) moved with the folder above them: the
+		// two paths without the end they share.
+		$from = explode( '/', $old );
+		$to   = explode( '/', $core );
+		$most = min( count( $from ), count( $to ) ) - 1;
+		while ( $most-- > 0 && end( $from ) === end( $to ) ) {
+			array_pop( $from );
+			array_pop( $to );
+		}
+		$from = implode( '/', $from ) . '/';
+		$to   = implode( '/', $to ) . '/';
+		$out  = array();
+		foreach ( $files as $path => $hash ) {
+			$path = (string) $path;
+			if ( 0 === strpos( $path, $old . '/' ) ) {
+				$path = self::text_path( $core ) . substr( $path, strlen( $old ) );
+			} elseif ( 0 === strpos( $path, $from ) && ! @file_exists( $path ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- May be outside open_basedir now.
+				$path = $to . substr( $path, strlen( $from ) );
+			}
+			$out[ $path ] = $hash;
+		}
+		return $out;
 	}
 
 	/**
@@ -784,8 +868,11 @@ final class PNCP_Integrity {
 	 * @param array<string, mixed>|null $resume Where the pass stopped, or null to start it.
 	 */
 	private static function snapshot_part( $resume ) {
-		$now = self::collect( false, $resume );
+		// 3.14.3: was any part of this pass read while the site was unlocked for a while (or from the server)?
+		$open = ( is_array( $resume ) && ! empty( $resume['open'] ) ) || ( ! PNCP_Lockdown::is_locked() && ! empty( PNCP_Lockdown::state()['locked'] ) );
+		$now  = self::collect( false, $resume );
 		if ( ! $now['done'] ) {
+			$now['state']['open'] = $open;
 			self::save_scan( 'snapshot', $now['state'] );
 			return;
 		}
@@ -800,23 +887,27 @@ final class PNCP_Integrity {
 		}
 		$raw  = self::pack_json( (string) wp_json_encode( $now['files'] ) );
 		$time = time();
+		if ( PNCP_Lockdown::is_locked() ) {
+			self::store_db_code(); // 3.6: the code kept in the database, as it is when the site is locked.
+		}
 		self::put_baseline(
 			array(
 				'time'     => $time,
 				'files'    => $raw,
 				'complete' => $now['complete'],
-				'stale'    => false,
+				// 3.14.3: taken before an unlock for a while has ended, more updates may follow: the first check
+				// after it takes a new one, instead of reporting them.
+				'stale'    => $open,
 				// 3.4: taken while the site was locked (not with "Check now" while it is open). With its
 				// signature, it shows the site was locked if the lock state is deleted behind WordPress's back.
 				'locked'   => PNCP_Lockdown::is_locked(),
 				// 3.4: which folders it covers (see SCOPE).
 				'scope'    => self::SCOPE,
+				// 3.14.3: the fingerprint of the code in the database exists: missing later, it was deleted.
+				'db_code'  => PNCP_Lockdown::is_locked(),
 			)
 		);
 		PNCP_Lockdown::note_fingerprint( $time );
-		if ( PNCP_Lockdown::is_locked() ) {
-			self::store_db_code(); // 3.6: the code kept in the database, as it is when the site is locked.
-		}
 		$report             = self::report();
 		$report['tampered'] = false;
 		$report['time']     = time();
@@ -895,7 +986,7 @@ final class PNCP_Integrity {
 			$lines[] = sprintf( __( '… and %d more.', 'scrapelock' ), $total - 50 );
 		}
 		PNCP_Lockdown::record( 'unlocked_files', (string) $total );
-		$to = is_multisite() ? get_site_option( 'admin_email' ) : get_option( 'admin_email' );
+		$to = PNCP_Lockdown::alert_to(); // 3.14.3: while locked, the address signed when the site was locked.
 		if ( is_email( $to ) ) {
 			wp_mail(
 				$to,
@@ -1296,9 +1387,11 @@ final class PNCP_Integrity {
 			$report['official'] = $official;
 		}
 		$report['time']     = time();
-		$report['added']    = $added;
-		$report['changed']  = $changed;
-		$report['removed']  = $removed;
+		// 3.14.3: at most this many of each are stored and listed (it was every path, up to 60000 in one option,
+		// and more than alert() can remember, so the same files were emailed every hour).
+		$report['added']    = array_slice( $added, 0, self::MAX_LISTED );
+		$report['changed']  = array_slice( $changed, 0, self::MAX_LISTED );
+		$report['removed']  = array_slice( $removed, 0, self::MAX_LISTED );
 		$report['complete'] = $now['complete'] && $base['complete'];
 		self::put( self::REPORT, $report );
 		if ( ! empty( $report['official']['left'] ) && empty( $report['official']['pending'] ) ) {
@@ -1306,7 +1399,7 @@ final class PNCP_Integrity {
 		}
 		self::alert( $report );
 		if ( self::findings( $report ) && PNCP_Lockdown::quarantine_on() ) {
-			self::quarantine();
+			self::quarantine( $added, $changed );
 		}
 		return self::report();
 	}
@@ -1362,7 +1455,7 @@ final class PNCP_Integrity {
 			$lines[] = sprintf( __( '… and %d more.', 'scrapelock' ), count( $found ) - 50 );
 		}
 		PNCP_Lockdown::record( 'integrity', (string) count( $found ) );
-		$to = is_multisite() ? get_site_option( 'admin_email' ) : get_option( 'admin_email' );
+		$to = PNCP_Lockdown::alert_to(); // 3.14.3: while locked, the address signed when the site was locked.
 		if ( is_email( $to ) ) {
 			wp_mail(
 				$to,
@@ -1755,17 +1848,42 @@ final class PNCP_Integrity {
 	}
 
 	/**
+	 * 3.14.3: notes in the signed fingerprint of the files that one of the code in the database exists too.
+	 */
+	private static function note_db_code() {
+		$stored = self::get( self::BASELINE, true );
+		if ( is_array( $stored ) && ! empty( $stored['time'] ) && ! self::baseline()['tampered'] ) {
+			$stored['db_code'] = true;
+			self::put_baseline( $stored );
+		}
+	}
+
+	/**
 	 * The hourly comparison, while locked: code kept in the database that is new or changed since the site was
 	 * locked is emailed about (PNCP_Lockdown::tamper_alert()), noted in the lockdown log and, with the
 	 * quarantine on, the plugin that would run it is deactivated. Nothing is deleted. A fingerprint changed in
-	 * the database is reported as such; none at all (a site locked before 3.6) is taken now.
+	 * the database is reported as such, and so is one that was deleted (3.14.3); none at all (a site locked
+	 * before 3.6) is taken now. 3.14.3: not with a lock that leaves the settings open: administrators may then
+	 * edit snippets and templates; and what was reported once is not reported again every hour.
 	 *
 	 * @return string[] What was found ("source #item").
 	 */
 	public static function check_db_code() {
+		if ( ! PNCP_Lockdown_Scope::frozen( 'settings' ) ) {
+			return array();
+		}
 		$stored = self::get( self::DB_CODE, true );
+		$base   = self::baseline();
+		if ( ! $base['tampered'] && ( $base['stale'] || 'snapshot' === self::pass_pending() ) ) {
+			return array(); // The new fingerprint of this lock is still being taken (a very large site).
+		}
 		if ( ! is_array( $stored ) || ! isset( $stored['sig'], $stored['code'], $stored['time'] ) ) {
+			if ( $base['db_code'] || $base['tampered'] ) {
+				PNCP_Lockdown::tamper_alert( 'db_code', __( 'The saved fingerprint of this code was deleted from the database.', 'scrapelock' ) );
+				return array( 'fingerprint' );
+			}
 			self::store_db_code();
+			self::note_db_code();
 			return array();
 		}
 		$sig = $stored['sig'];
@@ -1774,22 +1892,40 @@ final class PNCP_Integrity {
 			PNCP_Lockdown::tamper_alert( 'db_code', __( 'The saved fingerprint of this code was changed in the database.', 'scrapelock' ) );
 			return array( 'fingerprint' );
 		}
+		if ( ! $base['db_code'] ) {
+			self::note_db_code(); // Locked with a version before 3.14.3.
+		}
 		$found   = array();
 		$sources = array();
+		$logged  = array();
+		$mailed  = array();
 		foreach ( self::db_code() as $source => $items ) {
 			$before = isset( $stored['code'][ $source ] ) && is_array( $stored['code'][ $source ] ) ? $stored['code'][ $source ] : array();
 			foreach ( $items as $item => $hash ) {
 				if ( ! isset( $before[ $item ] ) || $before[ $item ] !== $hash ) {
 					$found[]              = $source . ' #' . $item;
 					$sources[ $source ] = true;
+					$logged[]             = md5( 'db_log|' . $source . '|' . $item . '|' . $hash );
+					$mailed[]             = md5( 'db_mail|' . $source . '|' . $item . '|' . $hash );
 				}
 			}
 		}
 		if ( ! $found ) {
 			return array();
 		}
-		PNCP_Lockdown::record( 'db_code', implode( ', ', array_slice( $found, 0, 10 ) ) );
-		PNCP_Lockdown::tamper_alert( 'db_code', implode( ', ', array_slice( $found, 0, 20 ) ) );
+		$sent = self::alerted();
+		$keys = array();
+		if ( array_diff( $logged, $sent ) ) {
+			PNCP_Lockdown::record( 'db_code', implode( ', ', array_slice( $found, 0, 10 ) ) );
+			$keys = $logged;
+		}
+		// Not sent now (an alert of this kind less than an hour ago): in the next check.
+		if ( array_diff( $mailed, $sent ) && PNCP_Lockdown::tamper_alert( 'db_code', implode( ', ', array_slice( $found, 0, 20 ) ) ) ) {
+			$keys = array_merge( $keys, $mailed );
+		}
+		if ( $keys ) {
+			self::save_alerted( array_slice( array_values( array_unique( array_merge( $sent, $keys ) ) ), -5000 ) );
+		}
 		if ( PNCP_Lockdown::quarantine_on() ) {
 			$folders = array(
 				'code-snippets'         => array( 'code-snippets', 'code-snippets-pro' ),
@@ -1809,7 +1945,7 @@ final class PNCP_Integrity {
 				}
 			}
 			$active = array();
-			foreach ( (array) get_option( 'active_plugins', array() ) as $file ) {
+			foreach ( self::active_plugins() as $file ) {
 				if ( isset( $want[ dirname( (string) $file ) ] ) ) {
 					$active[] = (string) $file;
 				}
@@ -1837,19 +1973,23 @@ final class PNCP_Integrity {
 	 * deactivated, and a new code file in the uploads folder (PHP, .user.ini, .inc, an .htaccess that maps handlers) is renamed
 	 * so the server no longer runs or reads it (see quarantinable() and quarantine_name()). Nothing
 	 * is deleted. ScrapeLock itself is never deactivated here.
+	 *
+	 * @param string[] $added   Every new code file (the report lists only the first ones).
+	 * @param string[] $changed Every changed code file.
 	 */
-	private static function quarantine() {
+	private static function quarantine( $added, $changed ) {
 		$report  = self::report();
 		$handled = (array) $report['handled'];
 		$where   = self::locations();
 		$plugins = trailingslashit( $where['plugins'] );
 		$uploads = trailingslashit( $where['uploads'] );
 		$slugs   = array();
-		foreach ( array_merge( (array) $report['added'], (array) $report['changed'] ) as $path ) {
+		$added   = array_fill_keys( array_map( 'strval', $added ), true );
+		foreach ( array_merge( array_keys( $added ), $changed ) as $path ) {
 			$path = wp_normalize_path( (string) $path );
 			if ( 0 === strpos( $path, $plugins ) ) {
 				$slugs[ strtok( substr( $path, strlen( $plugins ) ), '/' ) ] = true;
-			} elseif ( '/' !== $uploads && 0 === strpos( $path, $uploads ) && in_array( $path, (array) $report['added'], true ) && file_exists( $path ) && self::quarantinable( $path ) ) {
+			} elseif ( '/' !== $uploads && 0 === strpos( $path, $uploads ) && isset( $added[ $path ] ) && file_exists( $path ) && self::quarantinable( $path ) ) {
 				$dest = self::quarantine_name( $path );
 				$fs   = $dest ? self::filesystem( dirname( $path ) ) : null;
 				if ( $fs && $fs->move( $path, $dest ) ) {
@@ -1861,7 +2001,7 @@ final class PNCP_Integrity {
 		$own = dirname( plugin_basename( PNCP_FILE ) );
 		unset( $slugs[ $own ] );
 		$active = array();
-		foreach ( (array) get_option( 'active_plugins', array() ) as $file ) {
+		foreach ( self::active_plugins() as $file ) {
 			// A plugin in a folder of its own by its folder, a single-file plugin (e.g. hello.php) by its file.
 			$folder = dirname( (string) $file );
 			if ( isset( $slugs[ '.' === $folder ? (string) $file : $folder ] ) ) {
@@ -1879,6 +2019,19 @@ final class PNCP_Integrity {
 			self::put( self::REPORT, $report );
 			PNCP_Lockdown::record( 'quarantine', implode( ', ', array_slice( $report['handled'], 0, 5 ) ) );
 		}
+	}
+
+	/**
+	 * The active plugins of this site and, 3.14.3, on multisite those active on the whole network.
+	 *
+	 * @return string[] Plugin files.
+	 */
+	private static function active_plugins() {
+		$files = array_values( (array) get_option( 'active_plugins', array() ) );
+		if ( is_multisite() ) {
+			$files = array_merge( $files, array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
+		}
+		return array_values( array_unique( array_map( 'strval', $files ) ) );
 	}
 
 	/**

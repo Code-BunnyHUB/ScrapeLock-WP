@@ -304,6 +304,28 @@ final class PNCP_Cli_Server {
 	}
 
 	/**
+	 * 3.14.3: the CDN secrets in the installed file: what stands where the part's text has the secret's placeholder.
+	 *
+	 * @param string $text The part's text, with the placeholder.
+	 * @param string $old  The installed file.
+	 * @return string[]
+	 */
+	public static function installed_secrets( $text, $old ) {
+		$found = array();
+		foreach ( explode( "\n", (string) $text ) as $line ) {
+			$line = trim( $line );
+			if ( '' === $line || '#' === $line[0] || false === strpos( $line, PNCP_Rules::SECRET_SLOT ) ) {
+				continue;
+			}
+			$regex = '/^\s*' . str_replace( preg_quote( PNCP_Rules::SECRET_SLOT, '/' ), '([^\s"$]+)', preg_quote( $line, '/' ) ) . '\s*$/m';
+			if ( preg_match_all( $regex, (string) $old, $m ) ) {
+				$found = array_merge( $found, $m[1], str_replace( '[.]', '.', $m[1] ) ); // In the Nginx map and in the comments.
+			}
+		}
+		return array_values( array_unique( $found ) );
+	}
+
+	/**
 	 * The file as it will be: an Nginx file or an Apache .conf is the part itself; a .htaccess keeps everything
 	 * but the part's block (# BEGIN ScrapeLock … # END ScrapeLock), which is replaced, or added above
 	 * # BEGIN WordPress (or at the top).
@@ -611,7 +633,9 @@ final class PNCP_Cli_Server {
 			if ( is_wp_error( $real ) ) {
 				WP_CLI::error( $real->get_error_message() );
 			}
-			$htaccess = '.htaccess' === basename( (string) $real );
+			// 3.14.3: also when .htaccess is a link to a file of another name (htaccess.prod): what is around the part
+			// is kept.
+			$htaccess = in_array( '.htaccess', array( basename( (string) $assoc_args[ $option ] ), basename( (string) $real ) ), true );
 			if ( isset( $files[ $real ] ) && ( ! $htaccess || $files[ $real ]['server'] !== $server ) ) {
 				/* translators: %s: path */
 				WP_CLI::error( sprintf( __( 'Two parts cannot go into the same file: %s', 'scrapelock' ), $real ) );
@@ -636,6 +660,7 @@ final class PNCP_Cli_Server {
 			$old   = is_file( $real ) ? (string) file_get_contents( $real ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file named on the command line.
 			$token = self::installed_token( $old );
 			$new   = $old;
+			$hide  = array(); // The CDN secrets, new and installed: never shown in the diff.
 			foreach ( $f['parts'] as $part ) {
 				$text = self::part_text( $part );
 				if ( false !== strpos( $text, 'YOUR_TOKEN' ) ) {
@@ -651,6 +676,7 @@ final class PNCP_Cli_Server {
 					if ( '' === $secret || ! preg_match( '/^[A-Za-z0-9._\-]+$/', $secret ) ) {
 						WP_CLI::error( __( 'The rules for “Only through the CDN” need the CDN shared secret, and none is set.', 'scrapelock' ) );
 					}
+					$hide = array_merge( $hide, self::installed_secrets( $text, $old ) );
 					// 3.14.2: in the Nginx map it is part of a regular expression: a dot must match only a dot.
 					$text = str_replace( '"~^' . PNCP_Rules::SECRET_SLOT . '$"', '"~^' . str_replace( '.', '[.]', $secret ) . '$"', $text );
 					$text = str_replace( PNCP_Rules::SECRET_SLOT, $secret, $text );
@@ -662,8 +688,43 @@ final class PNCP_Cli_Server {
 				WP_CLI::log( sprintf( __( 'Unchanged, skipped: %s', 'scrapelock' ), $f['path'] ) );
 				continue;
 			}
+			$secret = trim( (string) PNCP_Options::stored()['cdn_secret'] );
+			$in_map = str_replace( '.', '[.]', $secret ); // 3.14.2: as the Nginx map has it.
+			$diff   = self::unified_diff( $old, $new, $f['path'] );
+			$diff   = '' !== $token ? str_replace( $token, '[token]', $diff ) : $diff;
+			// 3.14.3: the one in the installed file too: after the secret was changed, the removed lines showed it.
+			$hide = array_filter(
+				array_merge( $hide, array( $secret, $in_map ) ),
+				static function ( $text ) {
+					return strlen( $text ) >= 6;
+				}
+			);
+			WP_CLI::log( str_replace( $hide, '[secret]', $diff ) );
+			$f['new']     = $new;
+			$f['holds']   = '' !== $secret && ( false !== strpos( $new, $secret ) || false !== strpos( $new, $in_map ) );
+			$f['existed'] = is_file( $real );
+			$changed[]    = $f;
+		}
+		if ( ! $changed ) {
+			WP_CLI::success( __( 'The installed files are already the current rules: nothing to do.', 'scrapelock' ) );
+			self::print_status( self::status( (string) reset( $files )['server'] ), 'table' );
+			return;
+		}
+		if ( $dry ) {
+			WP_CLI::success( __( 'Dry run: nothing was changed.', 'scrapelock' ) );
+			return;
+		}
+		if ( empty( $assoc_args['yes'] ) ) {
+			/* translators: %d: number of files */
+			WP_CLI::confirm( sprintf( _n( 'Install this %d file, test the configuration and reload?', 'Install these %d files, test the configuration and reload?', count( $changed ), 'scrapelock' ), count( $changed ) ) );
+		}
+		// 3.14.3: the .new files are written only now: answering "no" (or an error in another part) left them behind,
+		// with the CDN secret in them.
+		foreach ( $changed as $f ) {
+			$real = $f['real'];
+			wp_delete_file( $real . '.new' ); // One left from an earlier run.
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- WP-CLI only: the web server's file named on the command line, written next to it first.
-			if ( false === @file_put_contents( $real . '.new', $new, LOCK_EX ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Reported right here.
+			if ( false === @file_put_contents( $real . '.new', $f['new'], LOCK_EX ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Reported right here.
 				foreach ( $changed as $c ) {
 					wp_delete_file( $c['real'] . '.new' );
 				}
@@ -684,39 +745,15 @@ final class PNCP_Cli_Server {
 				PNCP_File_Owner::restore( $real . '.new', null );
 			}
 			// 3.13.0: a file that holds the CDN secret is never readable by every user of the server.
-			$secret = trim( (string) PNCP_Options::stored()['cdn_secret'] );
-			$in_map = str_replace( '.', '[.]', $secret ); // 3.14.2: as the Nginx map has it.
-			$holds  = '' !== $secret && ( false !== strpos( $new, $secret ) || false !== strpos( $new, $in_map ) );
-			if ( $holds && ! $f['htaccess'] ) {
+			if ( $f['holds'] && ! $f['htaccess'] ) {
 				clearstatcache( true, $real . '.new' );
 				$mode = (int) @fileperms( $real . '.new' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 0 = unknown.
 				if ( $mode & 0007 ) {
 					@chmod( $real . '.new', ( $mode & 0770 ) | 0640 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- The server reads it as root.
 				}
-			} elseif ( $holds ) {
+			} elseif ( $f['holds'] ) {
 				WP_CLI::warning( __( 'This .htaccess now holds the CDN secret. Apache never serves .htaccess files, but every user of the server who can read the folder can read it.', 'scrapelock' ) );
 			}
-			$diff = self::unified_diff( $old, $new, $f['path'] );
-			$diff = '' !== $token ? str_replace( $token, '[token]', $diff ) : $diff;
-			WP_CLI::log( strlen( $secret ) >= 6 ? str_replace( array( $secret, $in_map ), '[secret]', $diff ) : $diff );
-			$f['existed'] = is_file( $real );
-			$changed[]    = $f;
-		}
-		if ( ! $changed ) {
-			WP_CLI::success( __( 'The installed files are already the current rules: nothing to do.', 'scrapelock' ) );
-			self::print_status( self::status( (string) reset( $files )['server'] ), 'table' );
-			return;
-		}
-		if ( $dry ) {
-			foreach ( $changed as $f ) {
-				wp_delete_file( $f['real'] . '.new' );
-			}
-			WP_CLI::success( __( 'Dry run: nothing was changed.', 'scrapelock' ) );
-			return;
-		}
-		if ( empty( $assoc_args['yes'] ) ) {
-			/* translators: %d: number of files */
-			WP_CLI::confirm( sprintf( _n( 'Install this %d file, test the configuration and reload?', 'Install these %d files, test the configuration and reload?', count( $changed ), 'scrapelock' ), count( $changed ) ) );
 		}
 		// The swap: each file to .old (kept until the test passed), the .new one in its place.
 		$done = array();
@@ -749,8 +786,17 @@ final class PNCP_Cli_Server {
 		foreach ( $changed as $f ) {
 			$servers[ $f['server'] ] = isset( $servers[ $f['server'] ] ) ? $servers[ $f['server'] ] && $f['htaccess'] : $f['htaccess'];
 		}
-		$fail = static function ( $what, $output ) use ( $done ) {
+		$reloaded = array(); // The commands of the servers reloaded so far.
+		$fail     = static function ( $what, $output ) use ( $done, &$reloaded ) {
 			$bad = self::restore( $done );
+			foreach ( $bad ? array() : $reloaded as $command ) {
+				// 3.14.3: a server that already read the new rules reads the files put back.
+				list( $rc, $text ) = self::run( $command );
+				if ( 0 !== $rc ) {
+					/* translators: %s: command */
+					WP_CLI::warning( trim( sprintf( __( 'The files were put back, but this command failed: %s. Reload that server by hand.', 'scrapelock' ), $command ) . ' ' . $text ) );
+				}
+			}
 			if ( '' !== $output ) {
 				WP_CLI::log( $output );
 			}
@@ -792,6 +838,7 @@ final class PNCP_Cli_Server {
 				/* translators: %s: command */
 				$fail( sprintf( __( 'The reload (%s)', 'scrapelock' ), $reload ), $output );
 			}
+			$reloaded[] = $reload;
 			/* translators: %s: command */
 			WP_CLI::log( sprintf( __( 'Reloaded: %s', 'scrapelock' ), $reload ) );
 		}
@@ -1345,6 +1392,10 @@ final class PNCP_Cli_Server {
 	 * @param array<string, string>                         $assoc_args Options (--yes).
 	 */
 	private static function save_constant( $dirs, $defined, $assoc_args ) {
+		if ( PNCP_Lockdown::is_locked() ) {
+			// 3.14.3: as the other commands that write; the file check would also report wp-config.php as changed.
+			WP_CLI::error( __( 'The site is locked: nothing can be changed until it is unlocked (with the authenticator app).', 'scrapelock' ) );
+		}
 		if ( $defined ) {
 			WP_CLI::error( __( 'Not saved: SCRAPELOCK_FASTCGI_CACHE_PATH is already defined. Change it with the command above, or by hand.', 'scrapelock' ) );
 		}
@@ -1375,8 +1426,10 @@ final class PNCP_Cli_Server {
 		if ( ! function_exists( 'wp_tempnam' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 		}
-		$copy = wp_tempnam( 'pncp-wp-config' );
+		$umask = umask( 0077 ); // 3.14.3: it holds the database password: readable by this user only, from the start.
+		$copy  = wp_tempnam( 'pncp-wp-config' );
 		file_put_contents( $copy, $before ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temporary copy.
+		umask( $umask );
 		$res   = self::config_set( $value, $copy );
 		$error = 0 === $res['code'] ? self::config_check( (string) file_get_contents( $copy ), $value ) : trim( $res['stderr'] . ' ' . $res['stdout'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- The temporary copy.
 		wp_delete_file( $copy );

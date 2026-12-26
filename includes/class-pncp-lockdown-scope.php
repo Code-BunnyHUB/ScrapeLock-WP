@@ -210,4 +210,15 @@ final class PNCP_Lockdown_Scope {
 			PNCP_Integrity::mark_stale();
 		}
 	}
+
+	/**
+	 * 3.14.3: a lock where code files are not frozen: a plugin or theme file is being saved in the editor by an
+	 * account that may: the file check then takes a new fingerprint too. WordPress has no hook after the save, so
+	 * at the end of the request.
+	 */
+	public static function edited_while_locked() {
+		if ( PNCP_Lockdown::is_locked() && ! self::frozen( 'files' ) && ( current_user_can( 'edit_plugins' ) || current_user_can( 'edit_themes' ) ) ) {
+			add_action( 'shutdown', array( 'PNCP_Integrity', 'mark_stale' ), 0, 0 );
+		}
+	}
 }

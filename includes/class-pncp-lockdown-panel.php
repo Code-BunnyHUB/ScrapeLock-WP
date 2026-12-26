@@ -122,6 +122,9 @@ final class PNCP_Lockdown_Panel {
 		?>
 		<div class="pncp-ld-box pncp-ld-options">
 			<h2><?php esc_html_e( 'Lockdown options', 'scrapelock' ); ?></h2>
+			<?php if ( PNCP_Lockdown_Auto::on() && ! PNCP_Seal::can_write_guard() ) : ?>
+				<div class="notice notice-warning inline"><p><?php echo esc_html( PNCP_Lockdown_Auto::no_guard_text() ); ?></p></div>
+			<?php endif; ?>
 			<?php if ( ! $form ) : ?>
 				<ul class="pncp-ld-optlist">
 					<li><?php echo esc_html( PNCP_Lockdown_Auto::on() ? PNCP_Lockdown_Auto::next_text() : __( 'Automatic lock: off.', 'scrapelock' ) ); ?></li>
