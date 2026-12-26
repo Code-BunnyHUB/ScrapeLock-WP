@@ -234,6 +234,8 @@ register_shutdown_function(
 file_put_contents(
 	$mu_file,
 	"<?php\nif ( isset( \$_SERVER['HTTP_X_TEST_WOO'] ) ) { add_filter( 'pncp_payment_webhooks_active', '__return_true' ); }\n" .
+	// 3.14.3: as WC_API::handle_api_requests(): WooCommerce answers a callback on parse_request and stops.
+	"if ( isset( \$_SERVER['HTTP_X_TEST_WOO'] ) ) { add_action( 'parse_request', static function () { if ( ! empty( \$_GET['wc-api'] ) ) { status_header( 400 ); die( '-1' ); } }, 0 ); }\n" .
 	"if ( isset( \$_SERVER['HTTP_X_TEST_NET_MIN'] ) ) { add_filter( 'pncp_network_limit_min', function () { return (int) \$_SERVER['HTTP_X_TEST_NET_MIN']; } ); }\n" .
 	"if ( isset( \$_SERVER['HTTP_X_TEST_HV_CAP'] ) ) { add_filter( 'pncp_human_cookies_per_network', function () { return (int) \$_SERVER['HTTP_X_TEST_HV_CAP']; } ); }\n"
 );
@@ -360,7 +362,7 @@ t( 'A5 ... the same User-Agent on a page: the bot list', is_array( $r ) && 'bad_
 $http = PNCP_Rules::nginx_http();
 t( 'A5 Nginx part 1: a webhook map, the default of the open-path map', false !== strpos( $http, 'map $request_uri $' ) && (bool) preg_match( '/\$pncp_open_path_\S+ \{\n    default \$pncp_webhook_/', $http ) );
 $apache = PNCP_Rules::apache();
-t( 'A5 Apache: the bot and fake-browser rules leave out ?wc-api= and /wc-api/', false !== strpos( $apache, 'RewriteCond %{QUERY_STRING} !(?:^|&)wc\-api=[^&] [NC]' ) && false !== strpos( $apache, '/wc\-api/' ) );
+t( 'A5 Apache: the bot and fake-browser rules leave out ?wc-api= and /wc-api/', false !== strpos( $apache, 'RewriteCond %{QUERY_STRING} !(?:^|&)wc\-api=(?!0(?:&|$))[^&] [NC]' ) && false !== strpos( $apache, '/wc\-api/' ) );
 remove_filter( 'pncp_payment_webhooks_active', '__return_true' );
 t( 'A5 without WooCommerce: no webhook lines in the rules', false === strpos( PNCP_Rules::nginx_http(), '$request_uri' ) && false === strpos( PNCP_Rules::apache(), 'wc\-api' ) );
 settings( $base_settings );
