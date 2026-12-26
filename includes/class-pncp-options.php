@@ -1996,7 +1996,20 @@ final class PNCP_Options {
 		$clean['message'] = '' === $message || in_array( $message, self::default_messages(), true ) ? '' : mb_substr( $message, 0, 200 );
 
 		foreach ( self::list_keys() as $key ) {
-			$clean[ $key ] = implode( "\n", self::parse_list( isset( $input[ $key ] ) ? (string) $input[ $key ] : '' ) );
+			$raw = isset( $input[ $key ] ) ? (string) $input[ $key ] : '';
+			if ( 'private_paths' === $key ) {
+				// 3.14.3: an address copied from the browser (/%CE%B1%CE%B2/) is kept as letters: sanitize_text_field()
+				// takes the codes out, and the line would protect nothing.
+				$raw = (string) preg_replace_callback(
+					'/(?:%[89A-F][0-9A-F])+/i',
+					static function ( $m ) {
+						$text = rawurldecode( $m[0] );
+						return wp_check_invalid_utf8( $text ) === $text ? $text : $m[0];
+					},
+					$raw
+				);
+			}
+			$clean[ $key ] = implode( "\n", self::parse_list( $raw ) );
 		}
 		// 3.5: addresses after "@" that are not IPs are ignored at runtime (split_allow_entry()); the line is saved
 		// as before, and the administrator is told which addresses do nothing.

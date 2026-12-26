@@ -461,12 +461,7 @@ final class PNCP_Private_Urls {
 				continue;
 			}
 			// With or without a trailing / (WordPress accepts both for most paths).
-			// 3.14.3: decoded, as the address of the request is (a line copied from the browser: /%CE%B1%CE%B2/).
-			$parts = array();
-			foreach ( explode( '*', untrailingslashit( $parsed['path'] ) ) as $part ) {
-				$parts[] = preg_quote( rawurldecode( $part ), '#' );
-			}
-			$regex = '#^' . implode( '.*', $parts ) . '/?$#i';
+			$regex = '#^' . str_replace( '\*', '.*', preg_quote( untrailingslashit( $parsed['path'] ), '#' ) ) . '/?$#i';
 			if ( ! preg_match( $regex, $path ) ) {
 				continue;
 			}

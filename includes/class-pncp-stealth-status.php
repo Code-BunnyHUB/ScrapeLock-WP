@@ -674,7 +674,7 @@ final class PNCP_Stealth_Status {
 				$more = $place;
 				break;
 			case 'unmarked':
-				if ( $apache && $status['want'] === PNCP_Stealth::htaccess_fingerprint() ) {
+				if ( $apache && PNCP_Stealth::htaccess_fingerprint() === $status['want'] ) {
 					// 3.14.3: the current rules are in .htaccess; only the header is missing (a server without mod_headers).
 					$cls  = 'notice-success';
 					$line = __( 'Installed and up to date.', 'scrapelock' );
