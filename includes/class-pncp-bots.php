@@ -273,7 +273,14 @@ final class PNCP_Bots {
 	 * Page views and search.
 	 */
 	public static function page_guard() {
-		if ( is_robots() || is_favicon() || self::$sitemap || self::is_open_path() ) {
+		if ( is_robots() || is_favicon() || self::sitemap_served() || self::is_open_path() ) {
+			if ( self::is_author_scan() ) {
+				// 3.14.3: "/robots.txt?author=1" and the like: no redirect to /author/username/ from these either.
+				remove_action( 'template_redirect', 'redirect_canonical' );
+				if ( is_author() ) {
+					self::not_found();
+				}
+			}
 			return;
 		}
 		if ( self::is_author_scan() ) {
@@ -365,16 +372,48 @@ final class PNCP_Bots {
 	}
 
 	/**
+	 * 3.14.3: was the request checked as a sitemap (sitemap_guard()), and does it get one? When WordPress serves a
+	 * page for it instead (?sitemap= with a name it does not know), page_guard() checks it as a page too.
+	 *
+	 * @return bool
+	 */
+	private static function sitemap_served() {
+		if ( ! self::$sitemap ) {
+			return false;
+		}
+		$name = get_query_var( 'sitemap' );
+		$name = is_string( $name ) ? sanitize_text_field( $name ) : '';
+		if ( $name && function_exists( 'wp_sitemaps_get_server' ) ) {
+			$server = wp_sitemaps_get_server();
+			if ( $server->sitemaps_enabled() && ( 'index' === $name || $server->registry->get_provider( $name ) ) ) {
+				return true;
+			}
+		}
+		// The sitemap of an SEO plugin that prints it later than this.
+		return self::is_sitemap_path() && ! is_singular() && ! is_archive() && ! is_search();
+	}
+
+	/**
 	 * Is this a sitemap request? wp-sitemap*.xml, sitemap.xml, sitemap_index.xml, *-sitemap.xml, *-sitemap2.xml,
 	 * or ?sitemap= (WordPress without pretty permalinks). The .xsl stylesheets do not count.
 	 *
 	 * @return bool
 	 */
 	public static function is_sitemap_request() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks that the parameter exists.
-		if ( isset( $_GET['sitemap'] ) ) {
+		// 3.14.3: with a value: WordPress ignores "?sitemap=" and "?sitemap=0" and serves the page itself.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check of a public parameter.
+		if ( isset( $_GET['sitemap'] ) && is_string( $_GET['sitemap'] ) && sanitize_text_field( wp_unslash( $_GET['sitemap'] ) ) ) {
 			return true;
 		}
+		return self::is_sitemap_path();
+	}
+
+	/**
+	 * Is the request's path that of a sitemap (see is_sitemap_request())?
+	 *
+	 * @return bool
+	 */
+	private static function is_sitemap_path() {
 		$path = PNCP_Private_Urls::relative_path( self::request_path() );
 		return (bool) preg_match( '#^/(?:wp-sitemap[a-z0-9_-]*|sitemap(?:_index)?|[a-z0-9_-]+-sitemap[0-9]*)\.xml$#i', $path );
 	}
@@ -828,6 +867,9 @@ final class PNCP_Bots {
 		if ( 'verified' === $ai ) {
 			return self::pass( 'ai_search' ); // Verified AI search bots, as above.
 		}
+		if ( 'fake' === $ai && ! $per_ip ) {
+			$ai = ''; // 3.14.3: the address is a proxy's or CDN edge's, not the bot's: no verdict, as for the search engines.
+		}
 
 		// With the automatic Emergency Mode on, every page that reaches this point counts toward the site's pages
 		// per minute (verified search engines and exempt staff do not), blocked or not: what matters is how hard
@@ -969,7 +1011,7 @@ final class PNCP_Bots {
 		$country        = '';
 		$country_exempt = $allowed_pinned;
 		if ( ! $country_exempt && ( '' !== $s['countries_block'] || '' !== $s['countries_strict'] ) ) {
-			$country = PNCP_Geo::country( $ip );
+			$country = PNCP_Geo::country( $ip, $per_ip ); // 3.14.3: never the country of a proxy that stands in for the visitors.
 			if ( '' !== $country && in_array( $country, PNCP_Options::parse_countries( $s['countries_block'] ), true ) ) {
 				return self::verdict( 403, 'country', $ip );
 			}
@@ -1009,7 +1051,7 @@ final class PNCP_Bots {
 		$mismatch = '';
 		if ( ! empty( $s['block_headless'] ) && ( ! $allowed_ua || $allowed_weak ) && ! $signed_ok && ! $feed && ! $metadata && '' === $family && in_array( $context, array( 'page', 'search' ), true ) && ! self::is_wc_ajax() && '' === self::wc_admin_ajax_action() ) {
 			$fake     = self::fake_browser( $ua );
-			$mismatch = '' === $fake ? self::header_mismatch( $ua, self::request_headers(), is_ssl() ) : '';
+			$mismatch = '' === $fake ? self::header_mismatch( $ua, self::request_headers(), self::visitor_https() ) : '';
 			if ( ( '' !== $fake || '' !== $mismatch ) && $per_ip && self::is_google_or_apple_ip( $ip ) ) {
 				$fake     = '';
 				$mismatch = '';
@@ -1087,7 +1129,7 @@ final class PNCP_Bots {
 		if ( $count && $unverified_crawler && 'page' === $context ) {
 			$limit = 4 * (int) $s['rate_limit'];
 			if ( $limit > 0 && self::hit( $ip, 'rate_crawler' ) > $limit ) {
-				return self::verdict( 429, 'rate_page', $ip );
+				return self::verdict( 429, 'rate_page', $ip, '', false );
 			}
 			return self::pass( 'passed' );
 		}
@@ -1341,7 +1383,7 @@ final class PNCP_Bots {
 			$context = 'rest';
 		} elseif ( '/graphql' === untrailingslashit( $relative ) ) {
 			$context = 'graphql';
-		} elseif ( (int) $s['rate_limit_sitemap'] > 0 && ( isset( $args['sitemap'] ) || self::is_sitemap_request() ) ) {
+		} elseif ( (int) $s['rate_limit_sitemap'] > 0 && ( ! empty( $args['sitemap'] ) || self::is_sitemap_request() ) ) {
 			$context = 'sitemap';
 		} elseif ( isset( $args['s'] ) ) {
 			$context = 'search';
@@ -1733,9 +1775,11 @@ final class PNCP_Bots {
 	 * @param string $reason  Reason.
 	 * @param string $ip      IP.
 	 * @param string $account 3.12.1: username of a per-account limit, kept in the log row ('' = none).
+	 * @param bool   $counts  3.14.3: whether it says something about this IP (its reputation); not for a search
+	 *                        engine that could not be verified.
 	 * @return array{code:int, reason:string}|null Null in "Monitor only".
 	 */
-	private static function verdict( $code, $reason, $ip, $account = '' ) {
+	private static function verdict( $code, $reason, $ip, $account = '', $counts = true ) {
 		if ( null !== self::$dry ) {
 			// Explained, not acted on: the verdict as it is (explain() adds what "Monitor only" would do), no log.
 			return array(
@@ -1747,7 +1791,10 @@ final class PNCP_Bots {
 		if ( 403 === $code && in_array( $reason, self::PROBE_UA_REASONS, true ) && self::ban_refused_probe( $ip ) ) {
 			$reason = 'probe';
 		}
-		PNCP_Reputation::record_reason( $ip, $reason ); // 3.7: what the IP did counts toward its reputation.
+		// 3.14.3: not a limit reached by a count that a whole network shares (hit()), as for the violations.
+		if ( $counts && ( 429 !== $code || ! self::$shared_hit ) ) {
+			PNCP_Reputation::record_reason( $ip, $reason ); // 3.7: what the IP did counts toward its reputation.
+		}
 		if ( PNCP_Options::monitoring() ) {
 			PNCP_Log::add( $reason, PNCP_Log::MONITOR_CODE, $ip, $account );
 			return null;
@@ -1838,6 +1885,25 @@ final class PNCP_Bots {
 	}
 
 	/**
+	 * 3.14.3: did the visitor's browser itself use HTTPS? As is_ssl(), except when a trusted proxy or CDN says the
+	 * visitor came over http and only its own connection to this server is HTTPS: browsers send no Sec-Fetch and
+	 * Sec-CH-UA headers over http, so a person was taken for a fake browser before the redirect to https.
+	 *
+	 * @return bool
+	 */
+	public static function visitor_https() {
+		if ( ! is_ssl() ) {
+			return false;
+		}
+		if ( null !== self::$dry || ! PNCP_Ip::is_trusted_proxy( PNCP_Ip::remote_addr(), PNCP_Options::get() ) ) {
+			return true;
+		}
+		$visitor = isset( $_SERVER['HTTP_CF_VISITOR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_VISITOR'] ) ) : '';
+		$proto   = isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) : '';
+		return ! preg_match( '/"scheme"\s*:\s*"http"/i', $visitor ) && ! preg_match( '/^\s*http\s*(?:,|$)/i', $proto );
+	}
+
+	/**
 	 * A headless or fake browser? Only signals a real browser never gives:
 	 * - headless: Chrome without a window says so in its client hints (Sec-CH-UA: "HeadlessChrome"), even
 	 *   when the script changed the User-Agent.
@@ -1853,7 +1919,7 @@ final class PNCP_Bots {
 		if ( false !== stripos( $hints, 'HeadlessChrome' ) ) {
 			return 'headless';
 		}
-		if ( ! is_ssl() || false !== strpos( $ua, '; wv)' ) || ! empty( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ) {
+		if ( ! self::visitor_https() || false !== strpos( $ua, '; wv)' ) || ! empty( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ) {
 			return '';
 		}
 		if ( preg_match( '#\b(?:Chrome|Chromium)/(\d+)#', $ua, $m ) ) {
@@ -2479,7 +2545,7 @@ final class PNCP_Bots {
 		$records = PNCP_Breaker::guard(
 			'dns',
 			static function () use ( $name ) {
-				return @dns_get_record( $name, DNS_PTR ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
+				return function_exists( 'dns_get_record' ) ? @dns_get_record( $name, DNS_PTR ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
 			},
 			false,
 			'PTR lookup'
@@ -2609,6 +2675,10 @@ final class PNCP_Bots {
 	 * @return bool
 	 */
 	public static function is_static_request( $path = null ) {
+		// 3.14.3: never a page of WordPress whose address only ends like a file (/my-account/orders/x.css).
+		if ( null === $path && null === self::$dry && did_action( 'wp' ) && is_singular() && ! is_attachment() ) {
+			return false;
+		}
 		if ( null === $path ) {
 			$method = null !== self::$dry || ! isset( $_SERVER['REQUEST_METHOD'] ) ? 'GET' : strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) );
 			if ( ! in_array( $method, array( 'GET', 'HEAD' ), true ) ) {
@@ -2686,7 +2756,7 @@ final class PNCP_Bots {
 		$records = PNCP_Breaker::guard( // 3.12.9: as reverse_dns().
 			'dns',
 			static function () use ( $host ) {
-				return @dns_get_record( $host, DNS_A | DNS_AAAA ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
+				return function_exists( 'dns_get_record' ) ? @dns_get_record( $host, DNS_A | DNS_AAAA ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
 			},
 			false,
 			'A/AAAA lookup'
@@ -3477,25 +3547,31 @@ final class PNCP_Bots {
 			}
 			$key    = 'pncp_tx_' . md5( $name . '|' . $ip );
 			$cached = PNCP_Log::cache_get( $key );
-			if ( false !== $cached ) {
+			if ( false !== $cached && 'unknown' !== $cached ) {
 				return 'yes' === $cached;
 			}
 			$budget = 'pncp_dns_trap_' . (int) floor( time() / MINUTE_IN_SECONDS );
-			if ( null !== self::$dry || self::dns_budget_take( $budget ) > (int) apply_filters( 'pncp_dns_lookups_per_minute', 20 ) ) {
+			if ( 'unknown' === $cached || null !== self::$dry || self::dns_budget_take( $budget ) > (int) apply_filters( 'pncp_dns_lookups_per_minute', 20 ) ) {
 				return '' === PNCP_Ip::datacenter( $ip ); // No lookup possible now: as for the others.
 			}
 			$pre  = apply_filters( 'pncp_reverse_dns', null, $ip );
 			$host = is_string( $pre ) ? $pre : ( false === $pre ? null : self::reverse_dns( $ip ) );
 			$ok   = false;
-			if ( is_string( $host ) && '' !== $host && $host !== $ip ) {
+			$none = is_string( $host ) && ( '' === $host || $host === $ip ); // 3.14.3: DNS did not answer: no verdict.
+			if ( is_string( $host ) && ! $none ) {
 				$host = strtolower( rtrim( $host, '.' ) );
 				foreach ( $suffixes as $suffix ) {
 					if ( substr( $host, -strlen( $suffix ) ) === $suffix ) {
 						$forward = self::forward_ips( $host );
 						$ok      = is_array( $forward ) && in_array( PNCP_Ip::normalize( $ip ), $forward, true );
+						$none    = null === $forward;
 						break;
 					}
 				}
+			}
+			if ( $none ) {
+				PNCP_Log::cache_set( $key, 'unknown', 5 * MINUTE_IN_SECONDS );
+				return '' === PNCP_Ip::datacenter( $ip );
 			}
 			PNCP_Log::cache_set( $key, $ok ? 'yes' : 'no', HOUR_IN_SECONDS );
 			return $ok;

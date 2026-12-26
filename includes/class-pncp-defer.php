@@ -518,7 +518,11 @@ final class PNCP_Defer {
 		$rows  = array();
 		$taken = 0;
 		$stop  = (int) self::get( $base . '_s' );
+		$until = microtime( true ) + self::SECONDS / 4;
 		for ( $i = $done + 1; $i <= $last && $taken < $max; $i++ ) {
+			if ( 0 === $i % 500 && microtime( true ) > $until ) {
+				break; // 3.14.3: a long run of lost slots (the store lost "_d"): the next run goes on from here.
+			}
 			$row = self::get( $base . '_' . $i );
 			if ( false === $row ) {
 				if ( $i > $last - 50 && $stop !== $i ) {

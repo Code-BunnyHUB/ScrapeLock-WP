@@ -148,15 +148,18 @@ final class PNCP_Geo {
 	/**
 	 * The visitor's country (ISO code), or '' if unknown.
 	 *
-	 * @param string $ip IP.
+	 * @param string $ip  IP.
+	 * @param bool   $own 3.14.3: whether the IP is the visitor's own. False for a proxy or CDN edge that stands in for
+	 *                    its visitors: then only the CDN's country header counts, never the address.
 	 * @return string
 	 */
-	public static function country( $ip ) {
+	public static function country( $ip, $own = true ) {
 		if ( '' === $ip ) {
 			return '';
 		}
-		if ( isset( self::$cache[ $ip ] ) ) {
-			return self::$cache[ $ip ];
+		$key = $own ? $ip : $ip . '|cdn';
+		if ( isset( self::$cache[ $key ] ) ) {
+			return self::$cache[ $key ];
 		}
 		$country = self::from_cloudflare();
 		if ( '' === $country ) {
@@ -165,12 +168,12 @@ final class PNCP_Geo {
 		// The local database only while "Download the country database" is on: a database left from before the
 		// setting was turned off is never used (it would grow older every month). needed() comes first, so with
 		// the setting off not even the state is read.
-		if ( '' === $country && self::needed() && self::status()['updated'] ) {
+		if ( '' === $country && $own && self::needed() && self::status()['updated'] ) {
 			$country = self::lookup( $ip );
 		}
-		$country            = (string) apply_filters( 'pncp_visitor_country', $country, $ip );
-		self::$cache[ $ip ] = preg_match( '/^[A-Z]{2}$/', $country ) ? $country : '';
-		return self::$cache[ $ip ];
+		$country             = (string) apply_filters( 'pncp_visitor_country', $country, $ip );
+		self::$cache[ $key ] = preg_match( '/^[A-Z]{2}$/', $country ) ? $country : '';
+		return self::$cache[ $key ];
 	}
 
 	/**
@@ -188,7 +191,9 @@ final class PNCP_Geo {
 	private static function from_cloudflare() {
 		// 3.4.3: with a CDN secret set, an edge without it is someone else's zone pointed at this origin: not
 		// trusted for the visitor IP (PNCP_Ip::is_trusted_proxy()), so not for the country either.
-		if ( empty( $_SERVER['HTTP_CF_IPCOUNTRY'] ) || ! PNCP_Ip::remote_is_cloudflare() || ! PNCP_Ip::cdn_secret_ok( PNCP_Options::get() ) ) {
+		// 3.14.3: and only with "Trust Cloudflare addresses" on, as from_bunny().
+		$s = PNCP_Options::get();
+		if ( empty( $_SERVER['HTTP_CF_IPCOUNTRY'] ) || empty( $s['trust_cloudflare'] ) || ! PNCP_Ip::remote_is_cloudflare() || ! PNCP_Ip::cdn_secret_ok( $s ) ) {
 			return '';
 		}
 		$code = strtoupper( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ) );

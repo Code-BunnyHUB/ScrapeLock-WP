@@ -373,9 +373,10 @@ final class PNCP_Log {
 			'edge_login'      => __( 'wp-login.php is locked at Bunny CDN for this IP', 'scrapelock' ),
 			// 3.14.0 paycrawl: an AI crawler answered with HTTP 402 and the licensing terms (PNCP_Paycrawl).
 			'paycrawl'        => __( 'Asked to license (HTTP 402)', 'scrapelock' ),
-			// 3.14.0 webbotauth: a verified signed AI agent (PNCP_Webbotauth), blocked by its policy.
-			'signed_agent'    => __( 'Signed AI agent (verified), blocked by its policy', 'scrapelock' ),
-			'signed_agent_ai' => __( 'Signed AI agent (verified), blocked as an AI bot', 'scrapelock' ),
+			// 3.14.0 webbotauth: a signed AI agent (PNCP_Webbotauth), blocked by its policy. 3.14.3: verified, or before the
+			// page cache by the name it gives.
+			'signed_agent'    => __( 'Signed AI agent, blocked by its policy', 'scrapelock' ),
+			'signed_agent_ai' => __( 'Signed AI agent, blocked as an AI bot', 'scrapelock' ),
 			'asn'             => __( 'Hosting provider\'s network (ASN list)', 'scrapelock' ), // 3.14.0 asn.
 		);
 	}
@@ -1737,7 +1738,7 @@ final class PNCP_Log {
 
 	/**
 	 * A ban decided by the pre-cache check: stored like the others, so that it shows under "Blocked IPs"
-	 * and can be lifted there. Expired ones are skipped.
+	 * and can be lifted there. Expired ones are not stored.
 	 *
 	 * @param string $ip     IP.
 	 * @param int    $until  Expiry.
@@ -1746,10 +1747,19 @@ final class PNCP_Log {
 	 */
 	public static function import_ban( $ip, $until, $reason, $since ) {
 		// The same exceptions as ban(): never the Google / Bing IPs, and never the CDN edge that stands in for the visitors.
-		if ( '' === $ip || ! filter_var( $ip, FILTER_VALIDATE_IP ) || $until <= time() || PNCP_Bots::is_official_crawler_ip( $ip ) || PNCP_Ip::is_cdn_edge( $ip ) ) {
+		if ( '' === $ip || ! filter_var( $ip, FILTER_VALIDATE_IP ) || PNCP_Bots::is_official_crawler_ip( $ip ) || PNCP_Ip::is_cdn_edge( $ip ) ) {
+			return;
+		}
+		// 3.14.3: the reputation and the line for fail2ban, as in ban(): the blocks made before the page cache had
+		// neither. A block that ended before this (hourly) import still lowers the reputation, within a day.
+		if ( (int) $since > time() - DAY_IN_SECONDS ) {
+			PNCP_Reputation::on_ban( $ip, $reason );
+		}
+		if ( $until <= time() ) {
 			return;
 		}
 		self::store_ban( PNCP_Ip::limit_key( $ip ), (int) $until, $reason, (int) $since );
+		PNCP_Fail2ban::log_ban( $ip, (int) ceil( ( $until - time() ) / MINUTE_IN_SECONDS ), $reason );
 	}
 
 	/**
