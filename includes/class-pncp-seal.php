@@ -254,11 +254,14 @@ final class PNCP_Seal {
 	 * WordPress set a new password (wp_set_password()), for example when it stores the hash again in a newer
 	 * format as the owner signs in.
 	 *
-	 * @param string       $password Password (not used).
+	 * @param string       $password Password.
 	 * @param int          $user_id  User.
 	 * @param WP_User|null $old      The user before the change.
 	 */
 	public static function on_set_password( $password, $user_id, $old = null ) {
+		if ( PNCP_Lockdown::keep_password( $password, (int) $user_id, $old ) ) {
+			return; // 3.14.3: a new password of a staff account while locked: the old one was put back.
+		}
 		if ( $old instanceof WP_User ) {
 			self::password_changed( (int) $user_id, (string) $old->user_pass );
 		}
