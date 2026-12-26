@@ -1,10 +1,23 @@
 {
   "name": "scrapelock",
-  "version": "1.0.0",
-  "description": "Install, set up, check and troubleshoot ScrapeLock (AI bot, scraper and fake Googlebot protection for WordPress) with WP-CLI.",
-  "author": { "name": "CodeBunny", "url": "https://github.com/Code-BunnyHUB" },
+  "version": "1.0.3",
+  "description": "Configure, check and troubleshoot the ScrapeLock plugin on a WordPress site where it is already active: block AI training crawlers and scrapers, allow AI search, and see why a visitor was blocked. Uses WP-CLI and asks before every change.",
+  "author": {
+    "name": "CodeBunny",
+    "url": "https://github.com/Code-BunnyHUB"
+  },
   "homepage": "https://wordpress.org/plugins/scrapelock/",
-  "repository": "https://github.com/Code-BunnyHUB/ScrapeLock-WP",
+  "repository": "https://github.com/Code-BunnyHUB/codebunny-skills",
   "license": "GPL-2.0-or-later",
-  "keywords": ["wordpress", "ai-crawlers", "anti-scraping", "bot-protection", "wp-cli"]
+  "keywords": [
+    "wordpress",
+    "ai-crawlers",
+    "anti-scraping",
+    "bot-protection",
+    "wp-cli"
+  ],
+  "displayName": "ScrapeLock",
+  "supportUrl": "https://wordpress.org/support/plugin/scrapelock/",
+  "documentationUrl": "https://github.com/Code-BunnyHUB/ScrapeLock-WP/blob/main/docs/user-guide.md",
+  "privacyPolicyUrl": "https://github.com/Code-BunnyHUB/codebunny-skills/blob/main/PRIVACY.md"
 }

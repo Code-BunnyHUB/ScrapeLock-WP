@@ -113,7 +113,7 @@ Deactivate Content Protect (folder `content-protect`) and activate ScrapeLock. S
 
 ## Use it with Claude Code
 
-This repository is also a Claude Code plugin marketplace (CodeBunny) with a ScrapeLock skill. With it, Claude can install ScrapeLock with WP-CLI, set it up for your site, check that AI bots and fake Googlebots are refused while real visitors are not, read the log and help during a scraping attack. It asks before anything that blocks more or changes server files.
+This repository is also a Claude Code plugin marketplace (CodeBunny) with a ScrapeLock skill. Once ScrapeLock is active on your site, Claude can use WP-CLI to set it up, check that AI bots and fake Googlebots are refused while real visitors are not, read the log and help during a scraping attack. It asks before every change, and it does not install plugins, change server files or use CDN features. The skill is maintained in [codebunny-skills](https://github.com/Code-BunnyHUB/codebunny-skills); `agent-skill/` is a copy of it.
 
 ```
 /plugin install scrapelock --marketplace Code-BunnyHUB/scrapelock-wp
