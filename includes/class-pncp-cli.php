@@ -752,7 +752,7 @@ final class PNCP_Cli {
 	 * : export: write to this file instead of the screen.
 	 *
 	 * [--dry-run]
-	 * : import, set: only show what would change.
+	 * : import, set, undo: only show what would change.
 	 *
 	 * [--yes]
 	 * : import: do not ask for confirmation.
@@ -895,6 +895,20 @@ final class PNCP_Cli {
 					WP_CLI::error( __( 'There is no earlier version to restore.', 'scrapelock' ) );
 				}
 				$label  = PNCP_Settings_Io::reason_label( $list[0] );
+				if ( $dry ) {
+					// 3.14.3: only what it would change (before, --dry-run restored them).
+					$now = PNCP_Options::stored();
+					self::apply(
+						array(
+							'messages' => array(),
+							'changes'  => PNCP_Settings_Io::diff( $now, PNCP_Settings_Io::restored( $now, $list[0]['settings'] ) ),
+						),
+						'',
+						true,
+						false
+					);
+					return;
+				}
 				$result = PNCP_Settings_Io::restore( $list[0]['id'] );
 				if ( is_wp_error( $result ) ) {
 					WP_CLI::error( $result->get_error_message() );
