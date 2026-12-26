@@ -388,6 +388,12 @@ final class PNCP_Tester {
 			return home_url( '/' );
 		}
 		if ( '/' === $address[0] ) {
+			// 3.14.3: WordPress in a folder: an address typed with the folder already has it.
+			$folder = untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+			if ( '' !== $folder && preg_match( '#^' . preg_quote( $folder, '#' ) . '(?=[/?]|$)#', $address ) ) {
+				$address = substr( $address, strlen( $folder ) );
+				$address = '' === $address || '?' === $address[0] ? '/' . $address : $address;
+			}
 			return home_url( $address );
 		}
 		if ( '?' === $address[0] ) {

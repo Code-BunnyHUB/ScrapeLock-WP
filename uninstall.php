@@ -206,6 +206,16 @@ function pncp_uninstall_site() {
 	}
 	unset( $pncp_geo, $pncp_geo_file );
 
+	// 3.14.3: the log of Stealth's diagnosis (SCRAPELOCK_STEALTH_DEBUG), and its folder when nothing else is in it.
+	$pncp_logs = trailingslashit( wp_upload_dir( null, false )['basedir'] ) . 'scrapelock';
+	foreach ( (array) glob( $pncp_logs . '/stealth-debug-????????????.log' ) as $pncp_log_file ) {
+		wp_delete_file( $pncp_log_file );
+	}
+	if ( is_dir( $pncp_logs ) ) {
+		@rmdir( $pncp_logs ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Only succeeds when empty.
+	}
+	unset( $pncp_logs, $pncp_log_file );
+
 	// "No PHP in the uploads folder": ScrapeLock's block in the .htaccess of the uploads folder (other content stays).
 	$pncp_htaccess = trailingslashit( wp_upload_dir( null, false )['basedir'] ) . '.htaccess';
 	if ( file_exists( $pncp_htaccess ) ) {
@@ -215,12 +225,15 @@ function pncp_uninstall_site() {
 	unset( $pncp_htaccess );
 
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Runs once, on uninstall.
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_log' ) );
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_bans' ) );
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_kv' ) ); // 3.6.1: short-lived values.
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_crowdsec' ) ); // 3.7: CrowdSec blocklist.
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_airef' ) ); // 3.7: visits from AI assistants.
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_attacks' ) ); // 3.8: the attack record.
+	// 3.6.1: kv = short-lived values. 3.7: CrowdSec blocklist, visits from AI assistants. 3.8: the attack record.
+	foreach ( array( 'pncp_log', 'pncp_bans', 'pncp_kv', 'pncp_crowdsec', 'pncp_airef', 'pncp_attacks' ) as $pncp_table ) {
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $pncp_table ) );
+		// 3.14.3: a database that ignored DROP keeps the table, but not its rows (visitors' IPs).
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . $pncp_table ) ) ) === $wpdb->prefix . $pncp_table ) {
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $wpdb->prefix . $pncp_table ) );
+		}
+	}
+	unset( $pncp_table );
 	delete_option( 'pncp_attacks_meta_purged' ); // 3.10: the one-time cleanup of site-metadata rows.
 	$wpdb->query(
 		$wpdb->prepare(
