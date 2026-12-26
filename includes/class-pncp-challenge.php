@@ -718,7 +718,9 @@ final class PNCP_Challenge {
 		}
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
 		// phpcs:disable WordPress.Security.NonceVerification -- A signed challenge instead of a nonce: the page is never cached, the visitor has no session.
-		$path = isset( $_REQUEST['p'] ) ? self::clean_path( sanitize_text_field( wp_unslash( $_REQUEST['p'] ) ) ) : '';
+		$path = isset( $_REQUEST['p'] ) ? self::clean_path( esc_url_raw( wp_unslash( $_REQUEST['p'] ) ) ) : '';
+		// 3.14.3: esc_url_raw() keeps the %XX of a non-Latin address; sanitize_text_field() removed them and the page of a
+		// Greek slug never got a challenge to solve.
 		if ( '' === $path ) {
 			wp_send_json_error( null, 400 );
 		}

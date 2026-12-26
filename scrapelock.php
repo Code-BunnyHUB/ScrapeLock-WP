@@ -1049,6 +1049,23 @@ add_action( 'admin_init', array( 'PNCP_Options', 'end_monitor_trial' ) );
 add_action( 'after_setup_theme', array( 'PNCP_Options', 'flush' ), 0 );
 
 /**
+ * 3.14.3: a site deleted from a network takes its ScrapeLock tables (visitors' IPs) with it.
+ *
+ * @param string[] $tables  Tables WordPress drops.
+ * @param int      $site_id The deleted site.
+ * @return string[]
+ */
+function pncp_drop_site_tables( $tables, $site_id ) {
+	global $wpdb;
+	$tables = (array) $tables;
+	foreach ( array( 'log', 'bans', 'kv', 'crowdsec', 'airef', 'attacks', 'traffic', 'traffic_hour', 'traffic_day', 'traffic_err' ) as $pncp_table ) {
+		$tables[] = $wpdb->get_blog_prefix( (int) $site_id ) . 'pncp_' . $pncp_table;
+	}
+	return $tables;
+}
+add_filter( 'wpmu_drop_tables', 'pncp_drop_site_tables', 10, 2 );
+
+/**
  * WP Rocket (Delay JS / Defer JS) must not delay the protection until the visitor's first
  * interaction, otherwise the first right-click gets through.
  *
@@ -1059,6 +1076,7 @@ function pncp_rocket_delay_exclusions( $exclusions ) {
 	$exclusions   = (array) $exclusions;
 	$exclusions[] = dirname( plugin_basename( PNCP_FILE ) ) . '/assets/js/protect.js';
 	$exclusions[] = 'pncpConfig';
+	$exclusions[] = 'pncpMark'; // 3.14.3: the reader's mark is there from the start as well.
 	return $exclusions;
 }
 add_filter( 'rocket_delay_js_exclusions', 'pncp_rocket_delay_exclusions' );

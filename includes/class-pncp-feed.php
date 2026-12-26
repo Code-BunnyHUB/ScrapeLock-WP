@@ -71,10 +71,11 @@ final class PNCP_Feed {
 	/**
 	 * For feeds that show content anyway (e.g. Atom), we provide only the excerpt.
 	 *
+	 * @param string|null $content The text the feed was about to print.
 	 * @return string
 	 */
-	public static function content_to_excerpt() {
-		return wpautop( esc_html( self::excerpt_text() ) . ' ' . self::link_html() );
+	public static function content_to_excerpt( $content = null ) {
+		return wpautop( esc_html( self::excerpt_text( $content ) ) . ' ' . self::link_html() );
 	}
 
 	/**
@@ -118,9 +119,13 @@ final class PNCP_Feed {
 	/**
 	 * The current article's excerpt as plain text.
 	 *
+	 * 3.14.3: never more than the page itself was about to show. A membership plugin replaces or shortens the text
+	 * through the_content; the start of the stored text is used only when it is in what came out of the filters.
+	 *
+	 * @param string|null $shown The text after the filters of the_content (null = not known).
 	 * @return string
 	 */
-	private static function excerpt_text() {
+	private static function excerpt_text( $shown = null ) {
 		$post = get_post();
 		// A password-protected article gives nothing away: neither its excerpt nor the start of its text.
 		if ( ! $post || post_password_required( $post ) ) {
@@ -129,7 +134,16 @@ final class PNCP_Feed {
 		if ( has_excerpt( $post ) ) {
 			return wp_strip_all_tags( $post->post_excerpt );
 		}
-		return wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), 55 );
+		$text = wp_strip_all_tags( strip_shortcodes( $post->post_content ) );
+		if ( null === $shown ) {
+			return wp_trim_words( $text, 55 );
+		}
+		$shown   = wp_strip_all_tags( (string) preg_replace( '#<a\b[^>]*\bmore-link\b[^>]*>.*?</a>#is', '', (string) $shown ) );
+		$letters = static function ( $words ) {
+			return (string) preg_replace( '/[^\p{L}\p{N}]+/u', '', html_entity_decode( $words, ENT_QUOTES, 'UTF-8' ) );
+		};
+		$start   = $letters( wp_trim_words( $text, 55, '' ) );
+		return wp_trim_words( '' !== $start && false !== strpos( $letters( $shown ), $start ) ? $text : $shown, 55 );
 	}
 
 	/**
@@ -190,11 +204,15 @@ final class PNCP_Feed {
 		if ( ! $is_post || is_singular() || is_feed() || is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ! get_post() ) {
 			return $content;
 		}
+		// 3.14.3: WordPress makes an automatic excerpt from the_content: it shortens the text itself, by the theme's length.
+		if ( doing_filter( 'get_the_excerpt' ) ) {
+			return $content;
+		}
 		// A password-protected article shows only its form: its excerpt must not give the text away.
 		if ( post_password_required() || PNCP_Options::user_is_exempt( PNCP_Options::get() ) ) {
 			return $content;
 		}
-		return wpautop( esc_html( self::excerpt_text() ) ) . '<p class="pncp-read-more">' . self::link_html() . '</p>';
+		return wpautop( esc_html( self::excerpt_text( $content ) ) ) . '<p class="pncp-read-more">' . self::link_html() . '</p>';
 	}
 
 	/**
