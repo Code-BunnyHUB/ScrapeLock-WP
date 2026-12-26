@@ -125,7 +125,11 @@ final class PNCP_Mark {
 	 * A page with a signed-in user's name in it must not be kept by a browser, proxy or CDN cache.
 	 */
 	public static function private_page() {
-		if ( 'user' === self::mode() && ! headers_sent() ) {
+		if ( 'user' !== self::mode() ) {
+			return;
+		}
+		PNCP_Bots::no_cache(); // 3.14.3: page cache plugins too: some can keep pages of signed-in users.
+		if ( ! headers_sent() ) {
 			header( 'Cache-Control: private, no-store, max-age=0' );
 		}
 	}

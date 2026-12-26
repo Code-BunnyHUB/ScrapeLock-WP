@@ -108,6 +108,26 @@
 			.replace( /"/g, '&quot;' );
 	}
 
+	// 3.14.3: the page's own "Copy link" / coupon buttons select a temporary element and copy it from their click
+	// handler: a copy during a real click is theirs. Ctrl+C and the browser's menu never copy during a click.
+	var inClick = false;
+	// 3.14.3: the visitor just opened a tel: / mailto: (or other app) link, or the browser's find bar.
+	var leavingAt = 0;
+	window.addEventListener( 'click', function ( e ) {
+		if ( ! e.isTrusted ) {
+			return;
+		}
+		inClick = true;
+		setTimeout( function () {
+			inClick = false;
+		}, 0 );
+		var el = elementOf( targetOf( e ) );
+		var link = el && el.closest ? el.closest( 'a[href]' ) : null;
+		if ( link && /^(?!https?:|javascript:|data:|blob:)[a-z][a-z0-9+.-]*:/i.test( link.getAttribute( 'href' ) ) ) {
+			leavingAt = Date.now();
+		}
+	}, CAPTURE );
+
 	/** Stops the event before it reaches any other listener. */
 	function stop( e ) {
 		e.preventDefault();
@@ -239,6 +259,9 @@
 				}
 				return;
 			}
+			if ( ( e.ctrlKey || e.metaKey ) && letterOf( e ) === 'f' ) {
+				leavingAt = Date.now();
+			}
 			// Any other key after a pre-blur: it was an ordinary shortcut (Cmd+Shift+T…), not a screenshot.
 			if ( blurred() && document.hasFocus() ) {
 				blurOff();
@@ -266,7 +289,7 @@
 		// The snipping tool / a screenshot app takes the focus: blur at once (the capture may be taken right away),
 		// clear as soon as the visitor returns, and at the latest after AWAY_MS.
 		window.addEventListener( 'blur', function () {
-			if ( focusStaysInPage() ) {
+			if ( focusStaysInPage() || Date.now() - leavingAt < 1500 ) {
 				return;
 			}
 			blurOn( AWAY_MS );
@@ -414,7 +437,7 @@
 		var sel = window.getSelection ? window.getSelection() : null;
 		// For .pncp-allow the selection decides, not the target: a selection that starts there
 		// and extends into protected text does not pass.
-		if ( isField( targetOf( e ) ) || hasAllowedSelection() ) {
+		if ( inClick || isField( targetOf( e ) ) || hasAllowedSelection() ) {
 			return;
 		}
 		if ( cfg.copyMode === 'block' ) {
