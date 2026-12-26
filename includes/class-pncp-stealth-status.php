@@ -392,7 +392,8 @@ final class PNCP_Stealth_Status {
 	 * @return array{body:string, error:string, via:string, ip:string, kind:string, code:int}
 	 */
 	private static function probe_header() {
-		$args = self::args( self::ORIGIN_TIMEOUT );
+		$args  = self::args( self::ORIGIN_TIMEOUT );
+		$error = '';
 		foreach ( array( 'origin', 'public' ) as $mode ) {
 			if ( 'public' === $mode ) {
 				$args['timeout'] = self::PUBLIC_TIMEOUT;
@@ -400,6 +401,9 @@ final class PNCP_Stealth_Status {
 			$result = PNCP_Self_Check::request( home_url( '/' ), $args, $mode );
 			$last   = $result['steps'] ? end( $result['steps'] ) : null;
 			if ( ! is_array( $last ) || ! PNCP_Self_Check::is_own_answer( $result['response'], (string) $last['id'] ) ) {
+				// 3.14.3: what came instead, for the message.
+				/* translators: %d: HTTP status code */
+				$error = is_wp_error( $result['response'] ) ? $result['response']->get_error_message() : sprintf( __( 'HTTP %d', 'scrapelock' ), (int) wp_remote_retrieve_response_code( $result['response'] ) );
 				continue;
 			}
 			$headers = PNCP_Self_Check::headers_of( $result['response'] );
@@ -415,7 +419,7 @@ final class PNCP_Stealth_Status {
 		}
 		return array(
 			'body'  => '',
-			'error' => '',
+			'error' => $error,
 			'via'   => '',
 			'ip'    => '',
 			'kind'  => 'error',
@@ -670,6 +674,18 @@ final class PNCP_Stealth_Status {
 				$more = $place;
 				break;
 			case 'unmarked':
+				if ( $apache && $status['want'] === PNCP_Stealth::htaccess_fingerprint() ) {
+					// 3.14.3: the current rules are in .htaccess; only the header is missing (a server without mod_headers).
+					$cls  = 'notice-success';
+					$line = __( 'Installed and up to date.', 'scrapelock' );
+					break;
+				}
+				if ( in_array( $status['kind'], array( 'cached', 'cdn' ), true ) ) {
+					// 3.14.3: the CDN answered, not the server: it says nothing about the rules.
+					$line = __( 'Working, but whether the rules are up to date could not be seen.', 'scrapelock' );
+					$more = 'cached' === $status['kind'] ? __( 'The CDN answered the check address from its cache: purge it there, then check again.', 'scrapelock' ) : __( 'The server could not be asked directly, and through the CDN the check address did not answer with the rules. To let the check ask the server directly, add the server\'s address to SCRAPELOCK_SERVER_IPS in wp-config.php.', 'scrapelock' );
+					break;
+				}
 				$line = __( 'Installed and working, but without a fingerprint (rules from before 3.12.6): copy them again to let ScrapeLock see whether they are up to date.', 'scrapelock' );
 				$more = $place;
 				break;

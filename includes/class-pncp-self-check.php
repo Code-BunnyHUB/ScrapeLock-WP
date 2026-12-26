@@ -893,16 +893,19 @@ final class PNCP_Self_Check {
 	 * @param string               $url  Address on the site.
 	 * @param array<string, mixed> $args Arguments.
 	 * @param string               $ip   Server address.
+	 * @param bool                 $own  A check of ScrapeLock: 5 seconds at most (3.14.3: false keeps the caller's time).
 	 * @return array<string, mixed>|WP_Error|null
 	 */
-	public static function origin_request( $url, $args, $ip ) {
+	public static function origin_request( $url, $args, $ip, $own = true ) {
 		$resolve = self::resolve_entry( $url, $ip );
 		if ( '' === $resolve || ! function_exists( 'curl_init' ) || ! defined( 'CURLOPT_RESOLVE' ) ) {
 			return null;
 		}
 		$args                 = is_array( $args ) ? $args : array();
 		$args['pncp_resolve'] = $resolve;
-		$args['timeout']      = min( isset( $args['timeout'] ) ? (float) $args['timeout'] : 5, 5 );
+		if ( $own ) {
+			$args['timeout'] = min( isset( $args['timeout'] ) ? (float) $args['timeout'] : 5, 5 );
+		}
 		unset( $args['pncp_public'] );
 		return wp_remote_request( $url, $args );
 	}
@@ -998,10 +1001,20 @@ final class PNCP_Self_Check {
 		if ( ! is_string( $ip ) || '' === $ip || '' === self::resolve_entry( $url, $ip ) ) {
 			return $pre;
 		}
-		$response = self::origin_request( $url, $args, $ip );
+		$response = self::origin_request( $url, $args, $ip, false );
 		if ( is_wp_error( $response ) ) {
+			// 3.14.3: a request that may have reached the server (another plugin's POST that took too long) is not
+			// sent a second time: only one that never connected, or one that only reads.
+			$method = isset( $args['method'] ) ? strtoupper( (string) $args['method'] ) : 'GET';
+			$error  = $response->get_error_message();
+			if ( preg_match( '/cURL error 28: Operation timed out/i', $error ) ) {
+				return $response; // The server is there, only slow: the route stays.
+			}
 			// The server does not answer there any more: the route goes, and this request takes the public way.
 			delete_transient( self::ROUTE );
+			if ( ! in_array( $method, array( 'GET', 'HEAD' ), true ) && ! preg_match( '/cURL error (?:6|7|28|35|60):/', $error ) ) {
+				return $response;
+			}
 		}
 		return null === $response || is_wp_error( $response ) ? $pre : $response;
 	}
