@@ -116,9 +116,7 @@ final class PNCP_Admin_Traffic {
 	 * @param string $hook Page hook.
 	 */
 	public static function assets( $hook ) {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects the assets.
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
-		if ( 'settings_page_' . PNCP_Admin::PAGE !== $hook || 'traffic' !== $tab ) {
+		if ( 'settings_page_' . PNCP_Admin::PAGE !== $hook || 'traffic' !== PNCP_Admin::current_tab() ) { // 3.14.3: also under its other names (PNCP_Admin_Tabs::aliases()).
 			return;
 		}
 		wp_enqueue_style( 'pncp-attack-report', PNCP_URL . 'assets/css/attack-report.css', array(), PNCP_VERSION ); // The tiles, periods and charts.
@@ -1539,6 +1537,7 @@ final class PNCP_Admin_Traffic {
 					array(
 						'view' => 'log',
 						'ua'   => $ua,
+						'fam'  => '' === $ua ? 'empty' : $st['fam'], // 3.14.3: no filter by an empty User-Agent: by its family.
 						'key'  => '',
 					)
 				)
@@ -1698,7 +1697,7 @@ final class PNCP_Admin_Traffic {
 					$label = self::badge_family( isset( $row['family'] ) ? (string) $row['family'] : 'other' ) . ' ' . self::detail_link( 'ua', $key, self::ua_cell( $key, isset( $row['name'] ) ? (string) $row['name'] : '', true ) );
 					break;
 				case 'ip':
-					$label = self::detail_link( 'ip', $key, '<code>' . esc_html( $key ) . '</code>' );
+					$label = '' !== $key ? self::detail_link( 'ip', $key, '<code>' . esc_html( $key ) . '</code>' ) : esc_html__( 'Unknown', 'scrapelock' );
 					break;
 				case 'status':
 					$label = self::status( $key );
@@ -2089,7 +2088,7 @@ final class PNCP_Admin_Traffic {
 				$country = isset( $info[ $ip ] ) && '' !== $info[ $ip ]['country'] ? $info[ $ip ]['country'] : PNCP_Attack_Report::country( $ip );
 				printf(
 					'<tr><td>%1$s</td><td>%2$s</td><td>%3$s</td><td class="num">%4$s</td><td class="num">%5$s</td><td class="num">%6$s</td><td class="pncp-ar__nowrap">%7$s</td><td>%8$s</td></tr>',
-					self::detail_link( 'ip', $ip, '<code>' . esc_html( $ip ) . '</code>' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in detail_link().
+					'' !== $ip ? self::detail_link( 'ip', $ip, '<code>' . esc_html( $ip ) . '</code>' ) : esc_html__( 'Unknown', 'scrapelock' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in detail_link().
 					'' !== $country ? '<a class="pncp-ar__country" href="' . esc_url(
 						self::url(
 							array(
@@ -2146,7 +2145,13 @@ final class PNCP_Admin_Traffic {
 	private static function view_ip() {
 		$st = self::$st;
 		$ip = (string) $st['key'];
-		$d  = PNCP_Traffic::detail( 'ip', $ip, self::filters( $st ) );
+		if ( '' === PNCP_Ip::normalize( $ip ) ) {
+			// 3.14.3: without an address the figures would be those of every request.
+			echo '<p class="pncp-tr__back"><a href="' . esc_url( self::url( array( 'view' => 'visitors' ) ) ) . '">' . esc_html__( '← Visitors', 'scrapelock' ) . '</a></p>';
+			self::empty_note();
+			return;
+		}
+		$d = PNCP_Traffic::detail( 'ip', $ip, self::filters( $st ) );
 		self::note_clip( $d );
 		$key = (string) $d['key'];
 		echo '<p class="pncp-tr__back"><a href="' . esc_url( self::url( array( 'view' => 'visitors' ) ) ) . '">' . esc_html__( '← Visitors', 'scrapelock' ) . '</a></p>';

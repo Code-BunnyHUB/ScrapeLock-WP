@@ -123,6 +123,8 @@ final class PNCP_Admin {
 					'progress'      => __( 'Processed %1$s of %2$s images…', 'scrapelock' ),
 					/* translators: 1: total images, 2: errors */
 					'done'          => __( 'Done: %1$s images. Errors: %2$s.', 'scrapelock' ),
+					/* translators: %1$s: attachment IDs, separated by commas */
+					'skipped'       => __( 'Skipped, because PHP stopped while working on them (memory or time limit), the images with ID: %1$s.', 'scrapelock' ),
 					'error'         => __( 'Stopped because of an error. Click the button again to resume where it stopped.', 'scrapelock' ),
 					'copied'        => __( 'Copied', 'scrapelock' ),
 				),
@@ -169,7 +171,7 @@ final class PNCP_Admin {
 	 *
 	 * @return string
 	 */
-	private static function current_tab() {
+	public static function current_tab() {
 		if ( PNCP_Lockdown::is_locked() ) {
 			return 'lockdown'; // Nothing else can be changed while locked.
 		}
@@ -363,7 +365,7 @@ final class PNCP_Admin {
 		// stays empty, an empty field keeps it, and a box clears it.
 		$saved = '' !== (string) ( isset( $s[ $key ] ) ? $s[ $key ] : '' );
 		printf(
-			'<input type="password" class="regular-text" id="%1$s" name="%2$s[%3$s]" value="" placeholder="%4$s" autocomplete="off" spellcheck="false"%5$s>',
+			'<input type="password" class="regular-text" id="%1$s" name="%2$s[%3$s]" value="" placeholder="%4$s" autocomplete="new-password" spellcheck="false"%5$s>',
 			esc_attr( $id ),
 			esc_attr( PNCP_OPTION ),
 			esc_attr( $key ),
@@ -1437,6 +1439,7 @@ final class PNCP_Admin {
 				'login'      => __( 'Sign-in', 'scrapelock' ),
 				'limits'     => __( 'Limits', 'scrapelock' ),
 				'human'      => __( 'Human check', 'scrapelock' ),
+				'challenge'  => __( 'Challenge page', 'scrapelock' ),
 				'reputation' => __( 'Reputation', 'scrapelock' ),
 				'countries'  => __( 'Countries', 'scrapelock' ),
 				'crowdsec'   => __( 'CrowdSec', 'scrapelock' ),
@@ -1592,7 +1595,7 @@ final class PNCP_Admin {
 		<?php self::row_open( 'challenge', __( 'Challenge page', 'scrapelock' ) ); ?>
 				<?php
 				self::checkbox( $s, 'challenge', __( 'Challenge suspicious visitors', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Suspicious clients wait a few seconds on a check page; others notice nothing.', 'scrapelock' ), __( 'A client from a data center, with a bad reputation, with browser headers that do not fit its User-Agent or in the CrowdSec list gets a short page instead of the content (status 429, never cached). Its browser solves a puzzle that needs a real layout engine, a proof of work and a few checks of the browser itself, waits a moment and gets a cookie for a few hours. No captcha and no outside service; screen readers announce the progress, and without JavaScript the page says what to do. Never for verified search engines, signed-in users, the “Always allowed” lists, payment callbacks, feeds, sitemaps, the REST API and the shop\'s cart and checkout. With a page cache, turn on the pre-cache check so that cached pages are checked too (there only the browser headers count: the other signs need a lookup). Honest limit: a real browser driven by a script passes too, as a person does; the check makes scraping cost a browser and seconds per network, not impossible.', 'scrapelock' ) ) );
-				echo '<p><label for="pncp-challenge_level">' . esc_html__( 'Challenge level', 'scrapelock' ) . '</label> ';
+				echo '<div class="pncp-field"><label for="pncp-challenge_level">' . esc_html__( 'Challenge level', 'scrapelock' ) . '</label> '; // 3.14.3: a <div>: select() prints a <p> after the select.
 				self::select(
 					$s,
 					'challenge_level',
@@ -1601,7 +1604,7 @@ final class PNCP_Admin {
 						'strict' => __( 'Strict: also clients without browser headers and “Always allowed” names no address confirms; more work and a longer wait, the cookie lasts 1 hour', 'scrapelock' ),
 					)
 				);
-				echo '</p>';
+				echo '</div>';
 				self::textarea( $s, 'challenge_exclude', __( 'Paths never challenged (one per line, * means “anything”):', 'scrapelock' ), __( 'E.g. /api-docs/* or a landing page of an app that cannot run JavaScript.', 'scrapelock' ), 3 );
 				echo PNCP_Challenge::stats_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in stats_html().
 				?>
@@ -2480,7 +2483,9 @@ final class PNCP_Admin {
 	}
 
 	/**
-	 * AJAX: one batch of images. The cursor is the last completed ID.
+	 * AJAX: one batch of images. The cursor is the last completed ID. 3.14.3: while an image is being rebuilt, the
+	 * saved position is "cursor|its ID|1 when it is the first of the request": an image that ends PHP (memory or
+	 * time limit) is tried once more as the first of a request, then skipped and reported, so the run goes on.
 	 */
 	public static function ajax_wm_batch() {
 		check_ajax_referer( 'pncp_wm_batch', 'nonce' );
@@ -2490,27 +2495,41 @@ final class PNCP_Admin {
 		$mode   = isset( $_POST['mode'] ) && 'remove' === $_POST['mode'] ? 'remove' : 'apply';
 		$cursor = isset( $_POST['cursor'] ) ? absint( $_POST['cursor'] ) : 0;
 		$other  = 'apply' === $mode ? 'remove' : 'apply';
+		$saved  = array_map( 'intval', explode( '|', (string) get_option( 'pncp_wm_cursor_' . $mode, '0' ) ) );
 		if ( 0 === $cursor ) {
 			// New run: if the same action was interrupted, it resumes where it stopped. The other
 			// action forgets its position (after "Remove", "Apply" starts from the beginning).
-			$cursor = (int) get_option( 'pncp_wm_cursor_' . $mode, 0 );
 			delete_option( 'pncp_wm_cursor_' . $other );
 		}
+		$cursor  = max( $cursor, $saved[0] );
+		$culprit = ! empty( $saved[2] ) ? $saved[1] : 0; // It ended PHP on its own.
 
 		global $wpdb;
 		$batch = (int) apply_filters( 'pncp_watermark_batch_size', 3 );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Tool batch.
 		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_mime_type IN ('image/jpeg','image/png','image/webp') AND ID > %d ORDER BY ID ASC LIMIT %d", $cursor, max( 1, $batch ) ) );
 
-		$errors = 0;
+		$errors  = 0;
+		$skipped = array();
+		$first   = 1;
 		foreach ( $ids as $id ) {
-			if ( 'error' === PNCP_Watermark::rebuild( (int) $id, 'apply' === $mode ) ) {
+			if ( (int) $id === $culprit ) {
 				++$errors;
+				$skipped[] = (int) $id;
+			} else {
+				update_option( 'pncp_wm_cursor_' . $mode, $cursor . '|' . (int) $id . '|' . $first, false );
+				$first = 0;
+				if ( 'error' === PNCP_Watermark::rebuild( (int) $id, 'apply' === $mode ) ) {
+					++$errors;
+				}
 			}
 			$cursor = (int) $id;
 			update_option( 'pncp_wm_cursor_' . $mode, $cursor, false );
+			if ( $skipped ) {
+				break; // Reported at once: the next image could end PHP too, and this answer with it.
+			}
 		}
-		$done = count( $ids ) < max( 1, $batch );
+		$done = ! $skipped && count( $ids ) < max( 1, $batch );
 		if ( $done ) {
 			delete_option( 'pncp_wm_cursor_' . $mode );
 			// 3.4.3: cached pages still linked the images as they were before the run (clean files after
@@ -2524,6 +2543,7 @@ final class PNCP_Admin {
 				'cursor'   => $cursor,
 				'position' => $position,
 				'errors'   => $errors,
+				'skipped'  => $skipped,
 				'done'     => $done,
 			)
 		);
@@ -2550,13 +2570,15 @@ final class PNCP_Admin {
 		self::row_close();
 		self::row_open( 'login_slug', __( 'Sign-in address', 'scrapelock' ) );
 		printf(
-			'<div class="pncp-field"><p><label for="pncp-login_slug">%1$s</label><br><code>%2$s</code><input type="text" class="regular-text code" id="pncp-login_slug" name="%3$s[login_slug]" value="%4$s" placeholder="my-login" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9_\-]{3,50}" aria-describedby="pncp-login_slug-help"></p><p class="description" id="pncp-login_slug-help">%5$s</p>%6$s</div>',
+			'<div class="pncp-field"><p><label for="pncp-login_slug">%1$s</label><br><code>%2$s</code><input type="text" class="regular-text code" id="pncp-login_slug" name="%3$s[login_slug]" value="%4$s" placeholder="my-login" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9_\-]{3,50}"%7$s></p>%8$s<p class="description" id="pncp-login_slug-help">%5$s</p>%6$s</div>',
 			esc_html__( 'Move the sign-in page to this address (empty = wp-login.php):', 'scrapelock' ),
 			esc_html( trailingslashit( home_url( '/' ) ) ),
 			esc_attr( PNCP_OPTION ),
 			esc_attr( (string) $s['login_slug'] ),
 			esc_html__( 'Visitors then get “page not found” at wp-login.php and /wp-admin/. Write it down.', 'scrapelock' ),
-			PNCP_Admin_Fields::more( __( 'wp-login.php and /wp-admin/ then answer “page not found” to visitors who are not signed in, so password-guessing bots find nothing there; links, emails and redirects use the new address. Write it down. If you lose it, add define( \'SCRAPELOCK_LOGIN_SLUG_OFF\', true ); to wp-config.php. In Monitor only both addresses work. Letters, digits, “-” and “_”; not login, admin or an address a page already has.', 'scrapelock' ) ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in more().
+			PNCP_Admin_Fields::more( __( 'wp-login.php and /wp-admin/ then answer “page not found” to visitors who are not signed in, so password-guessing bots find nothing there; links, emails and redirects use the new address. Write it down. If you lose it, add define( \'SCRAPELOCK_LOGIN_SLUG_OFF\', true ); to wp-config.php. In Monitor only both addresses work. Letters, digits, “-” and “_”; not login, admin or an address a page already has.', 'scrapelock' ) ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in more().
+			PNCP_Admin_Fields::describedby_attr( 'login_slug', true ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in describedby_attr().
+			PNCP_Admin_Fields::risk_tag( 'login_slug' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 3.14.3: escaped in risk_tag().
 		);
 		if ( '' !== PNCP_Login::slug() ) {
 			echo '<p>' . esc_html__( 'Sign in at:', 'scrapelock' ) . ' <a href="' . esc_url( PNCP_Login::login_url() ) . '"><code>' . esc_html( PNCP_Login::login_url() ) . '</code></a></p>';
@@ -3420,7 +3442,12 @@ final class PNCP_Admin {
 		if ( PNCP_Ip::client_ip() === $ip || PNCP_Ip::is_local( $ip ) ) {
 			return;
 		}
-		$owner = PNCP_Ip::official_owner( $ip );
+		// 3.14.3: an IPv6 block is listed as its network (2001:db8:1:2::/64).
+		$net = false !== strpos( $ip, '/' );
+		if ( $net && PNCP_Ip::in_any( PNCP_Ip::client_ip(), array( $ip ) ) ) {
+			return;
+		}
+		$owner = PNCP_Ip::official_owner( $net ? (string) strstr( $ip, '/', true ) : $ip );
 		if ( '' !== $owner ) {
 			printf(
 				' <span class="pncp-badge" title="%2$s">%1$s</span>',
@@ -3787,7 +3814,7 @@ final class PNCP_Admin {
 			case 'block_permanent':
 				$ip     = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
 				$result = PNCP_Options::block_ip_permanently( $ip );
-				self::back( 'log', 'perm_' . $result );
+				self::back( 'log', 'perm_' . ( 'refused' === $result && 'invalid' === PNCP_Options::ban_refusal( $ip ) ? 'invalid' : $result ) );
 				break;
 			case 'allow_ua':
 				$token = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '';
@@ -4020,6 +4047,7 @@ final class PNCP_Admin {
 			'allow_ua_exists'  => array( 'info', __( 'This User-Agent is already always allowed.', 'scrapelock' ) ),
 			'allow_ua_full'    => array( 'error', __( 'The always-allowed User-Agents already have 200 lines. Remove some there first.', 'scrapelock' ) ),
 			'allow_ua_refused' => array( 'error', __( 'Not added: use the name of the app or service, e.g. “Dart/” or “okhttp”, not a browser word or “@”.', 'scrapelock' ) ),
+			'perm_invalid'     => array( 'error', PNCP_Options::ban_refusal_text( 'invalid' ) ),
 			'perm_refused'     => array( 'error', __( 'Not blocked: this is the server, your own, a private, an always-allowed or an official (search engine, CDN) address.', 'scrapelock' ) ),
 			'lists'            => array( 'success', __( 'IP lists refreshed.', 'scrapelock' ) ),
 			'crowdsec'         => array( 'success', __( 'CrowdSec blocklist updated.', 'scrapelock' ) ),
@@ -4029,8 +4057,8 @@ final class PNCP_Admin {
 			'geo_failed'       => array( 'error', __( 'The country database could not be downloaded, so the previous one stays: try “Download now” later.', 'scrapelock' ) ),
 			'cf_ip'            => array( 'success', __( 'The real visitor IP is now read from CF-Connecting-IP, only for requests from Cloudflare.', 'scrapelock' ) ),
 			'bunny_ip'         => array( 'success', __( 'The real visitor IP is now read from X-Real-IP, only for requests from Bunny CDN.', 'scrapelock' ) ),
-			'bunny_ip_failed'  => array( 'warning', __( 'X-Real-IP stays untrusted until the Bunny address list downloads: use “Refresh now” under “Official IP lists”.', 'scrapelock' ) ),
-			'lists_partial'    => array( 'warning', __( 'Some IP lists kept their previous version because the download failed: use “Refresh now” under “Official IP lists”.', 'scrapelock' ) ),
+			'bunny_ip_failed'  => array( 'warning', __( 'X-Real-IP stays untrusted until the Bunny address list downloads: use “Refresh lists now” under “Official IP lists”.', 'scrapelock' ) ),
+			'lists_partial'    => array( 'warning', __( 'Some IP lists kept their previous version because the download failed: use “Refresh lists now” under “Official IP lists”.', 'scrapelock' ) ),
 			'edge_ok'          => array( 'success', __( 'Connected to the CDN and tested. Temporary blocks are sent to it only while “Send temporary blocks to the CDN” is on (under “Blocking at the CDN”).', 'scrapelock' ) ),
 			'edge_off'         => array( 'success', __( 'Blocking at the CDN is off. The blocks ScrapeLock made there are being removed in the background.', 'scrapelock' ) ),
 			'edge_zone'        => array( 'error', __( 'Nothing was saved: enter a valid zone ID (Cloudflare: 32 characters 0–9 and a–f; Bunny CDN: a number).', 'scrapelock' ) ),
