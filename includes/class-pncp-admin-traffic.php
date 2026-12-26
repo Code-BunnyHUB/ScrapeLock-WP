@@ -870,6 +870,9 @@ final class PNCP_Admin_Traffic {
 				/* translators: %s: file path */
 				$what[] = sprintf( __( 'It also sets the access log path to %s.', 'scrapelock' ), $rec['changes']['traffic_log_path'] );
 			}
+			if ( ! empty( $rec['note'] ) ) {
+				$what[] = $rec['note'];
+			}
 			if ( isset( $rec['changes']['traffic_wp'] ) ) {
 				$what[] = __( 'It also turns on “Also record the pages WordPress serves itself”.', 'scrapelock' );
 			}
@@ -1028,6 +1031,10 @@ final class PNCP_Admin_Traffic {
 					if ( ! empty( $r['lines'] ) ) {
 						/* translators: 1: lines read as requests, 2: lines read */
 						echo '<p>' . esc_html( sprintf( __( '%1$s of %2$s lines read as requests.', 'scrapelock' ), self::n( (int) $r['parsed'] ), self::n( (int) $r['lines'] ) ) ) . '</p>';
+					}
+					$note = PNCP_Traffic_Log::shared_note( (string) $test[0], $r );
+					if ( '' !== $note ) {
+						echo '<p>' . esc_html( $note ) . '</p>';
 					}
 					if ( ! empty( $r['sample'] ) && is_array( $r['sample'] ) ) {
 						$sample = $r['sample'];

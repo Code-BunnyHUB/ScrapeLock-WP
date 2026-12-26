@@ -482,7 +482,6 @@ final class PNCP_Attacks {
 	 * A sign-in worked (wp_login).
 	 */
 	public static function on_login() {
-		global $wpdb;
 		self::$login_ok = true;
 		if ( ! self::ready() ) {
 			return;
@@ -490,8 +489,31 @@ final class PNCP_Attacks {
 		// The visit to the sign-in form just before was a person, not a bot: taken back out of this hour's count.
 		$ip       = PNCP_Ip::client_ip();
 		$path     = self::clean( self::request_path(), 191 );
-		$k        = md5( 'login_probe|' . $path . '|' . $ip . '|GET' );
 		$hour     = (int) ( floor( time() / HOUR_IN_SECONDS ) * HOUR_IN_SECONDS );
+		if ( PNCP_Defer::active() ) {
+			// 3.14.3: that visit may still wait in the queue: taken back when its turn comes, after it (write()).
+			$visit = array(
+				'category' => 'login_probe',
+				'path'     => $path,
+				'ip'       => $ip,
+				'detail'   => 'GET',
+				'hits'     => -1,
+				'blocked'  => 0,
+			);
+			PNCP_Defer::push( 'attack', array( $hour, time(), array( $visit ) ) );
+			return;
+		}
+		self::take_back( md5( 'login_probe|' . $path . '|' . $ip . '|GET' ), $hour );
+	}
+
+	/**
+	 * One event less in a row of the hour (never below 0; nothing when there is no such row).
+	 *
+	 * @param string $k    Key of the row.
+	 * @param int    $hour The hour (Unix time).
+	 */
+	private static function take_back( $k, $hour ) {
+		global $wpdb;
 		$suppress = $wpdb->suppress_errors( true );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table, one row by its primary key, only on a sign-in.
 		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET hits = hits - 1 WHERE hour_ts = %d AND k = %s AND hits > 0', self::table(), $hour, $k ) );
@@ -537,7 +559,8 @@ final class PNCP_Attacks {
 	}
 
 	/**
-	 * REST: the users list (/wp/v2/users) asked for by someone not signed in. Nothing is changed.
+	 * REST: the users list (/wp/v2/users) asked for by someone not signed in. Nothing is changed. 3.14.3: only when
+	 * the visitor asked for it: WordPress asks itself for the author of a post (?_embed), and a theme may too.
 	 *
 	 * @param mixed           $result  Result.
 	 * @param WP_REST_Server  $server  Server.
@@ -545,7 +568,8 @@ final class PNCP_Attacks {
 	 * @return mixed
 	 */
 	public static function on_rest( $result, $server, $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundInExtendedClassBeforeLastUsed,Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Filter signature.
-		if ( $request instanceof WP_REST_Request && ! is_user_logged_in() && preg_match( '#^/wp/v2/users(?:/|$)#i', (string) $request->get_route() ) ) {
+		$asked = isset( $GLOBALS['wp']->query_vars['rest_route'] ) && is_string( $GLOBALS['wp']->query_vars['rest_route'] ) ? $GLOBALS['wp']->query_vars['rest_route'] : '';
+		if ( $request instanceof WP_REST_Request && preg_match( '#^/wp/v2/users(?:/|$)#i', (string) $request->get_route() ) && preg_match( '#^/*wp/v2/users(?:/|$)#i', $asked ) && ! is_user_logged_in() ) {
 			self::record( 'user_enum', '/' . rest_get_url_prefix() . '/wp/v2/users', PNCP_Ip::client_ip(), false, substr( (string) $request->get_route(), 0, 100 ) );
 		}
 		return $result;
@@ -628,6 +652,8 @@ final class PNCP_Attacks {
 			$found[] = array( 'install', '' );
 		} elseif ( ! $logged && preg_match( '#/wp-admin(?:/|$)#', $decoded ) && ! in_array( $file, array( 'admin-ajax.php', 'admin-post.php' ), true ) ) {
 			$found[] = array( 'admin_probe', '' );
+		} elseif ( $missing && self::is_broken_asset( $decoded ) ) {
+			$found = array(); // 3.14.3: a link of the site's own page, not a probe.
 		} elseif ( $missing && preg_match( '#/wp-content/(plugins|themes)/([^/]+)#', $decoded, $m ) ) {
 			$found[] = array( 'plugin_probe', substr( $m[1], 0, -1 ) . ': ' . $m[2] );
 		} elseif ( $missing && self::is_scanner_path( $decoded, $status ) ) {
@@ -697,6 +723,21 @@ final class PNCP_Attacks {
 			return PNCP_Bots::request_path();
 		}
 		return (string) preg_replace( '/[\x00-\x1F\x7F]/', '', rawurldecode( self::request_path() ) );
+	}
+
+	/**
+	 * 3.14.3: a missing style, script, picture or font of a plugin or theme, asked for from a page of this site: a
+	 * broken link of the site, which every visitor of that page follows.
+	 *
+	 * @param string $decoded Decoded path, lower case.
+	 * @return bool
+	 */
+	private static function is_broken_asset( $decoded ) {
+		if ( ! preg_match( '#/wp-content/(?:plugins|themes)/[^?]+\.(?:css|js|mjs|map|jpe?g|png|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot)$#', $decoded ) || preg_match( '#\.(?:php\d?|phtml|phar)(?:[/.]|$)|/\.#', $decoded ) ) {
+			return false;
+		}
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? strtolower( (string) wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ), PHP_URL_HOST ) ) : '';
+		return '' !== $referer && in_array( $referer, PNCP_Edge::site_hosts(), true );
 	}
 
 	/**
@@ -860,6 +901,10 @@ final class PNCP_Attacks {
 		$suppress = $wpdb->suppress_errors( true );
 		foreach ( $entries as $entry ) {
 			$k = md5( $entry['category'] . '|' . $entry['path'] . '|' . $entry['ip'] . '|' . $entry['detail'] );
+			if ( $entry['hits'] < 0 ) {
+				self::take_back( $k, $hour ); // 3.14.3: see on_login().
+				continue;
+			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table, one atomic counter per row of the hour.
 			$done = $wpdb->query(
 				$wpdb->prepare(
@@ -1142,13 +1187,14 @@ final class PNCP_Attacks {
 	/**
 	 * Events per hour of the last N hours, in the site's time zone (every hour present).
 	 *
-	 * @param int $hours Hours.
+	 * @param int    $hours    Hours.
+	 * @param string $category Category ('' = all).
 	 * @return array<string, int> 'Y-m-d H:00' => hits.
 	 */
-	public static function per_hour( $hours = 48 ) {
+	public static function per_hour( $hours = 48, $category = '' ) {
 		$hours = max( 1, min( 24 * 90, (int) $hours ) );
 		$now   = (int) ( floor( time() / HOUR_IN_SECONDS ) * HOUR_IN_SECONDS );
-		$data  = self::hourly( $now - ( $hours - 1 ) * HOUR_IN_SECONDS, '' );
+		$data  = self::hourly( $now - ( $hours - 1 ) * HOUR_IN_SECONDS, (string) $category );
 		$out   = array();
 		for ( $i = $hours - 1; $i >= 0; $i-- ) {
 			$hour                                  = $now - $i * HOUR_IN_SECONDS;
@@ -1492,7 +1538,7 @@ final class PNCP_Attacks {
 			if ( '' !== $category ) {
 				echo '<h3>' . esc_html( $labels[ $category ] ) . '</h3>';
 			}
-			self::render_chart( 1 === $days ? self::per_hour( 24 ) : self::per_day( $days, $category ), 1 === $days );
+			self::render_chart( 1 === $days ? self::per_hour( 24, $category ) : self::per_day( $days, $category ), 1 === $days );
 			?>
 			<p class="description"><?php esc_html_e( 'Recorded on this server, also when nothing was refused: one row per hour, kind of attack, address and IP, with a count. Exempt staff, verified search engines and the server itself are not recorded. A normal page view writes nothing.', 'scrapelock' ); ?></p>
 		</section>
