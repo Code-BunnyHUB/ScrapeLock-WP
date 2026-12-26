@@ -127,6 +127,7 @@ wp_clear_scheduled_hook( 'pncp_upgrade_files' );
 
 // Η ίδια η αναβάθμιση αποτυγχάνει: το κλείδωμα ελευθερώνεται.
 delete_option( 'pncp_upgrade_lock' ); // Από παλιότερη δοκιμή που σταμάτησε στη μέση.
+$GLOBALS['wpdb']->suppress_errors( true ); // dbDelta() στο SQLite των δοκιμών.
 update_option( 'pncp_version', '3.13.0' );
 $bomb2 = static function ( $v ) { throw new Error( 'test 3142' ); };
 add_filter( 'pre_update_option_pncp_version', $bomb2 );
@@ -136,9 +137,14 @@ t( 'B1 a failing upgrade: no fatal', null === $r, (string) $r );
 wp_cache_delete( 'pncp_upgrade_lock', 'options' );
 t( 'B1 … the lock is released', '0' === (string) get_option( 'pncp_upgrade_lock' ), (string) get_option( 'pncp_upgrade_lock' ) );
 delete_transient( 'pncp_upgrade_failed' );
-$GLOBALS['wpdb']->suppress_errors( true ); // dbDelta() στο SQLite των δοκιμών.
 pncp_maybe_upgrade();
-t( 'B1 … and the next try finishes', PNCP_VERSION === get_option( 'pncp_version' ) && ! get_option( 'pncp_upgrade_files' ) );
+t( 'B1 … the next try finishes, the files wait for cron or wp-admin', PNCP_VERSION === get_option( 'pncp_version' ) && get_option( 'pncp_upgrade_files' ) );
+pncp_upgrade_files_pending();
+for ( $i = 0; $i < 20 && get_option( 'pncp_upgrade_files' ); $i++ ) { // Αν το cron του site πρόλαβε να τα πιάσει, τα τελειώνει εκείνο.
+	sleep( 1 );
+	wp_cache_flush();
+}
+t( 'B1 … and wp-admin (or cron) does them', ! get_option( 'pncp_upgrade_files' ) );
 $GLOBALS['wpdb']->suppress_errors( false );
 update_option( 'pncp_version', PNCP_VERSION );
 ini_set( 'error_log', (string) $log ); // phpcs:ignore
@@ -188,18 +194,20 @@ $http  = static function ( $pre, $args, $url ) use ( &$asked, &$mode ) {
 	$code    = false !== strpos( $url, 'wp-login.php' ) ? $mode : 200;
 	return array( 'headers' => array(), 'body' => 'ok', 'response' => array( 'code' => $code, 'message' => '' ), 'cookies' => array(), 'filename' => null );
 };
-$https = static function ( $url ) { return set_url_scheme( $url, 'https' ); };
+$https = static function ( $url ) { return preg_replace( '#^http:#', 'https:', $url ); }; // Όπως από WP-CLI ή cron: το site είναι https, το αίτημα όχι.
 add_filter( 'pre_http_request', $http, 999, 3 );
-add_filter( 'site_url', $https );
+add_filter( 'option_siteurl', $https );
 $checks = call( 'PNCP_Hardening', 'run_live_checks' );
 $dir    = array_values( array_filter( $asked, static function ( $u ) { return false !== strpos( $u, 'wp-content/index.php' ); } ) );
+$wrong  = array_filter( $asked, static function ( $u ) { return 0 === strpos( $u, 'http://' ) && preg_match( '#wp-(?:admin|login|includes|content)|xmlrpc|readme#', $u ); } );
+t( 'B7 no file of WordPress is asked over http', ! $wrong, implode( ' ', $wrong ) );
 t( 'B7 wp-content is asked with the scheme of the site', $dir && 0 === strpos( $dir[0], 'https://' ), implode( ' ', $dir ) );
 t( 'B8 an open login page: off', isset( $checks['login'] ) && 'off' === $checks['login']['state'] );
 $mode   = 403;
 $checks = call( 'PNCP_Hardening', 'run_live_checks' );
 t( 'B8 a login page the server refuses: on', isset( $checks['login'] ) && 'on' === $checks['login']['state'] );
 remove_filter( 'pre_http_request', $http, 999 );
-remove_filter( 'site_url', $https );
+remove_filter( 'option_siteurl', $https );
 
 /* ---------- Β9, Β10: δεν είναι επιθέσεις ---------- */
 t( 'B9 /meta.json is a file crawlers ask for', PNCP_Paths::is_site_metadata( '/meta.json' ) && ! PNCP_Log::is_probe_path( '/meta.json' ) );
