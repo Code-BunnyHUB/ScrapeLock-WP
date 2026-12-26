@@ -1,0 +1,11 @@
+# Release checks in real WordPress sites
+
+Four sites in Docker, closed to the internet: s1 plain, s2 WooCommerce, s3 Wordfence + Rank Math + Redis (Greek),
+s4 WordPress 6.2 on PHP 7.4. Needs Docker, curl and a global Playwright 1.63.
+
+    export SL_WORK=/path/to/an/empty/folder
+    ./all.sh --setup   # first time: downloads, builds the sites, runs everything
+    ./all.sh           # again
+
+Each script also runs alone (its first lines say how); most take a version to compare with, e.g. `./misc.sh 3.14.0`.
+`speed.sh` measures queries, time and memory. WP Rocket is simulated (no licence).

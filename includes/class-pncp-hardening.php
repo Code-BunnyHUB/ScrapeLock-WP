@@ -1593,7 +1593,11 @@ final class PNCP_Hardening {
 		$out['headers'] = $heads['headers'];
 		$out['framing'] = $heads['framing'];
 		$core            = self::core_path();
-		$site            = untrailingslashit( site_url() );
+		// 3.14.2: site_url() and content_url() turn https into http when the request itself is not https (WP-CLI, cron):
+		// the site's own setting decides, so that every way asks the same addresses.
+		$scheme          = is_ssl() ? 'https' : (string) wp_parse_url( (string) get_option( 'siteurl' ), PHP_URL_SCHEME );
+		$scheme          = 'https' === $scheme ? 'https' : 'http';
+		$site            = untrailingslashit( site_url( '', $scheme ) );
 		$out['xmlrpc']   = self::check_xmlrpc( $site . '/xmlrpc.php' );
 		$out['pingback'] = self::check_pingback( $site . '/xmlrpc.php' );
 
@@ -1632,7 +1636,7 @@ final class PNCP_Hardening {
 			'state' => self::refused( $r ) ? 'on' : 'off',
 			'note'  => '',
 		);
-		$r                   = self::fetch( set_url_scheme( content_url( '/index.php' ), (string) wp_parse_url( $site, PHP_URL_SCHEME ) ) ); // 3.14.2: content_url() is http from WP-CLI and cron on an https site.
+		$r                   = self::fetch( set_url_scheme( content_url( '/index.php' ), $scheme ) );
 		$out['content_php']  = is_wp_error( $r ) ? $unknown( $r->get_error_message() ) : array(
 			'state' => self::refused( $r ) ? 'on' : 'off',
 			'note'  => '',

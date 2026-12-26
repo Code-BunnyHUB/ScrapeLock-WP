@@ -781,7 +781,7 @@ settings( array( 'cdn_secret' => $secret, 'cdn_only' => 1 ) );
 $http1 = PNCP_Rules::nginx_http();
 $srv   = PNCP_Rules::nginx_server();
 $id    = PNCP_Rules::nginx_id();
-t( '2: Nginx part 1: a map of the secret (placeholder, never the secret itself), open paths, allowed IPs', false !== strpos( $http1, 'map $http_x_scrapelock_cdn $pncp_cdn_ok_' . $id . ' { default 0; "YOUR_CDN_SECRET" 1; }' ) && false !== strpos( $http1, 'acme-challenge' ) && false !== strpos( $http1, 'wp-cron' ) && false !== strpos( $http1, '$pncp_not_cdn_' . $id ) && false === strpos( $http1 . $srv, $secret ) );
+t( '2: Nginx part 1: a map of the secret (placeholder, never the secret itself), open paths, allowed IPs', false !== strpos( $http1, 'map $http_x_scrapelock_cdn $pncp_cdn_ok_' . $id . ' { default 0; "~^YOUR_CDN_SECRET$" 1; }' ) && false !== strpos( $http1, 'acme-challenge' ) && false !== strpos( $http1, 'wp-cron' ) && false !== strpos( $http1, '$pncp_not_cdn_' . $id ) && false === strpos( $http1 . $srv, $secret ) );
 $pos_if  = strpos( $srv, 'if ($pncp_not_cdn_' . $id . ') { return 403; }' );
 $pos_loc = preg_match( '/^location /m', $srv, $mloc, PREG_OFFSET_CAPTURE ) ? $mloc[0][1] : false;
 t( '2: Nginx part 2: "if ($pncp_not_cdn_…) { return 403; }" before every location (before cache and static files)', false !== $pos_if && false !== $pos_loc && $pos_if < $pos_loc );
@@ -822,7 +822,7 @@ if ( '' !== $wp_cli ) {
 	file_put_contents( $dir . '/scrapelock.conf', "map x \$y {\n    \"~^tok31214abcdef:\" 1;\n}\n" );
 	exec( $wp_cli . ' scrapelock rules install --nginx-http=' . escapeshellarg( $dir . '/scrapelock.conf' ) . ' --dry-run 2>&1', $out2, $rc2 );
 	$txt = implode( "\n", $out2 );
-	t( '2: rules install --dry-run: the secret written in place of the placeholder, never printed', false !== strpos( $txt, '"[secret]" 1;' ) && false === strpos( $txt, $secret ) && false === strpos( $txt, 'YOUR_CDN_SECRET" 1' ), substr( $txt, 0, 400 ) );
+	t( '2: rules install --dry-run: the secret written in place of the placeholder, never printed', false !== strpos( $txt, '"~^[secret]$" 1;' ) && false === strpos( $txt, $secret ) && false === strpos( $txt, 'YOUR_CDN_SECRET$" 1' ), substr( $txt, 0, 400 ) );
 	exec( 'rm -rf ' . escapeshellarg( $dir ) );
 }
 settings( array( 'cdn_only' => 0 ) );
