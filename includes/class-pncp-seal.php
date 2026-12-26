@@ -432,6 +432,41 @@ final class PNCP_Seal {
 	}
 
 	/**
+	 * 3.14.3: the text of the same data as another PHP version sorted it: ksort() changed its order of numbers and
+	 * names in PHP 8.2 (a widget option has the keys 2 and "_multiwidget"), so data signed before the server moved
+	 * to another PHP no longer matched its signature. Only the order of the keys differs, never what is signed.
+	 *
+	 * @param mixed $data Data.
+	 * @param bool  $old  The order of PHP before 8.2 (a name counts as the number it starts with, or 0); else of 8.2+.
+	 * @return mixed
+	 */
+	private static function canonical_as( $data, $old ) {
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+		uksort(
+			$data,
+			static function ( $a, $b ) use ( $old ) {
+				if ( is_int( $a ) === is_int( $b ) ) {
+					return $a <=> $b; // Two numbers or two names: the same in every version.
+				}
+				$name   = is_int( $a ) ? $b : $a;
+				$number = is_int( $a ) ? $a : $b;
+				if ( $old || is_numeric( $name ) ) {
+					$order = $number <=> ( is_numeric( $name ) ? $name + 0 : (float) $name );
+				} else {
+					$order = strcmp( (string) $number, $name ) <=> 0;
+				}
+				return is_int( $a ) ? $order : -$order;
+			}
+		);
+		foreach ( $data as $key => $value ) {
+			$data[ $key ] = self::canonical_as( $value, $old );
+		}
+		return $data;
+	}
+
+	/**
 	 * The signature of some data.
 	 *
 	 * @param mixed $data Data.
@@ -449,7 +484,19 @@ final class PNCP_Seal {
 	 * @return bool
 	 */
 	public static function valid( $data, $sig ) {
-		return is_string( $sig ) && 64 === strlen( $sig ) && hash_equals( self::sign( $data ), $sig );
+		if ( ! is_string( $sig ) || 64 !== strlen( $sig ) ) {
+			return false;
+		}
+		if ( hash_equals( self::sign( $data ), $sig ) ) {
+			return true;
+		}
+		// 3.14.3: signed under a PHP version that sorted the keys the other way (canonical_as()).
+		foreach ( is_array( $data ) ? array( true, false ) : array() as $old ) {
+			if ( hash_equals( hash_hmac( 'sha256', (string) wp_json_encode( self::canonical_as( $data, $old ) ), self::key() ), $sig ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

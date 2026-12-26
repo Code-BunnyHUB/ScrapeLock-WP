@@ -904,6 +904,9 @@ final class PNCP_Cli_Server {
 				WP_CLI::error( __( 'The site is locked: nothing can be changed until it is unlocked (with the authenticator app).', 'scrapelock' ) );
 			}
 			$result = PNCP_Verify_Files::remove( '' !== $path && '/' !== $path[0] ? '/' . $path : $path );
+			if ( 'failed' === $result['disk'] ) {
+				WP_CLI::error( PNCP_Verify_Files::failed_text( $path ) );
+			}
 			if ( ! $result['removed'] ) {
 				WP_CLI::error( __( 'There is no such verification file.', 'scrapelock' ) );
 			}

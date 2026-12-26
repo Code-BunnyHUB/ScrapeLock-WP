@@ -270,9 +270,12 @@ final class PNCP_Verify_Files {
 			return new WP_Error( 'pncp_verify_hours', sprintf( __( 'Hours: 1 to %d.', 'scrapelock' ), self::MAX_HOURS ) );
 		}
 		$files = self::all();
+		$left = '';
 		if ( isset( $files[ $path ] ) ) {
 			self::remove( $path, false ); // Replaced: its own file on disk goes first.
 			$files = self::all();
+			$left  = isset( $files[ $path ] ) ? $files[ $path ]['sha1'] : ''; // 3.14.3: could not be deleted: still ours.
+			unset( $files[ $path ] );
 		}
 		if ( count( $files ) >= self::MAX_FILES ) {
 			/* translators: %d: number of files */
@@ -284,10 +287,10 @@ final class PNCP_Verify_Files {
 		$sha1     = 'written' === $written ? sha1( $content ) : '';
 		$files[ $path ] = array(
 			'until'   => $until,
-			'disk'    => 'written' === $written ? 1 : 0,
+			'disk'    => 'written' === $written || '' !== $left ? 1 : 0,
 			'content' => $content,
 			'created' => $now,
-			'sha1'    => $sha1,
+			'sha1'    => 'written' === $written ? $sha1 : $left,
 		);
 		self::store( $files );
 		wp_schedule_single_event( $until + 5, self::CRON );
@@ -307,7 +310,8 @@ final class PNCP_Verify_Files {
 	 * @param string $path  Path.
 	 * @param bool   $purge Purge at the CDN (not when it is replaced right away).
 	 * @return array{removed:bool, disk:string, purge:array<string, array{status:string, done:int, message:string}>}
-	 *         disk: removed, kept (changed by someone: not ours any more), '' (none written).
+	 *         disk: removed, kept (changed by someone: not ours any more), failed (3.14.3: ours, but it cannot be
+	 *         deleted: no longer served by WordPress, still listed, and tried again by the cron), '' (none written).
 	 */
 	public static function remove( $path, $purge = true ) {
 		$files = self::all();
@@ -320,7 +324,15 @@ final class PNCP_Verify_Files {
 			return $out;
 		}
 		if ( $files[ $path ]['disk'] ) {
-			$out['disk'] = self::remove_disk( $path, $files[ $path ]['sha1'] ) ? 'removed' : 'kept';
+			$out['disk'] = self::remove_disk( $path, $files[ $path ]['sha1'] );
+			if ( 'failed' === $out['disk'] ) {
+				if ( $files[ $path ]['until'] > time() ) {
+					$files[ $path ]['until'] = time();
+					self::store( $files );
+					self::changed();
+				}
+				return $out;
+			}
 		}
 		unset( $files[ $path ] );
 		self::store( $files );
@@ -343,8 +355,9 @@ final class PNCP_Verify_Files {
 		$gone = array();
 		foreach ( self::all() as $path => $f ) {
 			if ( $f['until'] <= $now ) {
-				self::remove( $path );
-				$gone[] = $path;
+				if ( self::remove( $path )['removed'] ) {
+					$gone[] = $path;
+				}
 			}
 		}
 		if ( ! self::all() ) {
@@ -434,15 +447,15 @@ final class PNCP_Verify_Files {
 	 *
 	 * @param string $path Path.
 	 * @param string $sha1 The content written.
-	 * @return bool
+	 * @return string removed, kept (not the one written, or gone) or failed (it is, but it cannot be deleted).
 	 */
 	private static function remove_disk( $path, $sha1 ) {
 		$file = self::disk_path( $path );
 		if ( ! is_file( $file ) || is_link( $file ) || '' === $sha1 || ! hash_equals( $sha1, (string) sha1_file( $file ) ) ) {
-			return false;
+			return 'kept';
 		}
 		$fs = self::filesystem( dirname( $file ) );
-		return $fs && $fs->delete( $file );
+		return $fs && $fs->delete( $file ) ? 'removed' : 'failed';
 	}
 
 	/**
@@ -554,7 +567,9 @@ final class PNCP_Verify_Files {
 			$result = self::remove( $path );
 			/* translators: %s: path */
 			$lines = $result['removed'] ? array_merge( array( array( 'success', sprintf( __( '%s was removed.', 'scrapelock' ), $path ) ) ), self::purge_lines( $result['purge'] ) ) : array( array( 'error', __( 'There is no such verification file.', 'scrapelock' ) ) );
-			if ( 'kept' === $result['disk'] ) {
+			if ( 'failed' === $result['disk'] ) {
+				$lines = array( array( 'warning', self::failed_text( $path ) ) );
+			} elseif ( 'kept' === $result['disk'] ) {
 				$lines[] = array( 'warning', __( 'The file in the root folder was changed since ScrapeLock wrote it, so it was left there.', 'scrapelock' ) );
 			}
 		} else {
@@ -564,6 +579,17 @@ final class PNCP_Verify_Files {
 		set_transient( 'pncp_verify_msg_' . get_current_user_id(), $lines, 5 * MINUTE_IN_SECONDS );
 		wp_safe_redirect( PNCP_Status::settings_url( array( 'tab' => 'rules' ) ) . '#pncp-verify-files' );
 		exit;
+	}
+
+	/**
+	 * 3.14.3: the file in the root folder could not be deleted.
+	 *
+	 * @param string $path Path.
+	 * @return string
+	 */
+	public static function failed_text( $path ) {
+		/* translators: %s: path */
+		return sprintf( __( 'The server does not let WordPress delete %s from the root folder: delete it by hand. It stays in the list until it is gone.', 'scrapelock' ), $path );
 	}
 
 	/**
@@ -580,6 +606,10 @@ final class PNCP_Verify_Files {
 				sprintf( __( '%1$s is served to every bot until %2$s, then removed.', 'scrapelock' ), $result['url'], wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $result['until'] ) ),
 			),
 		);
+		// 3.14.3: a site in a subfolder: the address is at the root of the host, which may not reach this WordPress.
+		if ( '' !== trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' ) ) {
+			$lines[] = array( 'warning', __( 'This site is in a subfolder, and services look for the file at the root of the domain. Open the address above: if it does not show the file, add it to the site or server that answers there.', 'scrapelock' ) );
+		}
 		$disk  = array(
 			'written'     => array( 'success', __( 'It was also written to the site\'s root folder (removed with it).', 'scrapelock' ) ),
 			'exists'      => array( 'warning', __( 'A file with this name is already in the root folder: it was not replaced, and the server serves that one.', 'scrapelock' ) ),

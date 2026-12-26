@@ -528,6 +528,12 @@ final class PNCP_Precheck {
 		// 3.12.6: the verification files (PNCP_Verify_Files), path => until: every bot may read them. Absent when
 		// there is none, so config.json stays as it was.
 		$open = PNCP_Verify_Files::paths();
+		// 3.14.3: and the custom sign-in address, as wp-login.php: the normal check decides there (PNCP_Login::login_gate()).
+		$slug = ! empty( $s['enabled'] ) && ! ( defined( 'SCRAPELOCK_LOGIN_SLUG_OFF' ) && SCRAPELOCK_LOGIN_SLUG_OFF ) ? PNCP_Login::usable_slug( isset( $s['login_slug'] ) ? $s['login_slug'] : '' ) : '';
+		if ( '' !== $slug ) {
+			$open[ $home . '/' . $slug ]       = PHP_INT_MAX;
+			$open[ $home . '/' . $slug . '/' ] = PHP_INT_MAX;
+		}
 		if ( $open ) {
 			$config['open'] = $open;
 		}
