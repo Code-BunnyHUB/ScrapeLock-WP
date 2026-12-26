@@ -288,11 +288,9 @@ $wba   = static function ( $policy ) use ( $write ) {
 };
 $wba( 'allow' );
 $r = $run( $agent + array( 'REMOTE_ADDR' => '203.0.113.72' ) );
-t( '6 "Allow": a signed agent without browser headers goes on to WordPress', 'passes' === $r['verdict'], $r['verdict'] );
+t( 'same: "Allow": a signature nobody can verify here opens nothing', 'fake_browser' === $r['verdict'], $r['verdict'] );
 $r = $run( array_merge( $agent, array( 'REMOTE_ADDR' => '203.0.113.73', 'HTTP_SIGNATURE_AGENT' => 'sig1="https://other.example"' ) ) );
 t( 'same: an agent that is not turned on is checked as before', 'fake_browser' === $r['verdict'], $r['verdict'] );
-$r = $run( $agent + array( 'REMOTE_ADDR' => '203.0.113.74' ), 12 );
-t( '6 the page limit still applies to a signed agent', in_array( $r['verdict'], array( 'rate_page', 'banned' ), true ), $r['verdict'] );
 $wba( 'block' );
 $r = $run( array_merge( $agent, array( 'REMOTE_ADDR' => '203.0.113.75', 'HTTP_SEC_FETCH_MODE' => 'navigate', 'HTTP_SEC_CH_UA' => '"Chromium";v="130"', 'HTTP_SIGNATURE_AGENT' => 'sig1="https://chatgpt.com"' ) ) );
 t( '6 "Block it" applies before the page cache', 'signed_agent' === $r['verdict'], $r['verdict'] );

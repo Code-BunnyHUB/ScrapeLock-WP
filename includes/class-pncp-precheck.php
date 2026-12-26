@@ -616,7 +616,7 @@ final class PNCP_Precheck {
 		if ( '' !== $rest && 'wp-json' !== $rest ) {
 			$config['rest'] = '/' . $rest;
 		}
-		// 3.14.3: the signed AI agents turned on (PNCP_Webbotauth), and what their policy says.
+		// 3.14.3: the signed AI agents that are blocked (PNCP_Webbotauth).
 		$signed = self::signed_agents( $s );
 		if ( $signed ) {
 			$config['signed'] = $signed;
@@ -684,9 +684,8 @@ final class PNCP_Precheck {
 	}
 
 	/**
-	 * 3.14.3: the signed AI agents turned on: domain => "allow", or the reason they are refused with. The check cannot
-	 * verify a signature (WordPress does, PNCP_Webbotauth::decide()): it only goes by the agent a request names. Not
-	 * the agents that Pay per crawl answers with 402: checked as before.
+	 * 3.14.3: the signed AI agents the site blocks: domain => the reason they are refused with. The check cannot verify
+	 * a signature (WordPress does, PNCP_Webbotauth::decide()), so an allowed one gets no exception here.
 	 *
 	 * @param array<string, mixed> $s Stored settings.
 	 * @return array<string, string>
@@ -699,10 +698,8 @@ final class PNCP_Precheck {
 		}
 		foreach ( PNCP_Webbotauth::hosts( $c ) as $host ) {
 			$verdict = PNCP_Webbotauth::policy_verdict( $c['policy'], $s, $host );
-			if ( null !== $verdict && 'paycrawl' === $verdict['action'] && 'allow' === PNCP_Paycrawl::mode( $verdict['group'] ) ) {
-				$out[ $host ] = 'allow';
-			} elseif ( null !== $verdict && 'paycrawl' !== $verdict['action'] ) {
-				$out[ $host ] = 'block' === $verdict['action'] ? $verdict['reason'] : 'allow';
+			if ( null !== $verdict && 'block' === $verdict['action'] ) {
+				$out[ $host ] = $verdict['reason'];
 			}
 		}
 		return $out;
