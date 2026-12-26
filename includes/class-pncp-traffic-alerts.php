@@ -843,11 +843,12 @@ final class PNCP_Traffic_Alerts {
 			$l[] = __( 'A new crawler, an uptime or SEO service someone set up, or a scraper. If it is not welcome, add it to the bot list (Bots and limits tab).', 'scrapelock' );
 			$url = self::tab_url(
 				array(
-					'view' => 'raw',
-					'from' => $alert['from'],
-					'to'   => $alert['to'],
-					'ua'   => $first['key'],
-					'src'  => $alert['src'],
+					'view'   => 'raw',
+					'from'   => $alert['from'],
+					'to'     => $alert['to'],
+					'ua'     => $first['key'],
+					'tr_fam' => '' === $first['key'] ? 'empty' : '', // 3.14.3: without a User-Agent, their family is the filter.
+					'src'    => $alert['src'],
 				)
 			);
 		} else {

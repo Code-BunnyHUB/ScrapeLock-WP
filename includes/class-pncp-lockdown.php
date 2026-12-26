@@ -4336,9 +4336,7 @@ final class PNCP_Lockdown {
 	 */
 	public static function on_tab() {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects a tab.
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
-		return $screen && 'settings_page_' . PNCP_Admin::PAGE === $screen->id && ( 'lockdown' === $tab || self::is_locked() );
+		return $screen && 'settings_page_' . PNCP_Admin::PAGE === $screen->id && 'lockdown' === PNCP_Admin::current_tab(); // 3.14.3: also under its other names (PNCP_Admin_Tabs::aliases()).
 	}
 
 	/**

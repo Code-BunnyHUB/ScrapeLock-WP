@@ -895,8 +895,6 @@ final class PNCP_Attack_Report {
 	 * @param string $hook Page hook.
 	 */
 	public static function assets( $hook ) {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects the assets.
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		$ver = defined( 'PNCP_VERSION' ) ? PNCP_VERSION : '3.8.0';
 		$url = defined( 'PNCP_URL' ) ? PNCP_URL : plugin_dir_url( __DIR__ . '/../scrapelock.php' );
 		if ( 'index.php' === $hook ) {
@@ -905,7 +903,7 @@ final class PNCP_Attack_Report {
 			}
 			return;
 		}
-		$ours = (bool) apply_filters( 'pncp_attack_report_screen', 'settings_page_scrapelock' === $hook && 'attacks' === $tab, $hook );
+		$ours = (bool) apply_filters( 'pncp_attack_report_screen', 'settings_page_scrapelock' === $hook && 'attacks' === PNCP_Admin::current_tab(), $hook ); // 3.14.3: also under its other names (PNCP_Admin_Tabs::aliases()).
 		if ( ! $ours ) {
 			return;
 		}
