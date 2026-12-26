@@ -136,7 +136,47 @@ final class PNCP_Lockdown_Mailcode {
 		if ( ! $to || ! PNCP_Lockdown::is_owner( $user_id ) ) {
 			return 'error';
 		}
-		$now    = time();
+		$code = '';
+		for ( $i = 0; $i < 10; $i++ ) {
+			$code .= (string) random_int( 0, 9 );
+		}
+		// 3.14.3: one request at a time, as the codes are checked: several sent together no longer pass the limits.
+		$result = PNCP_Lockdown::exclusive(
+			static function () use ( $code, $user_id ) {
+				return self::keep( $code, $user_id );
+			}
+		);
+		if ( '' !== $result ) {
+			return null === $result ? 'busy' : (string) $result;
+		}
+		$user  = get_userdata( (int) $user_id );
+		$login = $user ? $user->user_login : '';
+		$site  = wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES );
+		/* translators: 1: user name, 2: the code, 3: minutes */
+		$text = sprintf( __( 'The account %1$s asked for a code to unlock the site (ScrapeLock Lockdown). The code is: %2$s. It works once, for that account only, for %3$d minutes. Type it in the unlock field.', 'scrapelock' ), $login, substr( $code, 0, 5 ) . ' ' . substr( $code, 5 ), (int) ( self::TTL / MINUTE_IN_SECONDS ) )
+			. "\n\n" . __( 'If it was not you, do not use it: someone knows that account\'s password. Sign in, sign out all other sessions on the Lockdown page and change the password.', 'scrapelock' )
+			/* translators: %s: IP address */
+			. "\n\n" . sprintf( __( 'Asked from the IP address %s.', 'scrapelock' ), PNCP_Ip::client_ip() );
+		$sent = wp_mail( $to, $site . ': ' . __( 'Code to unlock the site', 'scrapelock' ), $text );
+		PNCP_Lockdown::record( 'mailcode', implode( ', ', array_map( array( __CLASS__, 'mask' ), $to ) ) );
+		return $sent ? 'mailsent' : 'mailfail';
+	}
+
+	/**
+	 * Keeps a new code, within the limits (inside the lock of the code checks).
+	 *
+	 * @param string $code    The code.
+	 * @param int    $user_id Account that asked.
+	 * @return string '' when kept, else a message code: mailwait or savefail.
+	 */
+	private static function keep( $code, $user_id ) {
+		$now = time();
+		// The row as another request stored it a moment ago, not the copy read earlier in this one.
+		if ( is_multisite() ) {
+			wp_cache_delete( get_current_network_id() . ':' . self::OPTION, 'site-options' );
+		} else {
+			wp_cache_delete( self::OPTION, 'options' );
+		}
 		$record = self::record();
 		$sends  = isset( $record['sends'] ) && is_array( $record['sends'] ) ? array_map( 'intval', $record['sends'] ) : array();
 		$sends  = array_values(
@@ -149,10 +189,6 @@ final class PNCP_Lockdown_Mailcode {
 		);
 		if ( ( $sends && max( $sends ) > $now - self::GAP ) || count( $sends ) >= self::PER_DAY ) {
 			return 'mailwait';
-		}
-		$code = '';
-		for ( $i = 0; $i < 10; $i++ ) {
-			$code .= (string) random_int( 0, 9 );
 		}
 		$sends[] = $now;
 		$saved   = self::save(
@@ -167,17 +203,7 @@ final class PNCP_Lockdown_Mailcode {
 		if ( ! $saved ) {
 			return 'savefail';
 		}
-		$user  = get_userdata( (int) $user_id );
-		$login = $user ? $user->user_login : '';
-		$site  = wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES );
-		/* translators: 1: user name, 2: the code, 3: minutes */
-		$text = sprintf( __( 'The account %1$s asked for a code to unlock the site (ScrapeLock Lockdown). The code is: %2$s. It works once, for that account only, for %3$d minutes. Type it in the unlock field.', 'scrapelock' ), $login, substr( $code, 0, 5 ) . ' ' . substr( $code, 5 ), (int) ( self::TTL / MINUTE_IN_SECONDS ) )
-			. "\n\n" . __( 'If it was not you, do not use it: someone knows that account\'s password. Sign in, sign out all other sessions on the Lockdown page and change the password.', 'scrapelock' )
-			/* translators: %s: IP address */
-			. "\n\n" . sprintf( __( 'Asked from the IP address %s.', 'scrapelock' ), PNCP_Ip::client_ip() );
-		$sent = wp_mail( $to, $site . ': ' . __( 'Code to unlock the site', 'scrapelock' ), $text );
-		PNCP_Lockdown::record( 'mailcode', implode( ', ', array_map( array( __CLASS__, 'mask' ), $to ) ) );
-		return $sent ? 'mailsent' : 'mailfail';
+		return '';
 	}
 
 	/**
