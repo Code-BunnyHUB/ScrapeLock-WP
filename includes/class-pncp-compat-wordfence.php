@@ -318,6 +318,17 @@ final class PNCP_Compat_Wordfence {
 	}
 
 	/**
+	 * 3.14.2: does this header hold the same address as REMOTE_ADDR in this request, and not a CDN's?
+	 *
+	 * @param string $key Key of $_SERVER.
+	 * @return bool
+	 */
+	private static function same_address( $key ) {
+		$value = isset( $_SERVER[ $key ] ) ? sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) ) : '';
+		return '' !== $value && PNCP_Ip::remote_addr() === $value && ! PNCP_Ip::is_cdn( $value );
+	}
+
+	/**
 	 * Is the site behind a CDN or a proxy, as far as the settings and the administrator's own visit show?
 	 *
 	 * @param array<string, mixed> $s ScrapeLock's settings.
@@ -349,7 +360,10 @@ final class PNCP_Compat_Wordfence {
 		);
 		$fix  = __( 'In Wordfence → All Options → General Wordfence Options → "How does Wordfence get IPs", choose the same header as ScrapeLock\'s "Real visitor IP" (Bots tab), and put the CDN\'s addresses in "Trusted Proxies". Then compare "Detected IP" there with your own address.', 'scrapelock' );
 		// Cloudflare with "Real visitor IP" left on REMOTE_ADDR: ScrapeLock reads CF-Connecting-IP from Cloudflare's servers anyway.
-		$same = $sl === $wf || ( 'REMOTE_ADDR' === $sl && 'HTTP_CF_CONNECTING_IP' === $wf && ! empty( $s['trust_cloudflare'] ) );
+		// 3.14.2: Nginx or Apache already put the visitor's address into REMOTE_ADDR (real_ip, mod_remoteip): the header
+		// Wordfence reads and REMOTE_ADDR are the same address.
+		$replaced = 'REMOTE_ADDR' === $sl && self::same_address( $wf );
+		$same     = $replaced || $sl === $wf || ( 'REMOTE_ADDR' === $sl && 'HTTP_CF_CONNECTING_IP' === $wf && ! empty( $s['trust_cloudflare'] ) );
 		if ( ! $same && 'REMOTE_ADDR' === $wf ) {
 			$out[] = array(
 				'id'    => 'ip_wordfence_edge',
@@ -375,7 +389,7 @@ final class PNCP_Compat_Wordfence {
 				'fix'   => $fix,
 			);
 		}
-		if ( in_array( $wf, array( 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP' ), true ) && ! self::has_trusted_proxies( $state ) && self::proxied( $s ) ) {
+		if ( ! $replaced && in_array( $wf, array( 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP' ), true ) && ! self::has_trusted_proxies( $state ) && self::proxied( $s ) ) {
 			$out[] = array(
 				'id'    => 'ip_wordfence_proxies',
 				'level' => 'recommended',

@@ -367,7 +367,48 @@ final class PNCP_Seal {
 		if ( defined( 'SCRAPELOCK_KEY' ) && is_string( SCRAPELOCK_KEY ) && strlen( SCRAPELOCK_KEY ) >= 32 ) {
 			return 'scrapelock|' . SCRAPELOCK_KEY;
 		}
-		return wp_salt( 'auth' );
+		return function_exists( 'wp_salt' ) ? wp_salt( 'auth' ) : self::early_salt();
+	}
+
+	/**
+	 * 3.14.2: the value of wp_salt( 'auth' ) before pluggable.php is loaded (another plugin changed a setting while
+	 * the plugins were still loading). Step by step as wp_salt() finds it, or the signatures would not match later: the
+	 * keys of wp-config.php, except a value used twice or the sample phrase; otherwise the ones in the database, made
+	 * here when there are none (wp_salt() then finds and uses them).
+	 *
+	 * @return string
+	 */
+	private static function early_salt() {
+		$count = array( 'put your unique phrase here' => 2 );
+		foreach ( array( 'AUTH', 'SECURE_AUTH', 'LOGGED_IN', 'NONCE', 'SECRET' ) as $first ) {
+			foreach ( array( 'KEY', 'SALT' ) as $second ) {
+				if ( defined( "{$first}_{$second}" ) ) {
+					$value           = (string) constant( "{$first}_{$second}" );
+					$count[ $value ] = isset( $count[ $value ] ) ? $count[ $value ] + 1 : 1;
+				}
+			}
+		}
+		$salt = '';
+		foreach ( array( 'KEY', 'SALT' ) as $type ) {
+			$part = '';
+			foreach ( array( 'AUTH_', 'SECRET_' ) as $first ) {
+				$value = defined( $first . $type ) ? (string) constant( $first . $type ) : '';
+				if ( '' === $part && $value && 1 === $count[ $value ] ) {
+					$part = $value;
+				}
+			}
+			if ( '' === $part ) {
+				$option = 'auth_' . strtolower( $type );
+				$part   = (string) get_site_option( $option );
+				if ( '' === $part ) {
+					$part = bin2hex( random_bytes( 32 ) );
+					update_site_option( $option, $part );
+				}
+			}
+			$salt .= $part;
+		}
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress' own filter.
+		return (string) apply_filters( 'salt', $salt, 'auth' );
 	}
 
 	/**

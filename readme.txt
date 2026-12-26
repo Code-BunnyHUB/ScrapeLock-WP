@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.14.1
+Stable tag: 3.14.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -190,6 +190,16 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.14.2 =
+* Fix: on WooCommerce sites with the "Pre-cache check" on, updating the plugin could stop the site with a fatal error and leave the update half done. The file part of the update now waits until WordPress is ready, a failure is tried again later, and half-done updates are completed on their own.
+* Fix: a fatal error when another plugin changed a ScrapeLock setting while the plugins were still loading.
+* Fix: "Remove Unused CSS" of WP Rocket and LiteSpeed Cache no longer takes out ScrapeLock's own inline CSS.
+* Fix: the Nginx rules for "Only through the CDN" accept a long secret (Nginx did not start) and compare it exactly. After the update, install the server rules again.
+* Fix: no false notice when Wordfence and ScrapeLock read the same visitor address; "Vulnerable points" sees a login page that the server or the CDN already refuses, and gives the same answer from wp-admin, WP-CLI and cron.
+* Fix: a missing picture of the media library and /meta.json (Facebook's link previews) are no longer counted as attacks.
+* Fix: the notice about a paused Bunny log import goes away after one day instead of seven; large numbers fit in the overview cards on small screens.
+* Settings kept.
+
 = 3.14.1 =
 * Fix: the hidden bot trap link ("Archive") could become visible to visitors when an optimization plugin removed "unused" CSS. The link now also carries its hiding rules itself.
 
@@ -220,6 +230,9 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.14.2 =
+Important for WooCommerce sites: fixes a fatal error while updating. Settings kept. If you use the Nginx rules, install them again.
 
 = 3.14.1 =
 Fix: the hidden bot trap link stays hidden when an optimization plugin removes unused CSS. Settings kept.

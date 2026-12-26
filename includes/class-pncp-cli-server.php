@@ -651,6 +651,8 @@ final class PNCP_Cli_Server {
 					if ( '' === $secret || ! preg_match( '/^[A-Za-z0-9._\-]+$/', $secret ) ) {
 						WP_CLI::error( __( 'The rules for “Only through the CDN” need the CDN shared secret, and none is set.', 'scrapelock' ) );
 					}
+					// 3.14.2: in the Nginx map it is part of a regular expression: a dot must match only a dot.
+					$text = str_replace( '"~^' . PNCP_Rules::SECRET_SLOT . '$"', '"~^' . str_replace( '.', '[.]', $secret ) . '$"', $text );
 					$text = str_replace( PNCP_Rules::SECRET_SLOT, $secret, $text );
 				}
 				$new = $f['htaccess'] || 1 < count( $f['parts'] ) ? self::file_text( $part, $text, $new, $f['htaccess'] ) : $text;
@@ -683,18 +685,20 @@ final class PNCP_Cli_Server {
 			}
 			// 3.13.0: a file that holds the CDN secret is never readable by every user of the server.
 			$secret = trim( (string) PNCP_Options::stored()['cdn_secret'] );
-			if ( '' !== $secret && false !== strpos( $new, $secret ) && ! $f['htaccess'] ) {
+			$in_map = str_replace( '.', '[.]', $secret ); // 3.14.2: as the Nginx map has it.
+			$holds  = '' !== $secret && ( false !== strpos( $new, $secret ) || false !== strpos( $new, $in_map ) );
+			if ( $holds && ! $f['htaccess'] ) {
 				clearstatcache( true, $real . '.new' );
 				$mode = (int) @fileperms( $real . '.new' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 0 = unknown.
 				if ( $mode & 0007 ) {
 					@chmod( $real . '.new', ( $mode & 0770 ) | 0640 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- The server reads it as root.
 				}
-			} elseif ( '' !== $secret && false !== strpos( $new, $secret ) ) {
+			} elseif ( $holds ) {
 				WP_CLI::warning( __( 'This .htaccess now holds the CDN secret. Apache never serves .htaccess files, but every user of the server who can read the folder can read it.', 'scrapelock' ) );
 			}
 			$diff = self::unified_diff( $old, $new, $f['path'] );
 			$diff = '' !== $token ? str_replace( $token, '[token]', $diff ) : $diff;
-			WP_CLI::log( strlen( $secret ) >= 6 ? str_replace( $secret, '[secret]', $diff ) : $diff );
+			WP_CLI::log( strlen( $secret ) >= 6 ? str_replace( array( $secret, $in_map ), '[secret]', $diff ) : $diff );
 			$f['existed'] = is_file( $real );
 			$changed[]    = $f;
 		}

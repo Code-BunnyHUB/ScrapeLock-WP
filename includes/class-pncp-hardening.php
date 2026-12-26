@@ -610,7 +610,16 @@ final class PNCP_Hardening {
 			);
 		}
 		if ( 'login' === $id ) {
-			return self::login_row_status();
+			$row = self::login_row_status();
+			// 3.14.2: refused before WordPress (Nginx, Apache, the CDN): nothing is left to turn on.
+			$checks = $live && in_array( $row['state'], array( 'off', 'partial' ), true ) ? self::live() : array();
+			if ( isset( $checks['login'] ) && 'on' === $checks['login']['state'] ) {
+				return array(
+					'state' => 'on',
+					'note'  => __( 'Already refused by your server or CDN.', 'scrapelock' ),
+				);
+			}
+			return $row;
 		}
 		$applied  = self::is_applied( $id );
 		$edge     = isset( self::state()['edge'][ $id ] );
@@ -1595,6 +1604,13 @@ final class PNCP_Hardening {
 			'note'  => '',
 		);
 
+		// 3.14.2: the login page: a server or a CDN that refuses it protects it as well (login_row()).
+		$login        = self::fetch( $site . '/wp-login.php' );
+		$out['login'] = is_wp_error( $login ) ? $unknown( $login->get_error_message() ) : array(
+			'state' => self::refused( $login ) ? 'on' : 'off',
+			'note'  => '',
+		);
+
 		// WordPress's own files: each one.
 		$open  = array();
 		$files = array( 'readme.html', 'license.txt', 'wp-config-sample.php', 'wp-admin/install.php', 'wp-admin/setup-config.php', 'wp-admin/upgrade.php' );
@@ -1616,7 +1632,7 @@ final class PNCP_Hardening {
 			'state' => self::refused( $r ) ? 'on' : 'off',
 			'note'  => '',
 		);
-		$r                   = self::fetch( content_url( '/index.php' ) );
+		$r                   = self::fetch( set_url_scheme( content_url( '/index.php' ), (string) wp_parse_url( $site, PHP_URL_SCHEME ) ) ); // 3.14.2: content_url() is http from WP-CLI and cron on an https site.
 		$out['content_php']  = is_wp_error( $r ) ? $unknown( $r->get_error_message() ) : array(
 			'state' => self::refused( $r ) ? 'on' : 'off',
 			'note'  => '',

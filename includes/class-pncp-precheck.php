@@ -290,7 +290,7 @@ final class PNCP_Precheck {
 
 	/**
 	 * Brings everything in line with the setting (on save, upgrade, activation and deactivation).
-	 * The result is kept for the settings page: ok | no_files | no_config | not_writable | off.
+	 * The result is kept for the settings page: ok | no_files | no_config | not_writable | deferred | off.
 	 *
 	 * @return string
 	 */
@@ -301,6 +301,10 @@ final class PNCP_Precheck {
 			update_option( self::STATUS, 'off', false );
 			return 'off';
 		}
+		if ( self::too_early( 'sync' ) ) {
+			update_option( self::STATUS, 'deferred', false ); // If init never comes in this request: maybe_sync().
+			return 'deferred';
+		}
 		$status = self::write_files() ? self::add_to_config() : 'no_files';
 		update_option( self::STATUS, $status, false );
 		if ( 'ok' === $status ) {
@@ -310,10 +314,28 @@ final class PNCP_Precheck {
 	}
 
 	/**
+	 * 3.14.2: before init the configuration cannot be written: WooCommerce's pages have no address yet
+	 * ($wp_rewrite) and pluggable.php may be missing. The call then runs once, on init.
+	 *
+	 * @param string $method Method of this class to run on init.
+	 * @return bool
+	 */
+	private static function too_early( $method ) {
+		if ( did_action( 'init' ) ) {
+			return false;
+		}
+		add_action( 'init', array( __CLASS__, $method ), 99 );
+		return true;
+	}
+
+	/**
 	 * Rewrites the configuration when the lists change (daily), so that it has the current Google / Bing / CDN lists.
 	 * Also when the server's addresses change (PNCP_Server_Ips::changed()).
 	 */
 	public static function refresh() {
+		if ( self::wanted() && self::too_early( 'refresh' ) ) {
+			return;
+		}
 		if ( self::wanted() && is_readable( self::config_file() ) ) {
 			self::write_files();
 			// 3.12.1: the line in wp-config.php waits for a new key (PNCP_Server_Ips::key()): written here when this
@@ -658,7 +680,8 @@ final class PNCP_Precheck {
 			'paths' => array(),
 			'ids'   => array(),
 		);
-		if ( ! function_exists( 'wc_get_page_id' ) ) {
+		// 3.14.2: get_permalink() stops with a fatal error before WordPress has made $wp_rewrite.
+		if ( ! function_exists( 'wc_get_page_id' ) || empty( $GLOBALS['wp_rewrite'] ) ) {
 			return $out;
 		}
 		$front = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;

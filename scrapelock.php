@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       ScrapeLock – Content & AI Bot Protection
  * Description:       Protects your content: makes copying text and images harder, hides the text in the REST API, GraphQL and RSS, blocks scrapers, AI bots and fake Googlebots, temporarily blocks persistent IPs, protects XML feeds with a token and adds an optional watermark. Lockdown freezes every change to the site until it is unlocked with an authenticator app. Forms, cart, checkout and search engines are not affected.
- * Version:           3.14.1
+ * Version:           3.14.2
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            CodeBunny
@@ -19,7 +19,7 @@ if ( defined( 'PNCP_VERSION' ) ) {
 	return;
 }
 
-define( 'PNCP_VERSION', '3.14.1' );
+define( 'PNCP_VERSION', '3.14.2' );
 define( 'PNCP_FILE', __FILE__ );
 define( 'PNCP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PNCP_URL', plugin_dir_url( __FILE__ ) );
@@ -482,6 +482,8 @@ function pncp_upgrade() {
 	// again once (PNCP_Server_Ips::purge_legacy()).
 	PNCP_Server_Ips::purge_legacy();
 	PNCP_Review::start(); // 3.14.0 review: the install (or first-seen after this update) time, once.
+	// 3.14.2: before the version: if this request dies in between, the file part is still known to be waiting.
+	update_option( 'pncp_upgrade_files', 1, false );
 	update_option( 'pncp_version', PNCP_VERSION, true ); // Autoloaded: read on every request by pncp_maybe_upgrade().
 	PNCP_Options::flush();
 	// The rest touches files (mu-plugins, wp-config.php, uploads/.htaccess), downloads lists and empties the
@@ -493,7 +495,6 @@ function pncp_upgrade() {
 		pncp_upgrade_files();
 		return;
 	}
-	update_option( 'pncp_upgrade_files', 1, false );
 	if ( ! wp_next_scheduled( 'pncp_upgrade_files' ) ) {
 		wp_schedule_single_event( time(), 'pncp_upgrade_files' );
 	}
@@ -558,9 +559,45 @@ function pncp_spawn_cron() {
 /**
  * The file and network part of the upgrade: the early check (mu-plugin), the pre-cache check, the uploads rule,
  * lists that are new in this version, and the page cache.
+ *
+ * 3.14.2: never before init (the upgrade runs on plugins_loaded, where $wp_rewrite does not exist yet: asking
+ * for the address of the WooCommerce cart stopped the whole site with a fatal error). And the option
+ * "pncp_upgrade_files" is deleted when every step has run, not before the first one: after a failure the steps run
+ * again in an hour, and until then the site works.
  */
 function pncp_upgrade_files() {
+	if ( ! did_action( 'init' ) ) {
+		add_action( 'init', 'pncp_upgrade_files', 99 );
+		return;
+	}
+	set_transient( 'pncp_upgrade_files_try', 1, HOUR_IN_SECONDS ); // Not again on every wp-admin page.
+	try {
+		pncp_upgrade_files_steps();
+	} catch ( Throwable $e ) {
+		pncp_upgrade_failed( $e );
+		if ( ! wp_next_scheduled( 'pncp_upgrade_files' ) ) {
+			wp_schedule_single_event( time() + HOUR_IN_SECONDS, 'pncp_upgrade_files' );
+		}
+		return;
+	}
 	delete_option( 'pncp_upgrade_files' );
+	delete_transient( 'pncp_upgrade_files_try' );
+}
+
+/**
+ * 3.14.2: a step of the upgrade failed: into the PHP error log, never a white page.
+ *
+ * @param Throwable $e What went wrong.
+ */
+function pncp_upgrade_failed( $e ) {
+	// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- The upgrade goes on later; the owner needs the reason.
+	error_log( 'ScrapeLock ' . PNCP_VERSION . ': the upgrade could not finish and will run again: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() );
+}
+
+/**
+ * The steps of pncp_upgrade_files().
+ */
+function pncp_upgrade_files_steps() {
 	PNCP_Options::flush();
 	// The early check (mu-plugin): written again if the plugin folder changed, removed if it is off.
 	PNCP_Early::sync();
@@ -588,7 +625,7 @@ add_action( 'pncp_upgrade_files', 'pncp_upgrade_files' );
  * The file part of an upgrade that started on the front end and has not run yet: on the next wp-admin page.
  */
 function pncp_upgrade_files_pending() {
-	if ( get_option( 'pncp_upgrade_files' ) ) {
+	if ( get_option( 'pncp_upgrade_files' ) && ! get_transient( 'pncp_upgrade_files_try' ) ) {
 		pncp_upgrade_files();
 	}
 }
@@ -671,7 +708,7 @@ function pncp_maybe_upgrade() {
 	}
 	// One request runs the upgrade; concurrent ones do not rerun it (60 s lock; the version is read again once the lock is won).
 	$lock = (int) get_option( 'pncp_upgrade_lock', 0 );
-	if ( $lock > time() - MINUTE_IN_SECONDS ) {
+	if ( $lock > time() - MINUTE_IN_SECONDS || get_transient( 'pncp_upgrade_failed' ) ) {
 		return;
 	}
 	$mine = pncp_upgrade_lock();
@@ -686,8 +723,15 @@ function pncp_maybe_upgrade() {
 		wp_cache_delete( 'alloptions', 'options' );
 		return;
 	}
-	pncp_upgrade();
-	pncp_upgrade_unlock( $mine );
+	// 3.14.2: the lock is released after a failure too, the site stays up and the upgrade is tried again in 5 minutes.
+	try {
+		pncp_upgrade();
+	} catch ( Throwable $e ) {
+		set_transient( 'pncp_upgrade_failed', 1, 5 * MINUTE_IN_SECONDS );
+		pncp_upgrade_failed( $e );
+	} finally {
+		pncp_upgrade_unlock( $mine );
+	}
 }
 
 /**
