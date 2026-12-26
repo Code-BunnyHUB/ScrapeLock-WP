@@ -9,3 +9,10 @@ s4 WordPress 6.2 on PHP 7.4. Needs Docker, curl and a global Playwright 1.63.
 
 Each script also runs alone (its first lines say how); most take a version to compare with, e.g. `./misc.sh 3.14.0`.
 `speed.sh` measures queries, time and memory. WP Rocket is simulated (no licence).
+
+## Settings, one by one
+
+`./settings.sh s1` turns each setting on and off and asks as visitor, subscriber, editor and administrator (`settings.mjs`;
+second argument: only the settings that start with these names). `M=settings-ui ./settings.sh s2` does the same in Chromium for
+"On the page". `./cli.sh s4 < commands.txt` runs WP-CLI commands and prints their exit codes. `settings-helper.php` goes into the
+test site's mu-plugins only.
