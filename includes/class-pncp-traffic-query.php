@@ -1168,7 +1168,10 @@ final class PNCP_Traffic_Query {
 		$kind             = in_array( (string) $kind, array( 'ua', 'path', 'ip' ), true ) ? (string) $kind : 'path';
 		$filters          = is_array( $filters ) ? $filters : array();
 		$filters[ $kind ] = (string) $key;
-		$f                = self::filters( $filters );
+		if ( 'ua' === $kind && '' === trim( (string) $key ) ) {
+			$filters['ua_family'] = 'empty'; // 3.14.3: an empty "ua" filter means every User-Agent, not "(no User-Agent)".
+		}
+		$f = self::filters( $filters );
 		$summary          = self::overview( $f );
 		$out              = array(
 			'kind'    => $kind,

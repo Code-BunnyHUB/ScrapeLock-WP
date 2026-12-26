@@ -1204,10 +1204,14 @@ final class PNCP_Options {
 	 * always-allowed IP, or an official address of a search engine, an AI search service or a CDN edge (that
 	 * would block every visitor behind it).
 	 *
-	 * @param string $ip IP.
+	 * @param string $ip IP, or an IPv6 network as the temporary blocks name it (ban_network()).
 	 * @return string invalid | local | own | allowed | official, or ''.
 	 */
 	public static function ban_refusal( $ip ) {
+		$net = self::ban_network( $ip );
+		if ( '' !== $net ) {
+			return self::network_refusal( $net );
+		}
 		$ip = PNCP_Ip::normalize( (string) $ip );
 		if ( '' === $ip ) {
 			return 'invalid';
@@ -1223,6 +1227,62 @@ final class PNCP_Options {
 		}
 		if ( PNCP_Bots::is_official_crawler_ip( $ip ) || '' !== PNCP_Ip::official_owner( $ip ) || self::crawler_fallback_ip( $ip ) ) {
 			return 'official';
+		}
+		return '';
+	}
+
+	/**
+	 * 3.14.3: an IPv6 network written as PNCP_Ip::limit_key() writes it (2001:db8:1:2::/64), which is how a
+	 * temporary block of an IPv6 address is stored and listed; '' for anything else.
+	 *
+	 * @param string $value IP or network.
+	 * @return string
+	 */
+	private static function ban_network( $value ) {
+		$parts = explode( '/', trim( (string) $value ), 2 );
+		if ( ! isset( $parts[1] ) || ! ctype_digit( $parts[1] ) ) {
+			return '';
+		}
+		$base = PNCP_Ip::normalize( $parts[0] );
+		$net  = $base . '/' . $parts[1];
+		return false !== strpos( $base, ':' ) && PNCP_Ip::limit_key( $base, (int) $parts[1] ) === $net ? $net : '';
+	}
+
+	/**
+	 * 3.14.3: ban_refusal() for an IPv6 network: refused when any address of it must not be blocked.
+	 *
+	 * @param string $net Network (ban_network()).
+	 * @return string
+	 */
+	private static function network_refusal( $net ) {
+		$base    = strstr( $net, '/', true );
+		$touches = static function ( $ranges ) use ( $net, $base ) {
+			if ( PNCP_Ip::in_any( $base, $ranges ) ) {
+				return true;
+			}
+			foreach ( $ranges as $range ) { // Two networks are one inside the other or apart: the range's own address tells.
+				if ( false !== strpos( (string) $range, ':' ) && PNCP_Ip::in_any( explode( '/', (string) $range, 2 )[0], array( $net ) ) ) {
+					return true;
+				}
+			}
+			return false;
+		};
+		if ( PNCP_Ip::is_private( $base ) || $touches( PNCP_Server_Ips::ips() ) ) {
+			return 'local';
+		}
+		if ( PNCP_Ip::in_any( PNCP_Ip::client_ip(), array( $net ) ) ) {
+			return 'own';
+		}
+		if ( $touches( self::parse_list( self::stored()['allow_ips'] ) ) ) {
+			return 'allowed';
+		}
+		if ( '' !== PNCP_Ip::official_owner( $base ) || self::crawler_fallback_ip( $base ) ) {
+			return 'official';
+		}
+		foreach ( array( 'google', 'bing', 'apple', 'duckduckgo', 'openai_search', 'openai_user', 'perplexity_bot', 'perplexity_user', 'anthropic', 'cloudflare', 'bunny' ) as $list ) {
+			if ( $touches( PNCP_Ip::list_of( $list ) ) ) {
+				return 'official';
+			}
 		}
 		return '';
 	}
@@ -1281,7 +1341,8 @@ final class PNCP_Options {
 		}
 		// Saved as it is checked: "203.0.113.7:443", "[2001:db8::1]" or "::ffff:203.0.113.7" become the plain
 		// address, which the list matches (and keeps on the next save of the Bots tab).
-		$ip     = PNCP_Ip::normalize( $ip );
+		$net    = self::ban_network( $ip ); // 3.14.3: an IPv6 network from "IPs blocked now".
+		$ip     = '' !== $net ? $net : PNCP_Ip::normalize( $ip );
 		$stored = self::stored();
 		$list   = self::parse_list( $stored['block_ips'] );
 		if ( in_array( $ip, $list, true ) ) {
@@ -1307,11 +1368,25 @@ final class PNCP_Options {
 	/**
 	 * Is the IP in "Always blocked IPs"?
 	 *
-	 * @param string $ip IP.
+	 * @param string $ip IP, or an IPv6 network (ban_network()): the whole of it.
 	 * @return bool
 	 */
 	public static function is_blocked_permanently( $ip ) {
-		return PNCP_Ip::in_any( (string) $ip, self::parse_list( self::stored()['block_ips'] ) );
+		$list = self::parse_list( self::stored()['block_ips'] );
+		$net  = self::ban_network( $ip );
+		if ( '' !== $net ) {
+			$first = (string) inet_pton( strstr( $net, '/', true ) );
+			$bits  = (int) substr( strrchr( $net, '/' ), 1 );
+			$last  = (string) inet_ntop( $first | pack( 'H*', str_pad( str_repeat( '0', intdiv( $bits, 4 ) ) . ( $bits % 4 ? dechex( 15 >> ( $bits % 4 ) ) : '' ), 32, 'f' ) ) );
+			$first = (string) inet_ntop( $first );
+			foreach ( $list as $range ) {
+				if ( PNCP_Ip::in_any( $first, array( $range ) ) && PNCP_Ip::in_any( $last, array( $range ) ) ) {
+					return true;
+				}
+			}
+			return false;
+		}
+		return PNCP_Ip::in_any( (string) $ip, $list );
 	}
 
 	/**

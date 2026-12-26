@@ -357,6 +357,11 @@
 
 	function run( mode, total ) {
 		var errors = 0;
+		var skipped = [];
+		var died = 0;
+		var report = function ( text ) {
+			status.textContent = text + ( skipped.length ? ' ' + format( cfg.i18n.skipped, skipped.join( ', ' ) ) : '' );
+		};
 		var step = function ( cursor ) {
 			var body = new URLSearchParams();
 			body.append( 'action', 'pncp_wm_batch' );
@@ -365,27 +370,37 @@
 			body.append( 'cursor', cursor );
 			fetch( cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body } )
 				.then( function ( r ) {
+					// 3.14.3: 500 = PHP ended on an image. The server tries it once more, then skips it: go on.
+					if ( 500 === r.status && ++died <= 20 ) {
+						step( cursor );
+						return null;
+					}
 					return r.json();
 				} )
 				.then( function ( json ) {
+					if ( null === json ) {
+						return;
+					}
 					if ( ! json || ! json.success ) {
 						throw new Error( 'batch' );
 					}
 					var d = json.data;
 					errors += d.errors;
+					skipped = skipped.concat( d.skipped || [] );
+					died = 0;
 					var pos = Math.min( d.position, total );
 					bar.value = total ? Math.round( pos * 100 / total ) : 100;
 					status.textContent = format( cfg.i18n.progress, pos, total );
 					if ( d.done ) {
 						bar.value = 100;
-						status.textContent = format( cfg.i18n.done, total, errors );
+						report( format( cfg.i18n.done, total, errors ) );
 						setBusy( false );
 						return;
 					}
 					step( d.cursor );
 				} )
 				.catch( function () {
-					status.textContent = cfg.i18n.error;
+					report( cfg.i18n.error );
 					setBusy( false );
 				} );
 		};
