@@ -68,17 +68,33 @@ final class PNCP_Accounts {
 			}
 		}
 		if ( isset( $seen[ $key ] ) && (int) $seen[ $key ] > $now - MINUTE_IN_SECONDS ) {
-			return array( count( $seen ), false ); // Seen this minute already: nothing to write.
+			return array( self::places( $seen ), false ); // Seen this minute already: nothing to write.
 		}
 		$seen[ $key ] = $now;
 		arsort( $seen );
 		$seen = array_slice( $seen, 0, 50, true );
 		PNCP_Log::cache_set( $name, $seen, self::WINDOW );
-		if ( count( $seen ) < max( 2, (int) $s['shared_ips'] ) ) {
-			return array( count( $seen ), false );
+		$places = self::places( $seen );
+		if ( $places < max( 2, (int) $s['shared_ips'] ) ) {
+			return array( $places, false );
 		}
 		self::found( $user_id, $seen, $key, $s );
-		return array( count( $seen ), true );
+		return array( $places, true );
+	}
+
+	/**
+	 * 3.14.3: from how many places at least these addresses come: a device on a line with both IPv4 and IPv6 uses one
+	 * of each, so the two kinds are counted apart and the larger number counts.
+	 *
+	 * @param array<string, int> $seen Address => last seen.
+	 * @return int
+	 */
+	private static function places( $seen ) {
+		$v6 = 0;
+		foreach ( array_keys( $seen ) as $address ) {
+			$v6 += false !== strpos( (string) $address, ':' ) ? 1 : 0;
+		}
+		return max( $v6, count( $seen ) - $v6 );
 	}
 
 	/**
