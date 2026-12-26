@@ -1248,9 +1248,15 @@ final class PNCP_Ip {
 			// "Real visitor IP" left at the default but the request comes from a Cloudflare edge (checked against
 			// Cloudflare's list, and the CDN secret if one is set): Cloudflare always writes CF-Connecting-IP
 			// itself, so it is the visitor. Otherwise every visitor would share the edge's address and its limits.
-			$candidate = self::normalize( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) );
-			if ( '' !== $candidate ) {
-				$ip = $candidate;
+			// 3.14.3: only from the edge itself. Another trusted proxy passes the header on as it came: see
+			// cloudflare_behind_proxy().
+			if ( self::cloudflare_hop( $remote ) ) {
+				$candidate = self::normalize( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) );
+				if ( '' !== $candidate ) {
+					$ip = $candidate;
+				}
+			} else {
+				$ip = self::cloudflare_behind_proxy( $remote, $s );
 			}
 		}
 
@@ -1310,6 +1316,40 @@ final class PNCP_Ip {
 	}
 
 	/**
+	 * 3.14.3: "Real visitor IP" at its default, and one of the "Trusted proxies" (not a Cloudflare edge) sent
+	 * CF-Connecting-IP: it is the visitor only when that proxy itself says, in X-Forwarded-For, that Cloudflare was
+	 * its client. Without X-Forwarded-For nothing tells: the address counts for the limits, but is unreliable.
+	 *
+	 * @param string               $remote REMOTE_ADDR.
+	 * @param array<string, mixed> $s      Settings.
+	 * @return string The visitor's IP, or REMOTE_ADDR.
+	 */
+	private static function cloudflare_behind_proxy( $remote, $s ) {
+		$header = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) : '';
+		if ( '' === trim( $header ) ) {
+			self::$reliable = false;
+			$candidate      = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ? self::normalize( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) ) : '';
+			return '' !== $candidate ? $candidate : $remote;
+		}
+		$chain = array_map( 'trim', explode( ',', $header ) );
+		for ( $i = count( $chain ) - 1; $i >= 0; $i-- ) {
+			$hop = self::normalize( $chain[ $i ] );
+			if ( '' === $hop ) {
+				return $remote;
+			}
+			if ( self::cloudflare_hop( $hop ) && self::is_trusted_proxy( $hop, $s, 'cf_connecting_ip' ) ) {
+				self::$hops[] = $hop;
+				return self::cloudflare_visitor( $chain, $i - 1, $remote, $s );
+			}
+			if ( ! self::in_any( $hop, self::trusted_ranges( $s ) ) ) {
+				return $remote;
+			}
+			self::$hops[] = $hop;
+		}
+		return $remote;
+	}
+
+	/**
 	 * 3.6.1: the client address a forwarding header names, when it is not the server itself: the last address of
 	 * X-Forwarded-For (the one the nearest proxy wrote), X-Real-IP, CF-Connecting-IP or the last "for=" of
 	 * Forwarded. Only used to tell whether a proxy passes on visitors; never trusted as the visitor's IP.
@@ -1352,8 +1392,9 @@ final class PNCP_Ip {
 			return false;
 		}
 		// 3.14.3: or a public address of the site's own name: a reverse proxy on another machine, in front of the
-		// server. Its visitors passed as the server itself (PNCP_Server_Ips::is_request()).
-		return self::is_local( $remote ) || self::is_private( $remote ) || ( class_exists( 'PNCP_Server_Ips' ) && PNCP_Server_Ips::is_server_ip( $remote ) );
+		// server. Its visitors passed as the server itself (PNCP_Server_Ips::is_request()). Or one of 100.64.0.0/10,
+		// the shared range some hosts give their load balancers: PHP does not call it private, but no visitor has it.
+		return self::is_local( $remote ) || self::is_private( $remote ) || self::in_any( $remote, array( '100.64.0.0/10' ) ) || ( class_exists( 'PNCP_Server_Ips' ) && PNCP_Server_Ips::is_server_ip( $remote ) );
 	}
 
 	/**
@@ -1495,7 +1536,7 @@ final class PNCP_Ip {
 			return true;
 		}
 		$server = isset( $_SERVER['SERVER_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SERVER_ADDR'] ) ) : '';
-		return '' !== $ip && $ip === $server;
+		return '' !== $ip && ( $ip === $server || self::normalize( $server ) === $ip ); // 3.14.3: "::ffff:192.0.2.1" is 192.0.2.1.
 	}
 
 	/**

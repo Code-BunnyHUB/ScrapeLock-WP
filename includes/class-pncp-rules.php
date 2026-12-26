@@ -610,7 +610,8 @@ final class PNCP_Rules {
 			'ua'             => $ua,
 			'uri'            => $path,
 			'request_uri'    => $raw,
-			'https'          => ! empty( $request['https'] ) ? 'on' : '',
+			// 3.14.3: with X-Forwarded-Proto behind it, as in the key of the fake_browser map.
+			'https'          => ( ! empty( $request['https'] ) ? 'on' : '' ) . ( isset( $headers['x-forwarded-proto'] ) ? $headers['x-forwarded-proto'] : '' ),
 			'sec_fetch_mode' => isset( $headers['sec-fetch-mode'] ) ? $headers['sec-fetch-mode'] : '',
 			'sec_ch_ua'      => isset( $headers['sec-ch-ua'] ) ? $headers['sec-ch-ua'] : '',
 			// 3.13.0: the geo of the official crawler ranges, the dates map (the rules are evaluated as written now)
@@ -1065,17 +1066,28 @@ final class PNCP_Rules {
 			// a "browser" without them is a script. Android in-app browsers (; wv) and the always-allowed User-Agents pass.
 			// Search engines and other bots also write "Chrome/" in their User-Agent and send no browser headers: they
 			// are not fake browsers (WordPress verifies them by IP / DNS). Bot User-Agents name themselves or a URL.
+			// 3.14.3: X-Forwarded-Proto: http = the visitor came to the CDN over http, where browsers send none of these
+			// headers: left to WordPress, which knows whether the proxy may say so (PNCP_Bots::visitor_https()).
+			$whole = array(); // 3.14.3: "=name" (the whole User-Agent) needs its own entry: the User-Agent is not the whole key.
+			foreach ( self::not_fake_browsers() as $name ) {
+				if ( '=' === substr( $name, 0, 1 ) && '=' !== $name ) {
+					$whole[] = substr( $name, 1 );
+				}
+			}
 			$maps['fake_browser'] = array(
-				'key'     => '"$https|$http_sec_fetch_mode|$http_sec_ch_ua|$http_user_agent"',
+				'key'     => '"$https$http_x_forwarded_proto|$http_sec_fetch_mode|$http_sec_ch_ua|$http_user_agent"',
 				'fields'  => array( 'https', 'sec_fetch_mode', 'sec_ch_ua', 'ua' ),
 				'entries' => array(
 					array( '"~*^[^|]*\\|[^|]*\\|[^|]*HeadlessChrome"', '1' ),
 					array( '"~; wv\\)"', '0' ),
 					array( '"~*^[^|]*\\|[^|]*\\|[^|]*\\|.*' . self::nginx_alternation( self::not_fake_browsers() ) . '"', '0' ),
-					array( '"~^on\\|\\|\\|.*\\b(Chrome|Chromium)/(9[0-9]|[1-9][0-9]{2})\\."', '1' ),
-					array( '"~^on\\|\\|[^|]*\\|.*\\bFirefox/(9[0-9]|[1-9][0-9]{2})\\."', '1' ),
+					array( '"~^on(?:https[^|]*)?\\|\\|\\|.*\\b(Chrome|Chromium)/(9[0-9]|[1-9][0-9]{2})\\."', '1' ),
+					array( '"~^on(?:https[^|]*)?\\|\\|[^|]*\\|.*\\bFirefox/(9[0-9]|[1-9][0-9]{2})\\."', '1' ),
 				),
 			);
+		}
+		if ( isset( $whole ) && $whole ) {
+			array_splice( $maps['fake_browser']['entries'], 3, 0, array( array( '"~*^[^|]*\\|[^|]*\\|[^|]*\\|' . self::nginx_alternation( $whole ) . '$"', '0' ) ) );
 		}
 		if ( $crawlers ) {
 			// 3.13.0: Googlebot / Bingbot from an address outside the official list of its search engine (the geo
@@ -1350,7 +1362,7 @@ final class PNCP_Rules {
 				$lines[] = 'location ~* ' . self::nginx_arg( $regex ) . ' {';
 				$lines[] = '    error_page 418 = @pncp_static_feed;';
 				$lines[] = '    if (-f $request_filename) { return 418; }';
-				$lines[] = '    try_files $uri /index.php?$args;';
+				$lines[] = '    try_files $uri ' . self::nginx_arg( self::url_path( home_url() ) . '/index.php?$args' ) . ';'; // 3.14.3: WordPress in a subfolder.
 				$lines[] = '}';
 			}
 			$lines[] = 'location @pncp_static_feed {';
@@ -1414,7 +1426,8 @@ final class PNCP_Rules {
 	 * @return string
 	 */
 	private static function apache_regex( $regex ) {
-		$head = '^' . preg_quote( self::url_path( home_url() ) . '/', '#' );
+		$regex = str_replace( ' ', '\s', $regex ); // 3.14.3: a space ends the argument in an .htaccess.
+		$head  = str_replace( ' ', '\s', '^' . preg_quote( self::url_path( home_url() ) . '/', '#' ) );
 		return 0 === strpos( $regex, $head ) ? '^' . substr( $regex, strlen( $head ) ) : str_replace( '^/', '^', $regex );
 	}
 
@@ -1452,6 +1465,11 @@ final class PNCP_Rules {
 		$lines[] = '<IfModule mod_rewrite.c>';
 		$lines[] = 'RewriteEngine On';
 		$open    = 'RewriteCond %{REQUEST_URI} !^/(?:(robots|llms|llms-full)\.txt|\.well-known/tdmrep\.json)$ [NC]';
+		// 3.14.3: and by the request line. For an address that is no file (WordPress's own robots.txt, a payment
+		// callback) Apache reads this .htaccess a second time after the rewrite to /index.php: REQUEST_URI is
+		// "/index.php" then, and the exemption was gone. The request line never changes.
+		$line_start = '^\S+\s(?:https?://[^/\s]+)?';
+		$open_line  = 'RewriteCond %{THE_REQUEST} !' . $line_start . '/(?:(?:robots|llms|llms-full)\.txt|\.well-known/tdmrep\.json)[?\s] [NC]';
 		// 3.12.3: the server's own addresses are never blocked by the rules below (its self-checks, cron, cache
 		// preloads). A loopback or private address only when no proxy passed the request on: the address and the
 		// forwarding headers together are then just the address.
@@ -1500,9 +1518,29 @@ final class PNCP_Rules {
 			$lines[] = '# "Only through the CDN": 403 for requests without the CDN secret, also static files. Put your secret (Bots →';
 			$lines[] = '# Real visitor IP) in place of ' . self::SECRET_SLOT . ', or install with "wp scrapelock rules install". Keep this block';
 			$lines[] = '# above the page cache\'s rules. If the CDN stops sending the secret, remove these lines.';
+			// 3.14.3: the always-allowed ranges too, as the single addresses below (Apache 2.4's expressions, see above).
+			$ranges = array();
+			foreach ( PNCP_Options::parse_list( $s['allow_ips'] ) as $range ) {
+				$entry = self::self_entry( trim( (string) $range ) );
+				if ( null !== $entry && false !== strpos( $entry[0], '/' ) ) {
+					$ranges[] = $entry[0];
+				}
+			}
+			if ( $ranges ) {
+				$lines[] = '<IfModule !LiteSpeed>';
+				foreach ( $ranges as $i => $range ) {
+					$lines[] = 'RewriteCond expr "-R \'' . $range . '\'"' . ( $i < count( $ranges ) - 1 ? ' [OR]' : '' );
+				}
+				$lines[] = 'RewriteRule .* - [E=PNCP_ALLOW:1]';
+				$lines[] = '</IfModule>';
+			}
 			$lines[] = $not_self;
+			if ( $ranges ) {
+				$lines[] = 'RewriteCond %{ENV:PNCP_ALLOW} !^1$';
+			}
 			$lines[] = 'RewriteCond %{HTTP:X-ScrapeLock-CDN} !=' . self::SECRET_SLOT;
 			$lines[] = 'RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/';
+			$lines[] = 'RewriteCond %{THE_REQUEST} !' . $line_start . '/\.well-known/acme-challenge/'; // 3.14.3: see $open_line.
 			$lines[] = 'RewriteCond %{REQUEST_URI} !/wp-cron\.php$';
 			foreach ( PNCP_Options::parse_list( $s['allow_ips'] ) as $range ) {
 				$entry = self::self_entry( trim( (string) $range ) );
@@ -1517,17 +1555,21 @@ final class PNCP_Rules {
 		foreach ( array_keys( PNCP_Verify_Files::paths() ) as $path ) {
 			$verify[] = preg_quote( $path, '#' );
 		}
-		$open_more = $verify ? 'RewriteCond %{REQUEST_URI} !^(?:' . implode( '|', $verify ) . ')$' : '';
+		$open_more = $verify ? array(
+			'RewriteCond %{REQUEST_URI} !^(?:' . implode( '|', $verify ) . ')$',
+			'RewriteCond %{THE_REQUEST} !' . $line_start . '(?:' . implode( '|', $verify ) . ')[?\s]',
+		) : array();
 		// 3.13.0: the payment gateways' callbacks to WooCommerce are never refused (as in the Nginx rules).
 		$open_hooks = self::apache_webhook_conditions();
-		$add_open   = static function () use ( &$lines, &$volatile, $open, $open_more, $open_hooks ) {
+		$add_open   = static function () use ( &$lines, &$volatile, $open, $open_line, $open_more, $open_hooks ) {
 			$lines[] = $open;
+			$lines[] = $open_line;
 			foreach ( $open_hooks as $condition ) {
 				$lines[] = $condition;
 			}
-			if ( '' !== $open_more ) {
+			foreach ( $open_more as $condition ) {
 				$volatile[ count( $lines ) ] = true;
-				$lines[]                     = $open_more;
+				$lines[]                     = $condition;
 			}
 		};
 		if ( $s['block_bots'] && self::bots() ) {
@@ -1553,6 +1595,7 @@ final class PNCP_Rules {
 				$lines[] = $not_self;
 				$add_open();
 				$lines[] = 'RewriteCond %{HTTPS} =on';
+				$lines[] = 'RewriteCond %{HTTP:X-Forwarded-Proto} !^\s*http\s*(?:,|$) [NC]'; // 3.14.3: as in the Nginx rules.
 				$lines[] = 'RewriteCond %{HTTP:Sec-Fetch-Mode} ^$';
 				if ( 'chrome' === $browser ) {
 					$lines[] = 'RewriteCond %{HTTP:Sec-CH-UA} ^$';
@@ -1644,14 +1687,19 @@ final class PNCP_Rules {
 			$out[] = 'RewriteCond %{QUERY_STRING} !(?:^|&)' . preg_quote( $name, '#' ) . '=' . ( 'wc-api' === $name ? '(?!0(?:&|$))' : '' ) . '[^&] [NC]';
 		}
 		$parts = array();
+		$sent  = array(); // 3.14.3: the same in the request line, which holds the query too (see $open_line in apache()).
 		foreach ( $hooks['paths'] as $part ) {
 			$parts[] = preg_quote( $part, '#' ) . ( '/wc-api/' === $part ? '(?!0/?$)[^/]' : '' );
+			$sent[]  = preg_quote( $part, '#' ) . ( '/wc-api/' === $part ? '(?!0/?[?\s])[^/?\s]' : '' );
 		}
 		foreach ( $hooks['rest'] as $route ) {
-			$parts[] = '/' . preg_quote( trim( rest_get_url_prefix(), '/' ), '#' ) . '/' . preg_quote( ltrim( $route, '/' ), '#' );
+			$rest    = '/' . preg_quote( trim( rest_get_url_prefix(), '/' ), '#' ) . '/' . preg_quote( ltrim( $route, '/' ), '#' );
+			$parts[] = $rest;
+			$sent[]  = $rest;
 		}
 		if ( $parts ) {
 			$out[] = 'RewriteCond %{REQUEST_URI} !(?:' . implode( '|', $parts ) . ') [NC]';
+			$out[] = 'RewriteCond %{THE_REQUEST} !^\S+\s[^?\s]*(?:' . implode( '|', $sent ) . ') [NC]';
 		}
 		return $out;
 	}

@@ -88,6 +88,17 @@ final class PNCP_Precheck {
 		add_action( 'wp_ajax_nopriv_' . self::SYNC_ACTION, array( __CLASS__, 'ajax_sync' ) );
 		add_action( 'wp_ajax_' . self::SYNC_ACTION, array( __CLASS__, 'ajax_sync' ) );
 		add_action( 'admin_init', array( __CLASS__, 'admin_sync' ), 20 );
+		// 3.14.3: Stealth may change the REST API's prefix (config(), "rest"); its filter is there from the next request.
+		add_action( 'pncp_stealth_changed', array( __CLASS__, 'refresh_soon' ) );
+	}
+
+	/**
+	 * 3.14.3: the configuration is written again in a request of its own (PNCP_Server_Ips::changed(), WP-Cron).
+	 */
+	public static function refresh_soon() {
+		if ( self::wanted() && ! wp_next_scheduled( PNCP_Server_Ips::CHANGED ) ) {
+			wp_schedule_single_event( time(), PNCP_Server_Ips::CHANGED );
+		}
 	}
 
 	/**
@@ -358,18 +369,67 @@ final class PNCP_Precheck {
 			return;
 		}
 		$dir = self::dir();
+		// 3.14.3: the copies of the configuration in APCu and Redis go too: with lines that stay in wp-config.php (a
+		// read-only file, or pasted by hand) the check went on refusing requests with the old settings.
+		if ( '' !== $dir ) {
+			self::forget_config( $dir );
+		}
 		if ( '' === $dir || ! is_dir( $dir ) ) {
 			return;
 		}
 		if ( $import ) {
 			self::import_events();
 		}
+		self::push_off();
 		self::delete_folder( $dir, $dir );
 		// uploads/scrapelock goes too when nothing else is left in it.
 		$parent = dirname( $dir );
 		$left   = array_diff( (array) scandir( $parent ), array( '.', '..', 'index.html', '.htaccess' ) );
 		if ( ! $left ) {
 			self::delete_folder( $parent, $parent );
+		}
+	}
+
+	/**
+	 * 3.14.3: deletes the copies of the configuration in this PHP's APCu and in Redis (the server of the lines in
+	 * wp-config.php, and the one found now).
+	 *
+	 * @param string $dir The data folder.
+	 */
+	private static function forget_config( $dir ) {
+		$c    = self::runtime_config();
+		$line = get_option( self::REDIS_OPTION, array() );
+		foreach ( array( $c['redis'], is_array( $line ) && $line ? $line + array( 'sk' => $c['self_key'] ) : array() ) as $redis ) {
+			PNCP_Precheck_Runtime::forget_config(
+				array(
+					'dir'   => $dir,
+					'redis' => $redis,
+				)
+			);
+		}
+	}
+
+	/**
+	 * 3.14.3: from WP-CLI, which cannot reach the web server's APCu, while lines of the check are still in
+	 * wp-config.php: the web server's PHP is given a configuration that says "off" (PNCP_Precheck_Runtime::load()),
+	 * just before the data folder is deleted.
+	 */
+	private static function push_off() {
+		$path = self::config_path();
+		if ( 'cli' !== PHP_SAPI || '' === $path || ! is_readable( $path ) || false === strpos( (string) file_get_contents( $path ), self::BEGIN ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+			return;
+		}
+		$filesystem = self::filesystem();
+		$json       = (string) wp_json_encode(
+			array(
+				'format' => self::FORMAT,
+				'off'    => true,
+				'apcu'   => (bool) apply_filters( 'pncp_precheck_apcu', true ),
+			)
+		);
+		if ( $filesystem && self::write_data_file( $filesystem, self::config_file(), $json . "\n" ) ) {
+			self::push_web( false, true );
+			self::forget_config( self::dir() ); // Redis: the web server's PHP may have put the copy there.
 		}
 	}
 
@@ -531,6 +591,30 @@ final class PNCP_Precheck {
 		if ( $open ) {
 			$config['open'] = $open;
 		}
+		// 3.14.3: what WordPress lets through as verified, never limited or blocked: the listed fetchers (DuckDuckBot,
+		// Google's others) and the allowed AI search bots, from their official addresses (sets in crawlers.json).
+		$verified = array();
+		$at       = count( PNCP_Bots::crawler_families() ) + 1; // After the families and Apple's.
+		foreach ( self::verified_lists() as $i => $entry ) {
+			$verified[] = array(
+				'ua'  => $entry['ua'],
+				'set' => $at + $i,
+				'ai'  => $entry['ai'],
+			);
+		}
+		if ( $verified ) {
+			$config['verified'] = $verified;
+		}
+		// 3.14.3: a REST API prefix other than wp-json (Stealth): its requests are left to WordPress too.
+		$rest = trim( rest_get_url_prefix(), '/' );
+		if ( '' !== $rest && 'wp-json' !== $rest ) {
+			$config['rest'] = '/' . $rest;
+		}
+		// 3.14.3: the signed AI agents turned on (PNCP_Webbotauth), and what their policy says.
+		$signed = self::signed_agents( $s );
+		if ( $signed ) {
+			$config['signed'] = $signed;
+		}
 		// 3.5: "Ban scanners on their first probe": only the entries that can never be a WordPress page (see
 		// PNCP_Probe::RUNTIME_KEYS). Absent when the setting is off, so config.json stays exactly as in 3.4.3.
 		if ( ! empty( $s['enabled'] ) && ! empty( $s['probe_ban'] ) ) {
@@ -553,9 +637,75 @@ final class PNCP_Precheck {
 	}
 
 	/**
+	 * 3.14.3: the bots that WordPress never limits from an address on their official list, with that list: the
+	 * fetchers of PNCP_Bots::listed_fetchers() and, with "Verify AI search bots" on, the allowed ones of
+	 * PNCP_Bots::ai_bot_lists(). Only those whose list is there.
+	 *
+	 * @return array<int, array{ua:string[], ranges:string[], ai:bool}>
+	 */
+	private static function verified_lists() {
+		$s   = PNCP_Options::stored();
+		$out = array();
+		foreach ( PNCP_Bots::listed_fetchers() as $list => $agents ) {
+			$agents = array_values( array_filter( array_map( 'strtolower', array_map( 'strval', (array) $agents ) ) ) );
+			$ranges = PNCP_Ip::list_of( (string) $list );
+			if ( $agents && $ranges ) {
+				$out[] = array(
+					'ua'     => $agents,
+					'ranges' => $ranges,
+					'ai'     => false,
+				);
+			}
+		}
+		$allowed = empty( $s['verify_ai_bots'] ) ? array() : array_map( 'strtolower', PNCP_Options::allowed_ai_search( $s ) );
+		$names   = array();
+		foreach ( PNCP_Bots::ai_bot_lists() as $agent => $list ) {
+			if ( in_array( strtolower( $agent ), $allowed, true ) ) {
+				$names[ $list ][] = strtolower( $agent );
+			}
+		}
+		foreach ( $names as $list => $agents ) {
+			$ranges = array_merge( PNCP_Ip::list_of( $list ), PNCP_Ip::extra_ranges( $list ) );
+			if ( $ranges ) {
+				$out[] = array(
+					'ua'     => $agents,
+					'ranges' => $ranges,
+					'ai'     => true,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 3.14.3: the signed AI agents turned on: domain => "allow", or the reason they are refused with. The check cannot
+	 * verify a signature (WordPress does, PNCP_Webbotauth::decide()): it only goes by the agent a request names. Not
+	 * the agents that Pay per crawl answers with 402: checked as before.
+	 *
+	 * @param array<string, mixed> $s Stored settings.
+	 * @return array<string, string>
+	 */
+	private static function signed_agents( $s ) {
+		$c   = PNCP_Webbotauth::settings();
+		$out = array();
+		if ( empty( $c['enabled'] ) ) {
+			return $out;
+		}
+		foreach ( PNCP_Webbotauth::hosts( $c ) as $host ) {
+			$verdict = PNCP_Webbotauth::policy_verdict( $c['policy'], $s, $host );
+			if ( null !== $verdict && 'paycrawl' === $verdict['action'] && 'allow' === PNCP_Paycrawl::mode( $verdict['group'] ) ) {
+				$out[ $host ] = 'allow';
+			} elseif ( null !== $verdict && 'paycrawl' !== $verdict['action'] ) {
+				$out[ $host ] = 'block' === $verdict['action'] ? $verdict['reason'] : 'allow';
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * 3.4.3: the blocked User-Agents (PNCP_Options::blocked_agents()), lowercase, as the normal check matches
 	 * them ("=name" = the whole User-Agent). Without the allowed AI search bots, as for WP Rocket: those are
-	 * counted like any visitor here, and verified by the normal check.
+	 * verified by their official list (3.14.3: verified_lists()), or else counted like any visitor here.
 	 *
 	 * @param array<string, mixed> $s Stored settings.
 	 * @return string[]
@@ -773,11 +923,14 @@ final class PNCP_Precheck {
 		// 3.11: Apple's list after the families (its crawler is verified by DNS, so it has no family list).
 		$apple  = PNCP_Ip::list_of( 'apple' );
 		$sets[] = $apple ? self::set( $apple ) : null;
+		foreach ( self::verified_lists() as $entry ) {
+			$sets[] = self::set( $entry['ranges'] ); // 3.14.3: in the order of the configuration's "verified".
+		}
 		return (string) wp_json_encode( $sets, JSON_UNESCAPED_SLASHES ) . "\n";
 	}
 
 	/**
-	 * 3.11: the positions in crawlers.json of Google's list and of Apple's (written last by crawlers_json()).
+	 * 3.11: the positions in crawlers.json of Google's list and of Apple's (after the families, crawlers_json()).
 	 *
 	 * @return int[]
 	 */
@@ -914,11 +1067,16 @@ final class PNCP_Precheck {
 		$rest = substr( $clean, strlen( $m[0] ) );
 		// declare(strict_types=1) or namespace must stay the file's first statement; our line right after
 		// "<?php" would make it a fatal error. Left to the administrator in that case.
-		if ( preg_match( '/\A\s*(?:#[^\n]*\n|\/\/[^\n]*\n|\/\*.*?\*\/\s*)*\s*(?:declare|namespace)\b/s', $rest ) ) {
+		// 3.14.3: found with PHP's own tokens, wherever the comments and blank lines are; lines of an earlier version
+		// that could not be taken out (their end is missing) are left to the administrator too.
+		if ( self::has_first_statement( $clean ) || false !== strpos( $clean, self::BEGIN ) ) {
 			return 'not_writable';
 		}
 		$block  = self::block();
 		$wanted = $m[0] . $block . $rest;
+		if ( ! self::parses( $wanted ) ) {
+			return 'not_writable';
+		}
 		if ( $wanted === $original ) {
 			self::written( $block );
 			return 'ok';
@@ -961,9 +1119,46 @@ final class PNCP_Precheck {
 		}
 		$original = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
 		$clean    = self::without_block( $original );
-		if ( $clean !== $original ) {
+		if ( $clean !== $original && self::parses( $clean ) ) {
 			self::write_config( $path, $clean, $original );
 		}
+	}
+
+	/**
+	 * 3.14.3: does the code hold a declare() or a namespace, which must be the first statement of a file? Without
+	 * PHP's tokenizer: does it hold the words anywhere?
+	 *
+	 * @param string $code wp-config.php.
+	 * @return bool
+	 */
+	private static function has_first_statement( $code ) {
+		if ( ! function_exists( 'token_get_all' ) ) {
+			return (bool) preg_match( '/\b(?:declare|namespace)\b/i', $code );
+		}
+		foreach ( token_get_all( $code ) as $token ) {
+			if ( is_array( $token ) && in_array( $token[0], array( T_DECLARE, T_NAMESPACE ), true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * 3.14.3: is the code free of syntax errors (true when PHP cannot tell)?
+	 *
+	 * @param string $code wp-config.php as it would be written.
+	 * @return bool
+	 */
+	private static function parses( $code ) {
+		if ( ! function_exists( 'token_get_all' ) ) {
+			return true;
+		}
+		try {
+			token_get_all( $code, TOKEN_PARSE );
+		} catch ( Throwable $e ) {
+			return false;
+		}
+		return true;
 	}
 
 	/**
@@ -973,7 +1168,8 @@ final class PNCP_Precheck {
 	 * @return string
 	 */
 	public static function without_block( $code ) {
-		return (string) preg_replace( '#' . preg_quote( self::BEGIN, '#' ) . '[^\n]*\n.*?' . preg_quote( self::END, '#' ) . '[^\n]*\n#s', '', $code );
+		$clean = preg_replace( '#' . preg_quote( self::BEGIN, '#' ) . '[^\n]*\n.*?' . preg_quote( self::END, '#' ) . '[^\n]*\n#s', '', $code );
+		return is_string( $clean ) ? $clean : (string) $code; // 3.14.3: null (a PCRE limit) is not an empty file.
 	}
 
 	/**
@@ -1269,8 +1465,14 @@ final class PNCP_Precheck {
 		 * @param mixed $want 'auto' (default), false or an array (host, port, path, scheme, db, user, password, prefix).
 		 */
 		$want = apply_filters( 'pncp_precheck_redis', $want );
-		if ( ! $want || 'off' === $want || ! class_exists( 'Redis' ) ) {
+		if ( ! $want || 'off' === $want ) {
 			return array();
+		}
+		if ( ! class_exists( 'Redis' ) ) {
+			// 3.14.3: a WP-CLI without the Redis extension keeps the connection the web server's PHP wrote: otherwise
+			// each of the two took the other's lines in wp-config.php for outdated and wrote them again.
+			$known = 'cli' === PHP_SAPI ? get_option( self::REDIS_OPTION, array() ) : array();
+			return is_array( $known ) ? $known : array();
 		}
 		if ( is_array( $want ) ) {
 			$p = $want;
@@ -1470,10 +1672,11 @@ final class PNCP_Precheck {
 	 *
 	 * @param bool $wait The line was just added: when WordPress answers instead of the check (the web server's
 	 *                   OPcache has the previous wp-config.php for opcache.revalidate_freq seconds), ask again once.
+	 * @param bool $off  3.14.3: the check was turned off and its lines are still there (push_off()).
 	 * @return array<string, mixed>|null
 	 */
-	public static function push_web( $wait = false ) {
-		if ( self::$in_fpm_sync || 'cli' !== PHP_SAPI || ! self::wanted() || ! self::in_config() ) {
+	public static function push_web( $wait = false, $off = false ) {
+		if ( self::$in_fpm_sync || 'cli' !== PHP_SAPI || ( ! $off && ( ! self::wanted() || ! self::in_config() ) ) ) {
 			return null;
 		}
 		self::$in_fpm_sync = true;
