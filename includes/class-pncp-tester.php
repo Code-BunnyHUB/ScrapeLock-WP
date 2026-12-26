@@ -724,8 +724,7 @@ final class PNCP_Tester {
 		if ( ! class_exists( 'PNCP_Admin' ) || 'settings_page_' . PNCP_Admin::PAGE !== $hook ) {
 			return;
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only chooses which tab's assets load.
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		$tab = PNCP_Admin::current_tab(); // 3.14.3: also under its other names (PNCP_Admin_Tabs::aliases()).
 		if ( 'log' !== $tab || PNCP_Lockdown::is_locked() || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
