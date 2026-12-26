@@ -3733,7 +3733,7 @@ final class PNCP_Admin {
 					self::back( 'general', 'restore_missing' );
 				}
 				$tab = isset( $_POST['tab'] ) ? sanitize_key( wp_unslash( $_POST['tab'] ) ) : 'general';
-				self::back( isset( PNCP_Settings_Io::tab_names()[ $tab ] ) ? $tab : 'general', 'restored', array( 'pncp_undo' => $result ) );
+				self::back( isset( PNCP_Settings_Io::tab_names()[ $tab ] ) ? $tab : 'general', '' === PNCP_Settings_Io::cdn_left_off() ? 'restored' : 'restored_cdn', array( 'pncp_undo' => $result ) );
 				break;
 		}
 		self::back( 'general', 'error' );
@@ -4002,6 +4002,7 @@ final class PNCP_Admin {
 			'imported'         => array( 'success', __( 'Settings imported.', 'scrapelock' ) ),
 			'reset'            => array( 'success', __( 'The tab was reset to its defaults.', 'scrapelock' ) ),
 			'restored'         => array( 'success', __( 'The earlier settings were restored.', 'scrapelock' ) ),
+			'restored_cdn'     => array( 'warning', PNCP_Settings_Io::cdn_left_off_text() ), // 3.14.3.
 			'unchanged'        => array( 'info', __( 'Nothing changed: the settings were already like that.', 'scrapelock' ) ),
 			'import_cancelled' => array( 'info', __( 'Import cancelled. Nothing changed.', 'scrapelock' ) ),
 			'import_nofile'    => array( 'error', __( 'No file was received. Choose the JSON file exported from ScrapeLock and try again.', 'scrapelock' ) ),
@@ -4051,7 +4052,7 @@ final class PNCP_Admin {
 			}
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only displays a notice.
 			$undo = isset( $_GET['pncp_undo'] ) ? sanitize_key( wp_unslash( $_GET['pncp_undo'] ) ) : '';
-			if ( '' !== $undo && in_array( $message, array( 'profile', 'imported', 'reset', 'restored' ), true ) && PNCP_Settings_Io::find( $undo ) ) {
+			if ( '' !== $undo && in_array( $message, array( 'profile', 'imported', 'reset', 'restored', 'restored_cdn' ), true ) && PNCP_Settings_Io::find( $undo ) ) {
 				// "Undo" puts back the version saved just before the change.
 				printf( '<div class="notice notice-%1$s is-dismissible pncp-undo-notice"><p>%2$s</p>', esc_attr( $texts[ $message ][0] ), esc_html( $text ) );
 				self::action_form_open( 'pncp_settings', 'pncp_settings', 'pncp-inline-form' );

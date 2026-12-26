@@ -406,6 +406,7 @@ final class PNCP_Site_Files {
 				continue; // Never replaced: it may be the site's own file.
 			}
 			if ( ! $fs->put_contents( $path, $content, FS_CHMOD_FILE ) ) {
+				update_option( self::RECORD, $record, false ); // 3.14.3: the ones written before it are ours: Remove takes them.
 				return $written ? 'partial' : 'notwritable';
 			}
 			if ( PNCP_File_Owner::is_root() ) {
