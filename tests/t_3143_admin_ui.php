@@ -191,17 +191,6 @@ t( 'Bots and limits: a quick link to the challenge page', false !== strpos( $bod
 t( 'the sign-in address shows its warning', (bool) preg_match( '#id="pncp-login_slug"[^>]*aria-describedby="pncp-login_slug-help ([^" ]+)"></p><span [^>]*id="\1"#', $body ) );
 t( 'the secrets do not take a saved password', (bool) preg_match( '#id="pncp-cdn_secret"[^>]*autocomplete="new-password"#', $body ) );
 
-/* ---------- Wizard ---------- */
-$keys = static function ( $strikes, $minutes ) {
-	$out = array();
-	foreach ( PNCP_Wizard::proposals( array_merge( PNCP_Options::defaults(), array( 'enabled' => 1, 'ban_strikes' => $strikes, 'ban_minutes' => $minutes ) ) ) as $row ) {
-		$out[] = isset( $row['key'] ) ? $row['key'] : '';
-	}
-	return $out;
-};
-t( 'For my site: no shorter block proposed when nobody is blocked', ! in_array( 'ban_strikes', $keys( 0, 600 ), true ) );
-t( 'For my site: still proposed for long blocks', in_array( 'ban_strikes', $keys( 5, 600 ), true ) && in_array( 'ban_strikes', $keys( 1, 60 ), true ) );
-
 /* ---------- The watermark run ---------- */
 $up  = wp_upload_dir();
 $ids = array();

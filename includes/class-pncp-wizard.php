@@ -477,8 +477,8 @@ final class PNCP_Wizard {
 		// Temporary blocks: at least 3 violations, at most 120 minutes (never longer than now). 0 = never block.
 		$strikes = (int) $s['ban_strikes'];
 		$minutes = (int) $s['ban_minutes'];
-		if ( $strikes > 0 && ( $minutes > 240 || $strikes < 3 ) ) { // 3.14.3: with 0 nobody is blocked, whatever the minutes.
-			$new_strikes = max( 3, $strikes );
+		if ( $minutes > 240 || ( $strikes > 0 && $strikes < 3 ) ) {
+			$new_strikes = $strikes > 0 && $strikes < 3 ? 3 : $strikes;
 			$new_minutes = min( $minutes, 120 );
 			$add(
 				'ban_strikes',
