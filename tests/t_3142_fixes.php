@@ -199,7 +199,8 @@ add_filter( 'pre_http_request', $http, 999, 3 );
 add_filter( 'option_siteurl', $https );
 $checks = call( 'PNCP_Hardening', 'run_live_checks' );
 $dir    = array_values( array_filter( $asked, static function ( $u ) { return false !== strpos( $u, 'wp-content/index.php' ); } ) );
-$wrong  = array_filter( $asked, static function ( $u ) { return 0 === strpos( $u, 'http://' ) && preg_match( '#wp-(?:admin|login|includes|content)|xmlrpc|readme#', $u ); } );
+// Το uploads έχει από τη φόρτωση το http του site δοκιμής (WP_CONTENT_URL)· σε https site το ελέγχει το docker/scheme.sh.
+$wrong  = array_filter( $asked, static function ( $u ) { return 0 === strpos( $u, 'http://' ) && false === strpos( $u, '/uploads/' ) && preg_match( '#wp-(?:admin|login|includes|content)|xmlrpc|readme#', $u ); } );
 t( 'B7 no file of WordPress is asked over http', ! $wrong, implode( ' ', $wrong ) );
 t( 'B7 wp-content is asked with the scheme of the site', $dir && 0 === strpos( $dir[0], 'https://' ), implode( ' ', $dir ) );
 t( 'B8 an open login page: off', isset( $checks['login'] ) && 'off' === $checks['login']['state'] );
