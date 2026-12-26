@@ -786,8 +786,8 @@ final class PNCP_Cli_Server {
 		foreach ( $changed as $f ) {
 			$servers[ $f['server'] ] = isset( $servers[ $f['server'] ] ) ? $servers[ $f['server'] ] && $f['htaccess'] : $f['htaccess'];
 		}
-		$reloaded = array(); // The commands of the servers reloaded so far.
-		$fail     = static function ( $what, $output ) use ( $done, &$reloaded ) {
+		$reloaded = new ArrayObject(); // The commands of the servers reloaded so far.
+		$fail     = static function ( $what, $output ) use ( $done, $reloaded ) {
 			$bad = self::restore( $done );
 			foreach ( $bad ? array() : $reloaded as $command ) {
 				// 3.14.3: a server that already read the new rules reads the files put back.

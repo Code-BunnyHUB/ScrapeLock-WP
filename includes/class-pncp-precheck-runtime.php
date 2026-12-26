@@ -2379,7 +2379,7 @@ final class PNCP_Precheck_Runtime {
 			if ( $count <= $limit ) {
 				return false;
 			}
-			$first = self::mem_add( $c, 'over:' . md5( $key ) . ':' . (int) floor( $now / 60 ), 1, 120 );
+			$first = self::mem_add( $c, 'over:' . md5( $key ) . ':' . (int) floor( $now / 60 ), '1', 120 );
 			return null === $first ? $count === $limit + 1 : $first;
 		}
 		if ( $count <= $limit ) {

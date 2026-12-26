@@ -2053,7 +2053,7 @@ final class PNCP_Watermark {
 	 * @return bool
 	 */
 	private static function fits( $path ) {
-		if ( ! defined( 'GD_BUNDLED' ) || ! GD_BUNDLED ) {
+		if ( ! defined( 'GD_BUNDLED' ) || ! constant( 'GD_BUNDLED' ) ) {
 			return true;
 		}
 		$limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );

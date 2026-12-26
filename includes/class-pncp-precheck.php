@@ -1157,7 +1157,7 @@ final class PNCP_Precheck {
 			return true;
 		}
 		try {
-			token_get_all( $code, TOKEN_PARSE );
+			$tokens = token_get_all( $code, TOKEN_PARSE );
 		} catch ( Throwable $e ) {
 			return false;
 		}
