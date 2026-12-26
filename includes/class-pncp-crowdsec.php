@@ -474,10 +474,7 @@ final class PNCP_Crowdsec {
 			update_option( self::RANGES, self::live_ranges( array_slice( $ranges + (array) get_option( self::RANGES, array() ), 0, self::MAX_RANGES, true ) ), false );
 			return $left;
 		}
-		// Addresses that were not in this download go now: every row of this list got $until above.
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table.
-		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE until_ts < %d', self::table(), $until ) );
+		self::remove_others( $add ); // Addresses that were not in this download go now.
 		update_option( self::RANGES, $ranges, false );
 		return true;
 	}
@@ -658,7 +655,8 @@ final class PNCP_Crowdsec {
 				}
 			}
 			self::remove( $gone );
-		} while ( 5000 === count( $ips ) );
+			$full = 5000 === count( $ips );
+		} while ( $full );
 	}
 
 	/**

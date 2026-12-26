@@ -41,6 +41,9 @@ final class PNCP_Fastcgi_Cache {
 	/** The last purge of a web request or WP-CLI (counts only; not autoloaded). */
 	const LAST = 'pncp_fastcgi_last';
 
+	/** 3.14.3: the event that goes on with a purge that did not reach the end (purge_known()). */
+	const MORE = 'pncp_fastcgi_purge_more';
+
 	/** Bytes read from a file to find its KEY line (a longer key is read up to KEY_BYTES). */
 	const HEAD_BYTES = 1024;
 
@@ -258,22 +261,33 @@ final class PNCP_Fastcgi_Cache {
 	 * @param string[]                                     $hosts   This site's hosts.
 	 * @param string                                       $base    The home path ("/" or "/sub/").
 	 * @param array<int, array{host:string, uri:string}>|null $targets Addresses, or null for the whole site.
+	 * @param array<string, int>                           $others  3.14.3: home paths of the network's other sites below $base, as keys.
 	 * @return bool
 	 */
-	public static function key_matches( $key, $hosts, $base, $targets = null ) {
+	public static function key_matches( $key, $hosts, $base, $targets = null, $others = array() ) {
 		$hit = self::key_host( $key, $hosts );
 		if ( null === $hit ) {
 			return false;
 		}
 		list( $host, $rest ) = $hit;
 		if ( null === $targets ) {
+			if ( $others ) {
+				// Another site's page: its address starts with that site's home path.
+				$path = trailingslashit( explode( '?', $rest, 2 )[0] );
+				for ( $at = strpos( $path, '/', 1 ); false !== $at; $at = strpos( $path, '/', $at + 1 ) ) {
+					if ( isset( $others[ substr( $path, 0, $at + 1 ) ] ) ) {
+						return false;
+					}
+				}
+			}
 			return '/' === $base || '' === $base || 0 === strpos( $rest, $base ) || rtrim( $base, '/' ) === $rest || 0 === strpos( $rest, rtrim( $base, '/' ) . '?' );
 		}
+		$rest = self::same_case( $rest );
 		foreach ( $targets as $t ) {
 			if ( $t['host'] !== $host ) {
 				continue;
 			}
-			$uri = $t['uri'];
+			$uri = self::same_case( $t['uri'] );
 			if ( $rest === $uri ) {
 				return true;
 			}
@@ -285,6 +299,52 @@ final class PNCP_Fastcgi_Cache {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * 3.14.3: percent-encoding in one spelling: %ce%b1 (WordPress) and %CE%B1 (browsers) are the same address.
+	 *
+	 * @param string $uri Address.
+	 * @return string
+	 */
+	private static function same_case( $uri ) {
+		return (string) preg_replace_callback(
+			'/%[0-9a-f]{2}/i',
+			static function ( $m ) {
+				return strtoupper( $m[0] );
+			},
+			(string) $uri
+		);
+	}
+
+	/**
+	 * 3.14.3: on a multisite in folders, the home paths of the other sites below this one's: the pages of the main
+	 * site are at "/", and so are, by their path alone, those of every other site.
+	 *
+	 * @param string $base This site's home path.
+	 * @return array<string, int> Paths as keys.
+	 */
+	private static function other_paths( $base ) {
+		$out = array();
+		if ( ! is_multisite() ) {
+			return $out;
+		}
+		$site  = get_site();
+		$sites = get_sites(
+			array(
+				'domain'                 => $site ? $site->domain : '',
+				'site__not_in'           => array( get_current_blog_id() ),
+				'number'                 => 10000,
+				'update_site_meta_cache' => false,
+			)
+		);
+		foreach ( $sites as $other ) {
+			$path = trailingslashit( (string) $other->path );
+			if ( strlen( $path ) > strlen( $base ) && 0 === strpos( $path, $base ) ) {
+				$out[ $path ] = 1;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -336,6 +396,7 @@ final class PNCP_Fastcgi_Cache {
 		$hosts   = isset( $opts['hosts'] ) ? array_map( 'strtolower', $opts['hosts'] ) : PNCP_Edge::site_hosts();
 		$targets = null === $urls ? null : self::targets( $urls );
 		$base    = self::base_path();
+		$others  = null === $targets ? self::other_paths( $base ) : array();
 		$stop    = microtime( true ) + max( 0.1, $seconds );
 		$out     = array();
 		$seen    = array();
@@ -366,6 +427,7 @@ final class PNCP_Fastcgi_Cache {
 			$ctx           = array(
 				'hosts'   => $hosts,
 				'base'    => $base,
+				'others'  => $others,
 				'targets' => $targets,
 				'dry'     => ! empty( $opts['dry'] ),
 				'limit'   => max( 1, $limit ),
@@ -382,7 +444,7 @@ final class PNCP_Fastcgi_Cache {
 	 *
 	 * @param string                                                                                                 $dir   Folder.
 	 * @param int                                                                                                    $depth Level below the root.
-	 * @param array{hosts:string[], base:string, targets:array<int, array{host:string, uri:string}>|null, dry:bool, limit:int, stop:float} $ctx What to delete.
+	 * @param array{hosts:string[], base:string, others:array<string, int>, targets:array<int, array{host:string, uri:string}>|null, dry:bool, limit:int, stop:float} $ctx What to delete.
 	 * @param array<string, mixed>                                                                                   $row   Counts (by reference).
 	 */
 	private static function walk( $dir, $depth, $ctx, &$row ) {
@@ -419,7 +481,7 @@ final class PNCP_Fastcgi_Cache {
 			}
 			++$row['files'];
 			$key = self::read_key( $path );
-			if ( null === $key || ! self::key_matches( $key, $ctx['hosts'], $ctx['base'], $ctx['targets'] ) ) {
+			if ( null === $key || ! self::key_matches( $key, $ctx['hosts'], $ctx['base'], $ctx['targets'], $ctx['others'] ) ) {
 				++$row['other'];
 				continue;
 			}
@@ -449,9 +511,44 @@ final class PNCP_Fastcgi_Cache {
 		if ( ! $dirs ) {
 			return array();
 		}
-		$rows = self::purge( $dirs );
+		// 3.14.3: in the background there is time for more; a purge that stopped before the end goes on there, as long
+		// as it gets further (the files of other sites are read again each time).
+		$cron = wp_doing_cron();
+		$rows = self::purge(
+			$dirs,
+			null,
+			$cron ? array(
+				'limit'   => (int) apply_filters( 'pncp_fastcgi_purge_limit', 500000 ),
+				'seconds' => 20.0,
+			) : array()
+		);
 		self::remember( $rows, 'auto' );
+		foreach ( $rows as $row ) {
+			if ( $row['capped'] && ( ! $cron || $row['removed'] > 0 ) ) {
+				if ( ! wp_next_scheduled( self::MORE ) ) {
+					wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::MORE );
+				}
+				break;
+			}
+		}
 		return $rows;
+	}
+
+	/**
+	 * 3.14.3: what purge_known() did, in one word: inactive (no folder), cleaned, partial (not every file, or not
+	 * yet), failed (nothing could be done).
+	 *
+	 * @param array<int, array<string, mixed>> $rows Result of purge().
+	 * @return string
+	 */
+	public static function status( $rows ) {
+		$bad  = 0;
+		$good = 0;
+		foreach ( $rows as $row ) {
+			$bad  += '' !== $row['error'] || $row['failed'] > 0 || $row['capped'] ? 1 : 0;
+			$good += '' === $row['error'] && ( ! $row['failed'] || $row['removed'] > 0 ) ? 1 : 0;
+		}
+		return ! $rows ? 'inactive' : ( ! $bad ? 'cleaned' : ( $good ? 'partial' : 'failed' ) );
 	}
 
 	/**
@@ -760,15 +857,17 @@ final class PNCP_Fastcgi_Cache {
 	 * @param array<int, array{name:string, args:string[], block:array<int, mixed>|null}> $nodes Directives.
 	 * @param array{names:string[], cache:string[], key:string}                            $s     The server.
 	 * @param array<string, string>                                                        $paths zone => folder.
+	 * @param bool                                                                         $inside 3.14.3: in a location.
 	 */
-	private static function server_scan( $nodes, &$s, &$paths ) {
+	private static function server_scan( $nodes, &$s, &$paths, $inside = false ) {
 		foreach ( $nodes as $d ) {
 			if ( 'server_name' === $d['name'] ) {
 				foreach ( $d['args'] as $name ) {
 					$s['names'][] = strtolower( $name );
 				}
 			} elseif ( 'fastcgi_cache' === $d['name'] && isset( $d['args'][0] ) ) {
-				if ( ! in_array( $d['args'][0], $s['cache'], true ) ) {
+				// 3.14.3: "off" in one location says nothing about the others, which still inherit the cache of http { }.
+				if ( ! ( $inside && 'off' === $d['args'][0] ) && ! in_array( $d['args'][0], $s['cache'], true ) ) {
 					$s['cache'][] = $d['args'][0];
 				}
 			} elseif ( 'fastcgi_cache_key' === $d['name'] && isset( $d['args'][0] ) && '' === $s['key'] ) {
@@ -780,7 +879,7 @@ final class PNCP_Fastcgi_Cache {
 					}
 				}
 			} elseif ( is_array( $d['block'] ) ) {
-				self::server_scan( $d['block'], $s, $paths );
+				self::server_scan( $d['block'], $s, $paths, true );
 			}
 		}
 	}
