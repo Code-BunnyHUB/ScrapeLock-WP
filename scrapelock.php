@@ -272,7 +272,7 @@ function pncp_deactivate_site() {
 	// wp_unschedule_hook() removes every event of a hook, whatever its arguments: some carry some (the missing
 	// IP lists, the image to clean up, the numbers in the surge email), which wp_clear_scheduled_hook() would
 	// only remove when given the same ones.
-	foreach ( array( PNCP_Ip::CRON, PNCP_Log::CRON, PNCP_Log::CRON . '_more', PNCP_Integrity::OFFICIAL, PNCP_Integrity::RESUME, PNCP_Surge::MAIL, PNCP_Surge::MAIL_ALERT, PNCP_Defer::CRON, PNCP_Watermark::CRON_UNMARK, 'pncp_background_purge', 'pncp_upgrade_files', PNCP_Crowdsec::CRON, PNCP_Bunny::CRON, 'pncp_attack_report_weekly', PNCP_Traffic::CRON ) as $pncp_hook ) {
+	foreach ( array( PNCP_Ip::CRON, PNCP_Log::CRON, PNCP_Log::CRON . '_more', PNCP_Integrity::OFFICIAL, PNCP_Integrity::RESUME, PNCP_Surge::MAIL, PNCP_Surge::MAIL_ALERT, PNCP_Defer::CRON, PNCP_Watermark::CRON_UNMARK, 'pncp_background_purge', PNCP_Fastcgi_Cache::MORE, 'pncp_upgrade_files', PNCP_Crowdsec::CRON, PNCP_Bunny::CRON, 'pncp_attack_report_weekly', PNCP_Traffic::CRON ) as $pncp_hook ) {
 		wp_unschedule_hook( $pncp_hook );
 	}
 	wp_unschedule_hook( 'pncp_copyfind_scan' ); // 3.14.0 copyfind: the weekly search.
@@ -810,7 +810,7 @@ function pncp_purge_page_cache() {
 		$rows[] = array(
 			'name'   => 'Nginx fastcgi cache',
 			'kind'   => 'page',
-			'status' => PNCP_Fastcgi_Cache::purge_known() ? 'cleaned' : 'inactive',
+			'status' => PNCP_Fastcgi_Cache::status( PNCP_Fastcgi_Cache::purge_known() ), // 3.14.3: cleaned, partial, failed or inactive.
 		);
 	}
 	// Cloudflare plugin: purges the edge cache when its APO or HTML caching is on (otherwise it does nothing).
@@ -1019,6 +1019,7 @@ function pncp_schedule_purge() {
 	pncp_spawn_cron(); // 3.4.3: not where DISABLE_WP_CRON is set.
 }
 add_action( 'pncp_background_purge', 'pncp_purge_page_cache' );
+add_action( 'pncp_fastcgi_purge_more', array( 'PNCP_Fastcgi_Cache', 'purge_known' ) ); // 3.14.3: the rest of a large cache folder.
 
 /**
  * After a settings change the per-request caches are forgotten.

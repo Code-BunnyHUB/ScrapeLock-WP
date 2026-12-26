@@ -1998,6 +1998,11 @@ final class PNCP_Edge {
 		if ( '' === $base || ! preg_match( '#^https?://[^\s/?\#]+(/[^\s?\#]*)?$#i', $base ) ) {
 			$base = $def;
 		}
+		// 3.14.3: the token travels in every request: only over https, except to a local test host (*.test), as in
+		// PNCP_Bunny::base().
+		if ( 0 === stripos( $base, 'http://' ) && '.test' !== strtolower( substr( (string) wp_parse_url( $base, PHP_URL_HOST ), -5 ) ) ) {
+			$base = 'https' . substr( $base, 4 );
+		}
 		return $base . substr( $url, strlen( $def ) );
 	}
 
@@ -2103,7 +2108,7 @@ final class PNCP_Edge {
 				return array(
 					'status'  => $r['status'],
 					'done'    => $done,
-					'message' => $r['message'],
+					'message' => self::purge_message( $r ),
 				);
 			}
 			$done += count( $chunk );
@@ -2133,8 +2138,21 @@ final class PNCP_Edge {
 		return array(
 			'status'  => $r['status'],
 			'done'    => 'ok' === $r['status'] ? 1 : 0,
-			'message' => $r['message'],
+			'message' => self::purge_message( $r ),
 		);
+	}
+
+	/**
+	 * 3.14.3: the message of a refused purge: Cloudflare has a permission of its own for it.
+	 *
+	 * @param array<string, mixed> $r Result of request().
+	 * @return string
+	 */
+	private static function purge_message( $r ) {
+		if ( 'denied' === $r['status'] && isset( $r['kind'] ) && 'permission' === $r['kind'] ) {
+			return __( 'Cloudflare refused the purge: the token also needs the permission Zone → Cache Purge → Purge for this zone.', 'scrapelock' );
+		}
+		return (string) $r['message'];
 	}
 
 	/**

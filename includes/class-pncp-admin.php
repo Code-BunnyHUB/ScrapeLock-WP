@@ -2034,7 +2034,9 @@ final class PNCP_Admin {
 			esc_html_e( 'Not downloaded yet.', 'scrapelock' );
 		}
 		echo '</p>';
-		if ( '' !== (string) $state['error'] ) {
+		if ( ! empty( $state['left'] ) ) {
+			echo '<p class="pncp-inline-warning">' . esc_html( (string) $state['error'] ) . '</p>'; // 3.14.3: not whole yet, nothing failed.
+		} elseif ( '' !== (string) $state['error'] ) {
 			printf(
 				'<p class="pncp-inline-warning">%s</p>',
 				esc_html(
@@ -2144,7 +2146,7 @@ final class PNCP_Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only decides whether a part is shown open.
 		$message = isset( $_GET['pncp_message'] ) ? sanitize_key( wp_unslash( $_GET['pncp_message'] ) ) : '';
 		return PNCP_Admin_Sections::requested( 'pncp-acc-lists' )
-			|| in_array( $message, array( 'lists', 'lists_partial', 'crowdsec', 'crowdsec_failed', 'geo', 'geo_failed' ), true );
+			|| in_array( $message, array( 'lists', 'lists_partial', 'crowdsec', 'crowdsec_failed', 'crowdsec_partial', 'geo', 'geo_failed' ), true );
 	}
 
 	/**
@@ -3807,7 +3809,8 @@ final class PNCP_Admin {
 				break;
 			case 'crowdsec_sync': // 3.7.
 				$result = PNCP_Crowdsec::sync( true );
-				self::back( 'bots', is_wp_error( $result ) ? 'crowdsec_failed' : 'crowdsec' );
+				$partial = is_wp_error( $result ) && 'pncp_crowdsec_partial' === $result->get_error_code(); // 3.14.3.
+				self::back( 'bots', $partial ? 'crowdsec_partial' : ( is_wp_error( $result ) ? 'crowdsec_failed' : 'crowdsec' ) );
 				break;
 			case 'clear_ai_refs': // 3.7.
 				PNCP_Ai_Referrals::clear();
@@ -4023,6 +4026,7 @@ final class PNCP_Admin {
 			'perm_refused'     => array( 'error', __( 'Not blocked: this is the server, your own, a private, an always-allowed or an official (search engine, CDN) address.', 'scrapelock' ) ),
 			'lists'            => array( 'success', __( 'IP lists refreshed.', 'scrapelock' ) ),
 			'crowdsec'         => array( 'success', __( 'CrowdSec blocklist updated.', 'scrapelock' ) ),
+			'crowdsec_partial' => array( 'warning', __( 'The CrowdSec blocklist is large and only a part of it was updated: the rest follows in the next minutes.', 'scrapelock' ) ), // 3.14.3.
 			'crowdsec_failed'  => array( 'error', __( 'The CrowdSec blocklist was not updated and the previous one stays: see the reason under “Official IP lists”.', 'scrapelock' ) ),
 			'ai_cleared'       => array( 'success', __( 'The counts of visits from AI assistants were deleted.', 'scrapelock' ) ),
 			'geo'              => array( 'success', __( 'Country database downloaded.', 'scrapelock' ) ),
