@@ -264,19 +264,32 @@ final class PNCP_Precheck_Runtime {
 		);
 		$file = $dir . '/config.json';
 		$name = self::cfg_key( $dir );
-		if ( function_exists( 'apcu_enabled' ) && apcu_enabled() ) {
-			$cached = apcu_fetch( $name );
-			if ( is_array( $cached ) && isset( $cached[1], $cached[2] ) && is_array( $cached[1] ) && 'mem' === $cached[0] ) {
-				if ( ( isset( $cached[3] ) && (int) $cached[3] > time() - self::CFG_FRESH ) || ! apcu_add( $name . '_chk', 1, self::CFG_HOLD ) ) {
-					return array_merge( $cached[1], $base );
-				}
-				$version = self::file_version( $file );
-				apcu_store( $name . '_chk', 1, self::CFG_CHECK ); // The stat() returned: the next one in CFG_CHECK.
-				if ( in_array( $version, array( '', $cached[2] ), true ) ) {
-					return array_merge( $cached[1], $base );
-				}
+		// 3.14.3: APCu as before only where every PHP process shares it (apcu_usable()). Elsewhere (CGI, LiteSpeed
+		// LSAPI) WordPress reaches the copy of its own process alone, and the others went on with the old settings
+		// for up to CFG_FRESH: there Redis holds the configuration, or else a copy counts only while the file is
+		// the same (a stat() in each request).
+		$cached = function_exists( 'apcu_enabled' ) && apcu_enabled() ? apcu_fetch( $name ) : false;
+		$cached = is_array( $cached ) && isset( $cached[1], $cached[2] ) && is_array( $cached[1] ) && 'mem' === $cached[0] ? $cached : null;
+		$shared = self::apcu_usable( array( 'apcu' => true ) + ( null !== $cached ? $cached[1] : array() ) );
+		if ( null !== $cached && ! empty( $cached[1]['off'] ) ) {
+			$cached = null; // Turned off from WP-CLI (PNCP_Precheck::remove()): only the file can turn it on again.
+		}
+		if ( null !== $cached && ( $shared || ! $redis ) ) {
+			if ( $shared && ( ( isset( $cached[3] ) && (int) $cached[3] > time() - self::CFG_FRESH ) || ! apcu_add( $name . '_chk', 1, self::CFG_HOLD ) ) ) {
+				return array_merge( $cached[1], $base );
 			}
-		} elseif ( $redis ) {
+			$version = self::file_version( $file );
+			if ( $shared ) {
+				apcu_store( $name . '_chk', 1, self::CFG_CHECK ); // The stat() returned: the next one in CFG_CHECK.
+			}
+			if ( '' === $version && self::folder_gone( $dir ) ) {
+				self::forget_config( $base );
+				return null;
+			}
+			if ( in_array( $version, array( '', $cached[2] ), true ) ) {
+				return array_merge( $cached[1], $base );
+			}
+		} elseif ( $redis && ! $shared ) {
 			$keys = array( self::mem_key( $base, 'redis', 'cfg' ), self::mem_key( $base, 'redis', 'cfgv' ), self::mem_key( $base, 'redis', 'cfgchk' ), self::mem_key( $base, 'redis', 'cfgt' ) );
 			$got  = self::redis_call(
 				$base,
@@ -286,12 +299,19 @@ final class PNCP_Precheck_Runtime {
 				}
 			);
 			$c = is_array( $got ) && is_string( $got[0] ) ? json_decode( $got[0], true ) : null;
+			if ( is_array( $c ) && ! empty( $c['off'] ) ) {
+				$c = null;
+			}
 			if ( self::cfg_ok( $c ) && ( (int) $got[2] > time() - self::CFG_FRESH || true !== self::mem_add( $base, 'cfgchk', '1', self::CFG_HOLD ) ) ) {
 				return array_merge( (array) $c, $base );
 			}
 			if ( self::cfg_ok( $c ) ) {
 				$version = self::file_version( $file );
 				self::mem_set( $base, 'cfgchk', '1', self::CFG_CHECK ); // The stat() returned: the next one in CFG_CHECK.
+				if ( '' === $version && self::folder_gone( $dir ) ) {
+					self::forget_config( $base );
+					return null;
+				}
 				if ( in_array( $version, array( '', (string) $got[1] ), true ) ) {
 					return array_merge( (array) $c, $base );
 				}
@@ -299,7 +319,7 @@ final class PNCP_Precheck_Runtime {
 		}
 		$json = (string) @file_get_contents( $file );
 		$c    = json_decode( $json, true );
-		if ( ! self::cfg_ok( $c ) ) {
+		if ( ! self::cfg_ok( $c ) || ! empty( $c['off'] ) ) {
 			return null;
 		}
 		self::cache_config( $base, $c, $json );
@@ -317,6 +337,39 @@ final class PNCP_Precheck_Runtime {
 		clearstatcache( true, $file );
 		$stat = @stat( $file );
 		return false === $stat ? '' : $stat['mtime'] . '|' . $stat['size'] . '|' . $stat['ino'];
+	}
+
+	/**
+	 * 3.14.3: is the data folder gone while the uploads folder above it is there? Then the check was turned off (or
+	 * ScrapeLock removed) and only its lines stayed in wp-config.php: a copy in APCu or Redis no longer counts.
+	 * Anything else that keeps config.json from being read (a disk that is away) keeps the copy.
+	 *
+	 * @param string $dir The data folder.
+	 * @return bool
+	 */
+	private static function folder_gone( $dir ) {
+		return ! @is_dir( $dir ) && @is_dir( dirname( dirname( $dir ) ) );
+	}
+
+	/**
+	 * 3.14.3: deletes the copies of the configuration and the crawler lists in APCu (this PHP's) and Redis.
+	 *
+	 * @param array<string, mixed> $base The data folder and Redis connection.
+	 */
+	public static function forget_config( $base ) {
+		if ( function_exists( 'apcu_enabled' ) && apcu_enabled() ) {
+			$name = self::cfg_key( (string) $base['dir'] );
+			apcu_delete( array( $name, $name . '_chk', $name . '_crawlers' ) );
+		}
+		if ( ! empty( $base['redis'] ) ) {
+			self::mem_del(
+				array(
+					'dir'   => $base['dir'],
+					'redis' => $base['redis'],
+				),
+				array( 'cfg', 'cfgv', 'cfgt', 'cfgchk', 'crawlers' )
+			);
+		}
 	}
 
 	/**
@@ -359,11 +412,14 @@ final class PNCP_Precheck_Runtime {
 			if ( empty( $c['apcu'] ) ) {
 				return '';
 			}
-			$sets = json_decode( $crawlers, true );
-			apcu_store( self::cfg_key( $dir ), array( 'mem', $c, self::file_version( $dir . '/config.json' ), time() ) );
-			apcu_add( self::cfg_key( $dir ) . '_chk', 1, self::CFG_CHECK );
-			apcu_store( self::cfg_key( $dir ) . '_crawlers', is_array( $sets ) ? $sets : array() );
-			return 'apcu';
+			// 3.14.3: an APCu that the PHP processes do not share only without Redis, as load() reads them.
+			if ( self::apcu_usable( $c ) || empty( $base['redis'] ) ) {
+				$sets = json_decode( $crawlers, true );
+				apcu_store( self::cfg_key( $dir ), array( 'mem', $c, self::file_version( $dir . '/config.json' ), time() ) );
+				apcu_add( self::cfg_key( $dir ) . '_chk', 1, self::CFG_CHECK );
+				apcu_store( self::cfg_key( $dir ) . '_crawlers', is_array( $sets ) ? $sets : array() );
+				return 'apcu';
+			}
 		}
 		if ( ! empty( $base['redis'] ) && self::mem_set( $base, 'cfg', $json, 0 ) ) {
 			self::mem_set( $base, 'cfgv', self::file_version( $dir . '/config.json' ), 0 );
@@ -650,6 +706,17 @@ final class PNCP_Precheck_Runtime {
 		$ua         = isset( $_SERVER['HTTP_USER_AGENT'] ) ? strtolower( (string) $_SERVER['HTTP_USER_AGENT'] ) : '';
 		$unverified = false;
 		$claimed    = false;
+		// 3.14.3: DuckDuckBot, Google's other fetchers and the allowed AI search bots from their official addresses:
+		// never limited or blocked, as in the normal check, which lets them through before the bans.
+		foreach ( $per_ip && '' !== $ua && isset( $c['verified'] ) ? (array) $c['verified'] : array() as $entry ) {
+			if ( ! self::ua_listed( $ua, (array) $entry['ua'] ) || ( empty( $entry['ai'] ) && ! empty( $c['bots'] ) && self::ua_listed( $ua, (array) $c['bots'] ) ) ) {
+				continue;
+			}
+			$set = self::crawler_set( $c, (int) $entry['set'] );
+			if ( null !== $set && self::in_any( $ip, $set ) ) {
+				return null;
+			}
+		}
 		foreach ( $c['crawlers'] as $i => $crawler ) {
 			if ( self::ua_in( $ua, $crawler['ua'] ) ) {
 				$claimed = true;
@@ -687,6 +754,15 @@ final class PNCP_Precheck_Runtime {
 			$allowed = true;
 			$strong  = true; // 3.13.0: as before, never the human check's stricter limit there.
 		}
+		// 3.14.3: a request that names a signed AI agent the site turned on (PNCP_Webbotauth): refused by "Block it" (a
+		// page cache would answer it), or past the bot list and the browser checks, as WordPress lets it, which
+		// verifies the signature. The bans above and the limits below apply to it either way.
+		$agent  = self::signed_agent( $c );
+		$signed = 'allow' === $agent;
+		if ( '' !== $agent && ! $signed ) {
+			return array( 403, $agent, $ip );
+		}
+		$allowed = $allowed || $signed;
 		// 3.14.0 paycrawl: an AI crawler of a group answered with HTTP 402 (PNCP_Paycrawl): the 402 here, before a page
 		// cache could serve it the page; with a valid access token it goes on as an allowed User-Agent.
 		$paycrawl = $allowed || $well_known ? '' : self::paycrawl( $c, $ua );
@@ -710,7 +786,7 @@ final class PNCP_Precheck_Runtime {
 		// HEAD), not for a claimed search engine, a feed, a static file, /.well-known/ or a login cookie, nor from an
 		// address on Google's or Apple's official lists: the normal check decides those.
 		$mismatch = '';
-		if ( ! empty( $c['headless'] ) && ( ! $allowed || ! $strong ) && ! $claimed && ! $well_known && self::countable() && ! self::login_cookie() && ! self::is_feed() && ! ( isset( $c['media'] ) && is_array( $c['media'] ) && self::is_media( $c ) ) ) {
+		if ( ! empty( $c['headless'] ) && ( ! $allowed || ! $strong ) && ! $signed && ! $claimed && ! $well_known && self::countable() && ! self::login_cookie() && ! self::is_feed() && ! ( isset( $c['media'] ) && is_array( $c['media'] ) && self::is_media( $c ) ) ) {
 			$raw      = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
 			$https    = self::https( $c );
 			$fake     = self::fake_browser( $raw, $https );
@@ -837,6 +913,25 @@ final class PNCP_Precheck_Runtime {
 			self::event( $c, 403, 'ban', $ip ); // The event keeps the exact IP for the log.
 		}
 		return array( 429, 'rate_page', $ip );
+	}
+
+	/**
+	 * 3.14.3: what the configuration says of the signed AI agent the request names ("signed": "allow" or the reason
+	 * to refuse it), '' when it names none or is not signed. The signature itself is not verified here.
+	 *
+	 * @param array<string, mixed> $c Configuration.
+	 * @return string
+	 */
+	private static function signed_agent( $c ) {
+		if ( empty( $c['signed'] ) || ! is_array( $c['signed'] ) || empty( $_SERVER['HTTP_SIGNATURE'] ) || empty( $_SERVER['HTTP_SIGNATURE_INPUT'] ) || empty( $_SERVER['HTTP_SIGNATURE_AGENT'] ) ) {
+			return '';
+		}
+		// "https://example.com", quoted or not, or a dictionary with one (PNCP_Webbotauth::agent_host()).
+		if ( ! preg_match( '#^(?:[^"]*")?https://([a-z0-9.-]+)(?=["/;,\s]|$)#i', trim( (string) $_SERVER['HTTP_SIGNATURE_AGENT'] ), $m ) ) {
+			return '';
+		}
+		$host = rtrim( strtolower( $m[1] ), '.' );
+		return isset( $c['signed'][ $host ] ) ? (string) $c['signed'][ $host ] : '';
 	}
 
 	/**
@@ -1068,6 +1163,10 @@ final class PNCP_Precheck_Runtime {
 		if ( ! empty( $c['open'] ) && is_array( $c['open'] ) && isset( $c['open'][ $raw ] ) && (int) $c['open'][ $raw ] > time() ) {
 			return false;
 		}
+		// 3.14.3: the REST API under another prefix.
+		if ( ! empty( $c['rest'] ) && 0 === stripos( rtrim( (string) preg_replace( '#^/index\.php(?=/)#i', '', $path ), '/' ) . '/', (string) $c['rest'] . '/' ) ) {
+			return false;
+		}
 		return ! preg_match( '#^/(?:index\.php/)?(?:wp-admin|wp-login\.php|wp-cron\.php|xmlrpc\.php|wp-json|wp-signup\.php|wp-activate\.php|wp-trackback\.php|wp-comments-post\.php|cp-[0-9a-f]{10})(?:/|$)#i', $path );
 	}
 
@@ -1207,9 +1306,13 @@ final class PNCP_Precheck_Runtime {
 			// 3.4.1: "Real visitor IP" left at the default, but the request comes from a Cloudflare edge: Cloudflare
 			// always writes CF-Connecting-IP itself, so it is the visitor (as in PNCP_Ip::client_ip()). Otherwise
 			// every visitor, banned or not, would pass here as the shared edge address.
-			$candidate = self::normalize_ip( (string) $_SERVER['HTTP_CF_CONNECTING_IP'] );
-			if ( '' !== $candidate ) {
-				$ip = $candidate;
+			if ( self::cf_hop( $remote, $c ) ) {
+				$candidate = self::normalize_ip( (string) $_SERVER['HTTP_CF_CONNECTING_IP'] );
+				if ( '' !== $candidate ) {
+					$ip = $candidate;
+				}
+			} else {
+				$ip = self::cf_behind_proxy( $remote, $c, $reliable ); // 3.14.3: another trusted proxy.
 			}
 		}
 		// 3.13.0: Bunny's marks from an address that is not in the edge list, as in PNCP_Ip::client_ip(): unreliable
@@ -1219,6 +1322,44 @@ final class PNCP_Precheck_Runtime {
 			$reliable = false;
 		}
 		return $ip;
+	}
+
+	/**
+	 * 3.14.3: CF-Connecting-IP from a trusted proxy that is not a Cloudflare edge: the visitor only when the proxy's
+	 * X-Forwarded-For says that Cloudflare was its client, as PNCP_Ip::cloudflare_behind_proxy().
+	 *
+	 * @param string               $remote   REMOTE_ADDR.
+	 * @param array<string, mixed> $c        Configuration.
+	 * @param bool                 $reliable Set to false when the IP may be spoofed.
+	 * @return string The visitor's IP, or REMOTE_ADDR.
+	 */
+	private static function cf_behind_proxy( $remote, $c, &$reliable ) {
+		$cf     = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ? self::normalize_ip( (string) $_SERVER['HTTP_CF_CONNECTING_IP'] ) : '';
+		$header = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? trim( (string) $_SERVER['HTTP_X_FORWARDED_FOR'] ) : '';
+		if ( '' === $header ) {
+			$reliable = false;
+			return '' !== $cf ? $cf : $remote;
+		}
+		$chain = explode( ',', $header );
+		for ( $i = count( $chain ) - 1; $i >= 0; $i-- ) {
+			$hop = self::normalize_ip( $chain[ $i ] );
+			if ( '' === $hop ) {
+				return $remote;
+			}
+			if ( self::cf_hop( $hop, $c ) && self::cf_edge( $hop, $c ) ) {
+				$xff = $i > 0 ? self::normalize_ip( $chain[ $i - 1 ] ) : '';
+				if ( ( '' === $cf || $xff !== $cf ) && ( empty( $c['cdn_secret_hash'] ) || ! self::cdn_trust_ok( $c ) ) ) {
+					$reliable = false;
+				}
+				self::$hops[] = $hop;
+				return '' !== $cf ? $cf : ( '' !== $xff ? $xff : $remote );
+			}
+			if ( ! self::in_any( $hop, $c['proxies'] ) ) {
+				return $remote;
+			}
+			self::$hops[] = $hop;
+		}
+		return $remote;
 	}
 
 	/**
@@ -1294,7 +1435,7 @@ final class PNCP_Precheck_Runtime {
 			return false;
 		}
 		// 3.14.3: or a public address of the site's own name (self_ips): a reverse proxy in front of the server.
-		if ( ! self::is_local( $remote ) && false !== filter_var( $remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) && ! self::is_own_address( $c, $remote ) ) {
+		if ( ! self::is_local( $remote ) && false !== filter_var( $remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) && ! self::is_own_address( $c, $remote ) && ! self::in_any( $remote, array( array(), array( '100.64.0.0/10' ) ) ) ) {
 			return false;
 		}
 		return '' !== self::forwarded_client();
@@ -1464,7 +1605,7 @@ final class PNCP_Precheck_Runtime {
 	 * @return bool
 	 */
 	public static function is_local( $ip ) {
-		return in_array( $ip, array( '127.0.0.1', '::1' ), true ) || ( isset( $_SERVER['SERVER_ADDR'] ) && (string) $_SERVER['SERVER_ADDR'] === $ip );
+		return in_array( $ip, array( '127.0.0.1', '::1' ), true ) || ( isset( $_SERVER['SERVER_ADDR'] ) && '' !== $ip && self::normalize_ip( (string) $_SERVER['SERVER_ADDR'] ) === $ip );
 	}
 
 	/**
@@ -1884,6 +2025,9 @@ final class PNCP_Precheck_Runtime {
 	 * @return bool
 	 */
 	public static function https( $c ) {
+		if ( self::visitor_http( $c ) ) {
+			return false;
+		}
 		if ( isset( $_SERVER['HTTPS'] ) && '' !== (string) $_SERVER['HTTPS'] && 'off' !== strtolower( (string) $_SERVER['HTTPS'] ) ) {
 			return true;
 		}
@@ -1892,6 +2036,25 @@ final class PNCP_Precheck_Runtime {
 		}
 		$proto = isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ? strtolower( trim( (string) $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) : '';
 		return 'https' === $proto && self::trusted( self::normalize_ip( isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '' ), $c );
+	}
+
+	/**
+	 * 3.14.3: does a proxy or CDN in front of the site say the visitor came over plain http, as
+	 * PNCP_Bots::visitor_https()? Browsers send no Sec-Fetch and Sec-CH-UA headers then.
+	 *
+	 * @param array<string, mixed> $c Configuration.
+	 * @return bool
+	 */
+	private static function visitor_http( $c ) {
+		$visitor = isset( $_SERVER['HTTP_CF_VISITOR'] ) ? (string) $_SERVER['HTTP_CF_VISITOR'] : '';
+		$proto   = isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ? (string) $_SERVER['HTTP_X_FORWARDED_PROTO'] : '';
+		if ( ! preg_match( '/"scheme"\s*:\s*"http"/i', $visitor ) && ! preg_match( '/^\s*http\s*(?:,|$)/i', $proto ) ) {
+			return false;
+		}
+		$remote = self::normalize_ip( isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '' );
+		return '' !== $remote && ( self::trusted( $remote, $c ) || self::in_any( $remote, $c['proxies'] )
+			|| false === filter_var( $remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE )
+			|| ( self::cdn_trust_ok( $c ) && self::is_cdn( $remote, $c ) ) );
 	}
 
 	/**

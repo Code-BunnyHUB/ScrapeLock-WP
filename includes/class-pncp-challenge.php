@@ -247,7 +247,7 @@ final class PNCP_Challenge {
 		if ( PNCP_Reputation::suspect( $ip ) ) {
 			$out[] = 'reputation';
 		}
-		if ( '' !== PNCP_Bots::fake_browser( $ua ) || '' !== PNCP_Bots::header_mismatch( $ua, PNCP_Bots::request_headers(), is_ssl() ) ) {
+		if ( '' !== PNCP_Bots::fake_browser( $ua ) || '' !== PNCP_Bots::header_mismatch( $ua, PNCP_Bots::request_headers(), PNCP_Bots::visitor_https() ) ) {
 			$out[] = 'headers';
 		}
 		if ( 'off' !== (string) ( isset( $s['crowdsec_mode'] ) ? $s['crowdsec_mode'] : 'off' ) && PNCP_Crowdsec::listed( $ip ) ) {
