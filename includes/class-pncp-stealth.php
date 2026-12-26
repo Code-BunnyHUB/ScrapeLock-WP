@@ -2460,7 +2460,8 @@ final class PNCP_Stealth {
 	public static function robots_txt( $output ) {
 		$admin = preg_quote( (string) self::same_host_path( admin_url() ), '#' );
 		$out   = preg_replace( '#^(?:Disallow|Allow):\s*' . $admin . '/(?:admin-ajax\.php)?\s*\R?#mi', '', (string) $output );
-		return is_string( $out ) ? $out : $output;
+		// 3.14.3: they may have been the only rules of "User-agent: *".
+		return is_string( $out ) ? PNCP_Bots::close_star_group( $out ) : $output;
 	}
 
 	/**

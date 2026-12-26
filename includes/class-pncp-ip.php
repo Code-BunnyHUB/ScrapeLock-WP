@@ -1348,10 +1348,12 @@ final class PNCP_Ip {
 	 */
 	public static function untrusted_proxy_peer() {
 		$remote = self::remote_addr();
-		if ( '' === $remote || ! ( self::is_local( $remote ) || self::is_private( $remote ) ) ) {
+		if ( '' === $remote || self::client_ip() !== $remote || '' === self::forwarded_client() ) {
 			return false;
 		}
-		return self::client_ip() === $remote && '' !== self::forwarded_client();
+		// 3.14.3: or a public address of the site's own name: a reverse proxy on another machine, in front of the
+		// server. Its visitors passed as the server itself (PNCP_Server_Ips::is_request()).
+		return self::is_local( $remote ) || self::is_private( $remote ) || ( class_exists( 'PNCP_Server_Ips' ) && PNCP_Server_Ips::is_server_ip( $remote ) );
 	}
 
 	/**

@@ -1060,6 +1060,7 @@ final class PNCP_Health {
 		$want     = self::robots_groups( $block );
 		$archives = array_map( 'strtolower', PNCP_Bots::archive_agents() );
 		$out      = array(
+			'closed'         => false,
 			'trap'           => false,
 			'ai'             => array(),
 			'ai_total'       => 0,
@@ -1069,6 +1070,8 @@ final class PNCP_Health {
 			'signal_count'   => count( $have['signals'] ),
 		);
 		$star     = self::robots_rules_for( $have, '*' );
+		// 3.14.3: "Disallow: /" for every crawler, also when two groups of the file became one (no "Allow: /" next to it).
+		$out['closed'] = self::robots_blocks( $star, '/' ) && ! in_array( array( 'allow', '/' ), $star, true );
 		foreach ( $want['groups'] as $group ) {
 			if ( in_array( '*', $group['agents'], true ) ) {
 				foreach ( $group['rules'] as $rule ) {
@@ -1160,6 +1163,7 @@ final class PNCP_Health {
 		$missing = isset( $data['missing'] ) && is_array( $data['missing'] ) ? $data['missing'] : array();
 		$missing = array_merge(
 			array(
+				'closed'         => false,
 				'trap'           => false,
 				'ai'             => array(),
 				'ai_total'       => 0,
@@ -1174,6 +1178,11 @@ final class PNCP_Health {
 		if ( 'file' === $source ) {
 			/* translators: %s: why the address could not be fetched */
 			$checked = ' ' . sprintf( __( '(Checked in the file itself: the address could not be fetched from the server: %s.)', 'scrapelock' ), self::reason_text( isset( $data['reason'] ) ? $data['reason'] : '' ) );
+		}
+		if ( $missing['closed'] ) {
+			/* translators: %s: address of robots.txt */
+			$text = sprintf( __( '%s tells every crawler to stay away from the whole site (“Disallow: /” for “User-agent: *”), Google and Bing included, so your pages can disappear from search results. ScrapeLock asks this only of AI crawlers and the other bots you block. Purge the page cache and the CDN cache and check again; if it stays, find the plugin, the file or the host setting that adds the line.', 'scrapelock' ), $robots_url );
+			return self::result( 'robots', 'critical', __( 'robots.txt closes the whole site to search engines', 'scrapelock' ), $text . $checked . $llms, 'bots', 'pncp-sec-ai', $recheck, $lines );
 		}
 		$items = array();
 		if ( $missing['trap'] ) {
