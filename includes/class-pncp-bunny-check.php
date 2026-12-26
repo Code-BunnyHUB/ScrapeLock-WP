@@ -559,6 +559,27 @@ final class PNCP_Bunny_Check {
 	}
 
 	/**
+	 * 3.14.3: is the rule that sends the CDN secret among the Edge Rules of the pull zone, switched on? True also when
+	 * Bunny's answer does not list them.
+	 *
+	 * @param array<mixed>|null $zone The pull zone as JSON.
+	 * @return bool
+	 */
+	private static function sends_secret( $zone ) {
+		$key = self::ZONE_FIELDS['edge_rules'];
+		$our = PNCP_Bunny::list_ours();
+		if ( ! isset( $zone[ $key ] ) || ! is_array( $zone[ $key ] ) || ! isset( $our[ PNCP_Bunny::SECRET_RULE ] ) ) {
+			return true;
+		}
+		foreach ( $zone[ $key ] as $rule ) {
+			if ( is_array( $rule ) && isset( $rule['Guid'] ) && is_scalar( $rule['Guid'] ) && in_array( strtolower( (string) $rule['Guid'] ), $our[ PNCP_Bunny::SECRET_RULE ]['guids'], true ) ) {
+				return ! isset( $rule['Enabled'] ) || ! empty( $rule['Enabled'] );
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * The items from this site's own settings: only through the CDN, the visitor's real IP, the import, the API's
 	 * recent failures.
 	 *
@@ -575,6 +596,15 @@ final class PNCP_Bunny_Check {
 		$rule  = PNCP_Bunny::secret_rule_state();
 		if ( '' === $secret ) {
 			$items[] = self::item( 'origin_only', 'warn', $label, __( 'No CDN shared secret is set: the server cannot tell Bunny\'s requests from requests sent straight to its address, which go around every rule at Bunny.', 'scrapelock' ), self::link_fix( 'bots', 'pncp-sec-ip', __( 'Set a CDN shared secret', 'scrapelock' ) ) );
+		} elseif ( PNCP_Bunny::secret_rule_moved() || ( 'on' === $rule && ! self::sends_secret( $zone ) ) ) {
+			// 3.14.3: another pull zone than the one the rule was made at, or the rule is gone or off at Bunny.
+			$items[] = self::item(
+				'origin_only',
+				PNCP_Origin::active() ? 'fail' : 'warn',
+				$label,
+				__( 'This pull zone does not send the CDN secret: the Edge Rule that adds it is missing or switched off there.', 'scrapelock' ) . ( PNCP_Origin::active() ? ' ' . __( '“Only through the CDN” is on, so every visitor who comes through this pull zone is refused.', 'scrapelock' ) : '' ),
+				$locked ? array() : self::post_fix( PNCP_Bunny::ACTION, PNCP_Bunny::ACTION, 'secret_on', __( 'Send the CDN secret from Bunny', 'scrapelock' ), 'wp scrapelock bunny secret on' )
+			);
 		} elseif ( 'on' !== $rule ) {
 			$items[] = self::item(
 				'origin_only',
