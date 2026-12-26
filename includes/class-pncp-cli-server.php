@@ -786,7 +786,8 @@ final class PNCP_Cli_Server {
 		foreach ( $changed as $f ) {
 			$servers[ $f['server'] ] = isset( $servers[ $f['server'] ] ) ? $servers[ $f['server'] ] && $f['htaccess'] : $f['htaccess'];
 		}
-		$reloaded = new ArrayObject(); // The commands of the servers reloaded so far.
+		/** @var ArrayObject<int, string> $reloaded The commands of the servers reloaded so far. */
+		$reloaded = new ArrayObject();
 		$fail     = static function ( $what, $output ) use ( $done, $reloaded ) {
 			$bad = self::restore( $done );
 			foreach ( $bad ? array() : $reloaded as $command ) {
