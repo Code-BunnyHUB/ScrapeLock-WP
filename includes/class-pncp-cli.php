@@ -899,6 +899,9 @@ final class PNCP_Cli {
 				if ( is_wp_error( $result ) ) {
 					WP_CLI::error( $result->get_error_message() );
 				}
+				if ( '' !== PNCP_Settings_Io::cdn_left_off() ) {
+					WP_CLI::warning( PNCP_Settings_Io::cdn_left_off() );
+				}
 				/* translators: 1: date and time, 2: what was about to change then (e.g. "Before an import") */
 				WP_CLI::success( sprintf( __( 'Restored the settings saved %1$s (%2$s). Run it again to undo this.', 'scrapelock' ), wp_date( 'Y-m-d H:i', (int) $list[0]['time'] ), $label ) );
 				return;
