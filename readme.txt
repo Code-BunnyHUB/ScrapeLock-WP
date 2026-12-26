@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.14.2
+Stable tag: 3.14.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -190,6 +190,22 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.14.3 =
+Only fixes, after a full review of the code. Settings kept.
+
+* Please do after the update: install the Nginx or Apache rules (and the fail2ban filter) again; untick once more the alert events you do not want; if you listed a private address and relied on everything below it being closed, add a line with a star, such as /shop/*.
+* Fix: an address that stays over the limit is now really blocked after the number of minutes you chose, with every kind of storage; payment callbacks are recognised more strictly; visitors behind a proxy at the site's own public address are told apart from the server; with Stealth on, robots.txt no longer asks search engines to stay away in one combination of settings, and Site Health says so if anything else does it.
+* Fix: bots and the pre-cache check: visitors on http behind a CDN are no longer taken for fake browsers; verified AI search bots and DuckDuckBot are not limited on cached pages; the check stops as soon as it is turned off; its blocks reach the system log; wp-config.php is never written when the result could not run.
+* Fix: signing in: someone else's failures on a shared address no longer lock out a person who signed in from there before, and that address no longer has unlimited tries for a known account.
+* Fix: Lockdown: "Lock again now" keeps your latest changes and says when it failed; payment settings added with a filter are protected; a lost phone can be replaced with recovery codes; a moved site, a snippet or a deleted fingerprint is reported correctly; a lock survives a change of PHP version.
+* Fix: watermark: an image optimizer or an interrupted run can no longer cost you the clean original, and phone photos stay upright.
+* Fix: Stealth and private addresses: page text next to unusual comments is kept, tests from WP-CLI and cron work on https sites, a private address closes what it names and no more, also when it is asked for by its ID.
+* Fix: Bunny, Cloudflare and CrowdSec: a new pull zone gets the CDN secret at once, a large blocklist is loaded in parts, old addresses in the import's memory are deleted after 8 days.
+* Fix: attacks and Traffic: a ban counts from the next request, a log shared by several sites is read only for this one, figures above one million requests stay complete.
+* Fix: "Block permanently" works for IPv6 (the whole /64 network); a broken image no longer stops the watermark run; the figures without a User-Agent are their own.
+* Fix: Find copies, reports and Sites: Greek sentences give phrases, a small weekly quota goes on where it stopped, scheduled jobs come back after deactivating and activating, a failed report is sent again, each recipient gets an email of their own.
+* Fix: excerpts respect membership plugins; pages with a Greek address get the challenge page; "Copy link" buttons, phone and email links and printing work with the copy protection on.
+
 = 3.14.2 =
 * Fix: on WooCommerce sites with the "Pre-cache check" on, updating the plugin could stop the site with a fatal error and leave the update half done. The file part of the update now waits until WordPress is ready, a failure is tried again later, and half-done updates are completed on their own.
 * Fix: a fatal error when another plugin changed a ScrapeLock setting while the plugins were still loading.
@@ -230,6 +246,9 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.14.3 =
+Only fixes, many of them important. Settings kept. After the update: install the Nginx or Apache rules again, and untick once more the alert events you do not want. Repeated offenders are now really blocked, so the log may show more blocks.
 
 = 3.14.2 =
 Important for WooCommerce sites: fixes a fatal error while updating. Settings kept. If you use the Nginx rules, install them again.

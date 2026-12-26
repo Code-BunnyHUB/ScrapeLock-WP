@@ -49,7 +49,9 @@ if ( 'apcu' === $part ) {
 		return $n;
 	}
 	function apcu_delete( $key ) {
-		unset( $GLOBALS['fake_apcu'][ $key ] );
+		foreach ( (array) $key as $one ) {
+			unset( $GLOBALS['fake_apcu'][ $one ] );
+		}
 		return true;
 	}
 	$GLOBALS['wp_filter']['pncp_use_apcu'][10][] = array( 'function' => static function () { return true; }, 'accepted_args' => 1 );
