@@ -111,7 +111,9 @@ The full description for the WordPress.org directory is in [`readme.txt`](readme
 
 Deactivate Content Protect (folder `content-protect`) and activate ScrapeLock. Settings, feed tokens and the block log are kept. If you pasted the old Apache rules, replace the `# BEGIN Content Protect` block with the new `# BEGIN ScrapeLock` block from the "Server rules" tab.
 
-## Use it with Claude Code
+## Use it with Claude
+
+**[Get the ScrapeLock skill in the Claude directory](https://claude.ai/customize/plugins/id/0db6b67b-bccf-402f-b98e-055c0e4fb9df%40anthropic-plugin-directory?via=directory)**, for Claude Code, Cowork and the Claude apps.
 
 This repository is also a Claude Code plugin marketplace (CodeBunny) with a ScrapeLock skill. Once ScrapeLock is active on your site, Claude can use WP-CLI to set it up, check that AI bots and fake Googlebots are refused while real visitors are not, read the log and help during a scraping attack. It asks before every change, and it does not install plugins, change server files or use CDN features. The skill is maintained in [codebunny-skills](https://github.com/Code-BunnyHUB/codebunny-skills); `agent-skill/` is a copy of it.
 
