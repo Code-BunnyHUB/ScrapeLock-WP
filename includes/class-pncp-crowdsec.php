@@ -63,6 +63,11 @@ final class PNCP_Crowdsec {
 	const CHUNK = 500;
 
 	/**
+	 * 3.14.3: seconds one sync may spend checking addresses (WP-CLI: no limit). What is left goes on a minute later.
+	 */
+	const BUDGET = 20;
+
+	/**
 	 * A list download is valid this long: an address that is no longer in it is removed by the next complete sync;
 	 * if syncs stop (the list's server is down), the addresses expire on their own after this.
 	 */
@@ -189,6 +194,7 @@ final class PNCP_Crowdsec {
 			$wpdb->suppress_errors( $suppress );
 			$found = null !== $until && (int) $until > $now;
 		}
+		$by_range = false;
 		if ( ! $found && ! empty( $state['ranges'] ) ) {
 			$ranges = get_option( self::RANGES, array() );
 			if ( is_array( $ranges ) && $ranges ) {
@@ -198,9 +204,11 @@ final class PNCP_Crowdsec {
 						$live[] = (string) $range;
 					}
 				}
-				$found = $live && PNCP_Ip::in_any( $ip, $live );
+				$by_range = $live && PNCP_Ip::in_any( $ip, $live );
 			}
 		}
+		// 3.14.3: a listed range can hold addresses that are never listed one by one (a CDN edge, a crawler, this server).
+		$found = $found || ( $by_range && '' !== self::usable_ip( $ip ) );
 		/**
 		 * Filter: is this IP in the CrowdSec blocklist? (E.g. to exempt your own monitoring.)
 		 *
@@ -215,7 +223,7 @@ final class PNCP_Crowdsec {
 	/**
 	 * The state: last successful sync, number of addresses and ranges, last error, LAPI stream started.
 	 *
-	 * @return array{synced:int, count:int, ranges:int, error:string, error_at:int, started:bool, mode:string, url:string}
+	 * @return array{synced:int, count:int, ranges:int, error:string, error_at:int, started:bool, mode:string, url:string, left:int}
 	 */
 	public static function state() {
 		$state = get_option( self::STATE, array() );
@@ -229,6 +237,7 @@ final class PNCP_Crowdsec {
 				'started'  => false,
 				'mode'     => '',
 				'url'      => '',
+				'left'     => 0, // 3.14.3: addresses the last sync had no time to check (0 = the list is whole).
 			),
 			is_array( $state ) ? $state : array()
 		);
@@ -254,6 +263,25 @@ final class PNCP_Crowdsec {
 		if ( ! self::enabled( $s ) ) {
 			return new WP_Error( 'pncp_crowdsec_off', __( 'CrowdSec is off.', 'scrapelock' ) );
 		}
+		// 3.14.3: one sync at a time: cron and "Sync now" together mixed two downloads.
+		if ( ! PNCP_Log::cache_add( 'pncp_crowdsec_lock', time(), 5 * MINUTE_IN_SECONDS ) ) {
+			return new WP_Error( 'pncp_crowdsec_running', __( 'Another update of the blocklist is running.', 'scrapelock' ) );
+		}
+		try {
+			return self::sync_now( $s, $force );
+		} finally {
+			PNCP_Log::cache_delete( 'pncp_crowdsec_lock' );
+		}
+	}
+
+	/**
+	 * The sync itself, while this request holds the lock.
+	 *
+	 * @param array<string, mixed> $s     Settings.
+	 * @param bool                 $force See sync().
+	 * @return true|WP_Error
+	 */
+	private static function sync_now( $s, $force ) {
 		$state = self::state();
 		if ( $state['mode'] !== $s['crowdsec_mode'] || $state['url'] !== $s['crowdsec_url'] ) {
 			self::clear();
@@ -265,8 +293,15 @@ final class PNCP_Crowdsec {
 		if ( 'list' === $s['crowdsec_mode'] && ! $force && time() - (int) $state['synced'] < HOUR_IN_SECONDS - MINUTE_IN_SECONDS ) {
 			return true; // A list is downloaded once an hour.
 		}
-		$result = 'lapi' === $s['crowdsec_mode'] ? self::sync_lapi( $s, $state ) : self::sync_list( $s, $state );
+		$result = 'lapi' === $s['crowdsec_mode'] ? self::sync_lapi( $s, $state ) : self::sync_list( $s );
 		$state  = self::state();
+		// 3.14.3: out of time: what was checked is in use next to the previous list, and a run in a minute goes on.
+		$state['left'] = is_int( $result ) ? $result : 0;
+		if ( is_int( $result ) ) {
+			/* translators: %s: number of IP addresses */
+			$result = new WP_Error( 'pncp_crowdsec_partial', sprintf( __( 'The list is large: %s of its addresses are not checked yet. The others are in use, the previous list stays, and the rest follows in the next minutes.', 'scrapelock' ), number_format_i18n( $result ) ) );
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON );
+		}
 		if ( is_wp_error( $result ) ) {
 			$state['error']    = $result->get_error_message();
 			$state['error_at'] = time();
@@ -286,7 +321,7 @@ final class PNCP_Crowdsec {
 	 *
 	 * @param array<string, mixed> $s     Settings.
 	 * @param array<string, mixed> $state State.
-	 * @return true|WP_Error
+	 * @return true|int|WP_Error Int: addresses left to check.
 	 */
 	private static function sync_lapi( $s, $state ) {
 		$startup  = empty( $state['started'] );
@@ -297,7 +332,10 @@ final class PNCP_Crowdsec {
 			),
 			untrailingslashit( (string) $s['crowdsec_url'] ) . '/v1/decisions/stream'
 		);
-		$response = wp_remote_get(
+		// 3.14.3: the agent sends each change once. Until this answer is stored whole, the next run asks for all of them.
+		$state['started'] = false;
+		self::save_state( $state );
+		$response = self::download(
 			$url,
 			array(
 				'timeout'             => 20,
@@ -317,9 +355,8 @@ final class PNCP_Crowdsec {
 		if ( ! is_array( $data ) ) {
 			return new WP_Error( 'pncp_crowdsec_json', __( 'The CrowdSec agent did not answer with JSON.', 'scrapelock' ) );
 		}
-		if ( $startup ) {
-			self::clear_rows(); // A full list follows: start from nothing.
-		}
+		$max     = (int) apply_filters( 'pncp_crowdsec_max', self::MAX );
+		$max     = $startup ? $max : max( 0, $max - self::count_rows() );
 		$now     = time();
 		$add     = array();
 		$ranges  = $startup ? array() : (array) get_option( self::RANGES, array() );
@@ -339,8 +376,8 @@ final class PNCP_Crowdsec {
 					$ranges[ $value ] = max( isset( $ranges[ $value ] ) ? (int) $ranges[ $value ] : 0, $now + $seconds );
 				}
 			} else {
-				$ip = self::usable_ip( $value );
-				if ( '' !== $ip ) {
+				$ip = self::public_ip( $value );
+				if ( '' !== $ip && ( isset( $add[ $ip ] ) || count( $add ) < $max ) ) {
 					$add[ $ip ] = max( isset( $add[ $ip ] ) ? $add[ $ip ] : 0, $now + $seconds );
 				}
 			}
@@ -359,8 +396,16 @@ final class PNCP_Crowdsec {
 				}
 			}
 		}
-		self::store( $add );
+		$left = self::check_and_store( $add );
 		self::remove( $removed );
+		if ( $left ) {
+			// The previous ranges stay too, until the list is whole.
+			update_option( self::RANGES, self::live_ranges( array_slice( $ranges + (array) get_option( self::RANGES, array() ), 0, self::MAX_RANGES, true ) ), false );
+			return $left;
+		}
+		if ( $startup ) {
+			self::remove_others( $add ); // 3.14.3: the previous list goes only now that the new one is whole.
+		}
 		update_option( self::RANGES, self::live_ranges( $ranges ), false );
 		$state            = self::state();
 		$state['started'] = true;
@@ -371,11 +416,10 @@ final class PNCP_Crowdsec {
 	/**
 	 * A plain-text list, replaced as a whole.
 	 *
-	 * @param array<string, mixed> $s     Settings.
-	 * @param array<string, mixed> $state State.
-	 * @return true|WP_Error
+	 * @param array<string, mixed> $s Settings.
+	 * @return true|int|WP_Error Int: addresses left to check.
 	 */
-	private static function sync_list( $s, $state ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Same signature as sync_lapi().
+	private static function sync_list( $s ) {
 		$headers = array( 'Accept' => 'text/plain' );
 		$key     = self::key( $s );
 		if ( '' !== $key ) {
@@ -386,7 +430,7 @@ final class PNCP_Crowdsec {
 				$headers['X-Api-Key'] = $key;
 			}
 		}
-		$response = wp_remote_get(
+		$response = self::download(
 			(string) $s['crowdsec_url'],
 			array(
 				'timeout'             => 30,
@@ -415,7 +459,7 @@ final class PNCP_Crowdsec {
 				}
 				continue;
 			}
-			$ip = self::usable_ip( $line );
+			$ip = self::public_ip( $line );
 			if ( '' !== $ip && count( $add ) < $max ) {
 				$add[ $ip ] = $until;
 			}
@@ -424,13 +468,53 @@ final class PNCP_Crowdsec {
 			// An empty answer keeps the previous list (a server error page, a list being rebuilt).
 			return new WP_Error( 'pncp_crowdsec_empty', __( 'The list was empty or held no IP addresses; the previous list is kept.', 'scrapelock' ) );
 		}
-		self::store( $add );
+		$left = self::check_and_store( $add );
+		if ( $left ) {
+			// 3.14.3: the previous ranges stay too, until the list is whole.
+			update_option( self::RANGES, self::live_ranges( array_slice( $ranges + (array) get_option( self::RANGES, array() ), 0, self::MAX_RANGES, true ) ), false );
+			return $left;
+		}
 		// Addresses that were not in this download go now: every row of this list got $until above.
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table.
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE until_ts < %d', self::table(), $until ) );
 		update_option( self::RANGES, $ranges, false );
 		return true;
+	}
+
+	/**
+	 * 3.14.3: wp_remote_get() that follows at most 3 redirects itself: the key or password goes only to the host it
+	 * was entered for, never to another one the server redirects to, nor from https to http.
+	 *
+	 * @param string               $url  Address.
+	 * @param array<string, mixed> $args Arguments of wp_remote_get().
+	 * @return array<string, mixed>|WP_Error
+	 */
+	private static function download( $url, $args ) {
+		$args['redirection'] = 0;
+		for ( $i = 0; ; $i++ ) {
+			$response = wp_remote_get( $url, $args );
+			$to       = is_wp_error( $response ) ? '' : wp_remote_retrieve_header( $response, 'location' );
+			$to       = is_array( $to ) ? (string) end( $to ) : (string) $to;
+			if ( '' === $to || $i >= 3 || ! in_array( (int) wp_remote_retrieve_response_code( $response ), array( 301, 302, 303, 307, 308 ), true ) ) {
+				return $response;
+			}
+			$to  = WP_Http::make_absolute_url( $to, $url );
+			$old = wp_parse_url( $url );
+			$new = wp_parse_url( $to );
+			if ( ! is_array( $new ) || empty( $new['host'] ) || ! isset( $new['scheme'] ) || ! in_array( strtolower( $new['scheme'] ), array( 'http', 'https' ), true ) ) {
+				return $response;
+			}
+			$port = static function ( $p ) {
+				return isset( $p['port'] ) ? (int) $p['port'] : ( 'https' === strtolower( $p['scheme'] ) ? 443 : 80 );
+			};
+			$same = strtolower( $new['host'] ) === strtolower( $old['host'] )
+				&& ( strtolower( $new['scheme'] ) === strtolower( $old['scheme'] ) ? $port( $new ) === $port( $old ) : 'https' === strtolower( $new['scheme'] ) );
+			if ( ! $same ) {
+				unset( $args['headers']['X-Api-Key'], $args['headers']['Authorization'] );
+			}
+			$url = $to;
+		}
 	}
 
 	/**
@@ -461,11 +545,120 @@ final class PNCP_Crowdsec {
 	 * @return string The normalised IP, or ''.
 	 */
 	private static function usable_ip( $value ) {
+		$ip = self::public_ip( $value );
+		return '' === $ip || PNCP_Ip::is_cdn( $ip ) || PNCP_Bots::is_official_crawler_ip( $ip ) ? '' : $ip;
+	}
+
+	/**
+	 * 3.14.3: the quick part of usable_ip(): a valid, public address that is not this server's.
+	 *
+	 * @param string $value Value.
+	 * @return string The normalised IP, or ''.
+	 */
+	private static function public_ip( $value ) {
 		$ip = PNCP_Ip::normalize( trim( (string) $value ) );
-		if ( '' === $ip || PNCP_Ip::is_private( $ip ) || PNCP_Ip::is_local( $ip ) || PNCP_Ip::is_cdn( $ip ) || PNCP_Bots::is_official_crawler_ip( $ip ) ) {
-			return '';
+		return '' === $ip || PNCP_Ip::is_private( $ip ) || PNCP_Ip::is_local( $ip ) ? '' : $ip;
+	}
+
+	/**
+	 * 3.14.3: when a sync stops checking addresses: BUDGET seconds, less when PHP's time limit is closer.
+	 *
+	 * @return float
+	 */
+	private static function deadline() {
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return INF;
 		}
-		return $ip;
+		$budget = self::BUDGET;
+		$limit  = (int) ini_get( 'max_execution_time' );
+		if ( $limit > 0 ) {
+			$start  = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime( true );
+			$budget = min( $budget, max( 3, $limit - ( microtime( true ) - $start ) - 8 ) );
+		}
+		return microtime( true ) + $budget;
+	}
+
+	/**
+	 * 3.14.3: checks addresses (public_ip() ones, IP => until) against the CDN and crawler ranges and stores the
+	 * usable ones, within the time budget. That check is slow for a long list, so an address already in the table
+	 * (it passed the check before) is renewed at once and checked again only in the time left: a run cut short
+	 * loses nothing, and the next one goes on where it stopped.
+	 *
+	 * @param array<string, int> $rows Rows.
+	 * @return int New addresses left to check (0 = all done).
+	 */
+	private static function check_and_store( $rows ) {
+		global $wpdb;
+		$end   = self::deadline();
+		$known = array();
+		$new   = array();
+		foreach ( array_chunk( $rows, self::CHUNK, true ) as $chunk ) {
+			$marks = implode( ', ', array_fill( 0, count( $chunk ), '%s' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Plugin table; $marks is only "%s" placeholders, every IP is prepared.
+			$have = (array) $wpdb->get_col( $wpdb->prepare( "SELECT ip FROM %i WHERE until_ts > %d AND ip IN ({$marks})", array_merge( array( self::table(), time() ), array_map( 'strval', array_keys( $chunk ) ) ) ) );
+			$have = array_intersect_key( $chunk, array_fill_keys( $have, 1 ) );
+			self::store( $have );
+			$known += $have;
+			$new   += array_diff_key( $chunk, $have );
+		}
+		$left  = count( $new );
+		$done  = 0;
+		$batch = array();
+		foreach ( $new as $ip => $until ) {
+			// At least 1000 in every run, so that each one gets further.
+			if ( $done >= 1000 && 0 === $done % 100 && microtime( true ) >= $end ) {
+				break;
+			}
+			++$done;
+			if ( '' !== self::usable_ip( (string) $ip ) ) {
+				$batch[ $ip ] = $until;
+			}
+			if ( count( $batch ) >= self::CHUNK ) {
+				self::store( $batch );
+				$batch = array();
+			}
+		}
+		self::store( $batch );
+		$left -= $done;
+		if ( $left > 0 ) {
+			return $left;
+		}
+		// The CDN and crawler ranges change: the known addresses again, in another order each time.
+		$known = array_keys( $known );
+		shuffle( $known );
+		$bad = array();
+		foreach ( $known as $i => $ip ) {
+			if ( 0 === $i % 100 && microtime( true ) >= $end ) {
+				break;
+			}
+			if ( '' === self::usable_ip( (string) $ip ) ) {
+				$bad[] = (string) $ip;
+			}
+		}
+		self::remove( $bad );
+		return 0;
+	}
+
+	/**
+	 * 3.14.3: removes the addresses that are not in a complete new list.
+	 *
+	 * @param array<string, int> $rows The new list (IP => until).
+	 */
+	private static function remove_others( $rows ) {
+		global $wpdb;
+		$last = '';
+		do {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table, in pages on the primary key.
+			$ips  = (array) $wpdb->get_col( $wpdb->prepare( 'SELECT ip FROM %i WHERE ip > %s ORDER BY ip LIMIT 5000', self::table(), $last ) );
+			$last = $ips ? (string) end( $ips ) : '';
+			$gone = array();
+			foreach ( $ips as $ip ) {
+				if ( ! isset( $rows[ $ip ] ) ) {
+					$gone[] = (string) $ip;
+				}
+			}
+			self::remove( $gone );
+		} while ( 5000 === count( $ips ) );
 	}
 
 	/**
