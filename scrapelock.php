@@ -461,6 +461,10 @@ function pncp_upgrade() {
 	if ( ! wp_next_scheduled( PNCP_Log::CRON ) ) {
 		wp_schedule_event( time() + 5 * MINUTE_IN_SECONDS, 'hourly', PNCP_Log::CRON );
 	}
+	// 3.14.3: the weekly copy search and the refresh of ScrapeLock Sites come back after a reactivation (only where
+	// they are on; elsewhere nothing is scheduled).
+	PNCP_Copyfind::sync_cron();
+	PNCP_Hub::ensure_cron();
 	// 3.3: Lockdown data stored before signatures existed is signed now (while pncp_version still says older).
 	if ( '' !== $from && version_compare( $from, '3.3.0', '<' ) ) {
 		PNCP_Lockdown::upgrade_seal( $from );

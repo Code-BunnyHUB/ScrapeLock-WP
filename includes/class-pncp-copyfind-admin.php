@@ -253,6 +253,7 @@ final class PNCP_Copyfind_Admin {
 			array(
 				'post_type'      => (array) $s['post_types'],
 				'post_status'    => 'publish',
+				'has_password'   => false, // 3.14.3: no search links with the text of a protected post.
 				'posts_per_page' => self::PER_PAGE,
 				'paged'          => $paged,
 				'orderby'        => 'date',

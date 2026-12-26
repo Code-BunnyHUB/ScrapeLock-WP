@@ -30,6 +30,12 @@ final class PNCP_Copyfind {
 	const META = '_pncp_fingerprint';
 
 	/**
+	 * Version of the fingerprints: an older one is computed again when it is needed (3.14.3: 2, phrases that end in
+	 * a letter such as Greek η, λ or π are no longer lost).
+	 */
+	const VERSION = 2;
+
+	/**
 	 * The settings (not autoloaded: read only in wp-admin, the scheduled event and WP-CLI).
 	 */
 	const SETTINGS = 'pncp_copyfind';
@@ -171,10 +177,10 @@ final class PNCP_Copyfind {
 			}
 		}
 		$out['allow']         = implode( "\n", array_slice( array_keys( $hosts ), 0, 200 ) );
-		$out['owner_name']    = isset( $in['owner_name'] ) ? substr( sanitize_text_field( (string) $in['owner_name'] ), 0, 200 ) : '';
+		$out['owner_name']    = isset( $in['owner_name'] ) ? mb_substr( sanitize_text_field( (string) $in['owner_name'] ), 0, 200 ) : '';
 		$out['owner_email']   = isset( $in['owner_email'] ) ? (string) sanitize_email( (string) $in['owner_email'] ) : '';
-		$out['owner_address'] = isset( $in['owner_address'] ) ? substr( sanitize_textarea_field( (string) $in['owner_address'] ), 0, 500 ) : '';
-		$out['owner_phone']   = isset( $in['owner_phone'] ) ? substr( sanitize_text_field( (string) $in['owner_phone'] ), 0, 50 ) : '';
+		$out['owner_address'] = isset( $in['owner_address'] ) ? mb_substr( sanitize_textarea_field( (string) $in['owner_address'] ), 0, 500 ) : '';
+		$out['owner_phone']   = isset( $in['owner_phone'] ) ? mb_substr( sanitize_text_field( (string) $in['owner_phone'] ), 0, 50 ) : '';
 		return $out;
 	}
 
@@ -329,7 +335,8 @@ final class PNCP_Copyfind {
 					continue;
 				}
 				$words  = array_slice( $words, 0, self::MAX_WORDS );
-				$phrase = trim( implode( ' ', $words ), " \t.,;:!?·…-–—()[]'\"“”‘’«»" );
+				// 3.14.3: whole characters: trim() works on bytes and cut the last letter of some alphabets in half.
+				$phrase = (string) preg_replace( '/^[\s.,;:!?·…\-–—()\[\]\'"“”‘’«»]+|[\s.,;:!?·…\-–—()\[\]\'"“”‘’«»]+$/u', '', implode( ' ', $words ) );
 				$plain  = (string) preg_replace( '/[^\p{L}\s]/u', '', $phrase );
 				// Mostly numbers or symbols (a list of prices, a table typed as text): not distinctive.
 				if ( mb_strlen( $phrase ) < 40 || mb_strlen( $plain ) < 0.7 * mb_strlen( $phrase ) ) {
@@ -374,6 +381,17 @@ final class PNCP_Copyfind {
 	}
 
 	/**
+	 * Is a stored fingerprint up to date?
+	 *
+	 * @param mixed   $meta Post meta.
+	 * @param WP_Post $post Post.
+	 * @return bool
+	 */
+	private static function is_current( $meta, $post ) {
+		return is_array( $meta ) && isset( $meta['h'], $meta['v'] ) && (int) $meta['v'] >= self::VERSION && self::content_hash( $post ) === $meta['h'];
+	}
+
+	/**
 	 * The phrases of a post: the stored ones, computed (and stored) when missing or out of date and $compute.
 	 *
 	 * @param int  $post_id Post.
@@ -386,7 +404,7 @@ final class PNCP_Copyfind {
 			return array();
 		}
 		$meta = get_post_meta( $post->ID, self::META, true );
-		if ( is_array( $meta ) && isset( $meta['h'], $meta['p'] ) && ( ! $compute || self::content_hash( $post ) === $meta['h'] ) ) {
+		if ( is_array( $meta ) && isset( $meta['h'], $meta['p'] ) && ( ! $compute || self::is_current( $meta, $post ) ) ) {
 			return array_map( 'strval', (array) $meta['p'] );
 		}
 		if ( ! $compute ) {
@@ -407,7 +425,7 @@ final class PNCP_Copyfind {
 			$post->ID,
 			self::META,
 			array(
-				'v' => 1,
+				'v' => self::VERSION,
 				'h' => self::content_hash( $post ),
 				'p' => $phrases,
 				't' => time(),
@@ -430,8 +448,7 @@ final class PNCP_Copyfind {
 		if ( ! self::in_use() || ! in_array( $post->post_type, (array) self::settings()['post_types'], true ) ) {
 			return;
 		}
-		$meta = get_post_meta( $post->ID, self::META, true );
-		if ( is_array( $meta ) && isset( $meta['h'] ) && self::content_hash( $post ) === $meta['h'] ) {
+		if ( self::is_current( get_post_meta( $post->ID, self::META, true ), $post ) ) {
 			return;
 		}
 		self::store( $post );
@@ -444,14 +461,24 @@ final class PNCP_Copyfind {
 	 * @return int Posts fingerprinted.
 	 */
 	public static function fill_missing( $limit = 200 ) {
-		$done = 0;
-		foreach ( self::post_ids( 0, max( 1, (int) $limit ) * 5 ) as $id ) {
+		global $wpdb;
+		$types = array_map( 'strval', array_values( (array) self::settings()['post_types'] ) );
+		if ( ! $types ) {
+			return 0;
+		}
+		$limit = max( 1, (int) $limit );
+		$done  = 0;
+		// 3.14.3: first the posts without a fingerprint of this version, wherever they are; then, among the first
+		// posts, those changed without save_post.
+		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery -- Only placeholders are interpolated; wp-admin or WP-CLI, on demand.
+		$new = $wpdb->get_col( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = %s AND m.meta_value LIKE %s WHERE p.post_type IN ($in) AND p.post_status = 'publish' AND p.post_password = '' AND m.meta_id IS NULL ORDER BY p.ID ASC LIMIT %d", array_merge( array( self::META, '%' . $wpdb->esc_like( 's:1:"v";i:' . self::VERSION . ';' ) . '%' ), $types, array( $limit ) ) ) );
+		foreach ( array_unique( array_merge( array_map( 'intval', $new ), self::post_ids( 0, $limit * 5 ) ) ) as $id ) {
 			$post = get_post( $id );
 			if ( ! $post instanceof WP_Post ) {
 				continue;
 			}
-			$meta = get_post_meta( $id, self::META, true );
-			if ( is_array( $meta ) && isset( $meta['h'] ) && self::content_hash( $post ) === $meta['h'] ) {
+			if ( self::is_current( get_post_meta( $id, self::META, true ), $post ) ) {
 				continue;
 			}
 			self::store( $post );
@@ -463,46 +490,51 @@ final class PNCP_Copyfind {
 	}
 
 	/**
-	 * Published posts of the chosen types, by ID ascending, after $after.
+	 * Published posts of the chosen types, by ID ascending, after $after. 3.14.3: not those with a password: their
+	 * text is not sent to a search engine.
 	 *
 	 * @param int $after  Post ID to start after.
 	 * @param int $number Posts at most.
 	 * @return int[]
 	 */
 	public static function post_ids( $after = 0, $number = 50 ) {
-		$types = (array) self::settings()['post_types'];
+		global $wpdb;
+		$types = array_map( 'strval', array_values( (array) self::settings()['post_types'] ) );
 		if ( ! $types ) {
 			return array();
 		}
-		// Pages of 100, until $number posts after $after (5000 posts read at most).
-		$ids  = array();
-		$have = 0;
-		for ( $paged = 1; $paged <= 50 && $have < $number; $paged++ ) {
-			$page = get_posts(
-				array(
-					'post_type'      => $types,
-					'post_status'    => 'publish',
-					'fields'         => 'ids',
-					'orderby'        => 'ID',
-					'order'          => 'ASC',
-					'posts_per_page' => 100,
-					'paged'          => $paged,
-					'no_found_rows'  => true,
-				)
-			);
-			foreach ( $page as $id ) {
-				if ( (int) $id > $after ) {
-					$ids[] = (int) $id;
-					++$have;
-				}
-			}
-			if ( count( $page ) < 100 ) {
-				break;
-			}
-		}
-		$ids = array_slice( $ids, 0, max( 1, (int) $number ) );
+		// 3.14.3: straight from $after: reading pages from the first post stopped at 5000 posts, so newer ones were
+		// never searched.
+		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery -- Only placeholders are interpolated; wp-admin, cron or WP-CLI.
+		$ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type IN ($in) AND post_status = 'publish' AND post_password = '' AND ID > %d ORDER BY ID ASC LIMIT %d", array_merge( $types, array( (int) $after, max( 1, (int) $number ) ) ) ) ) );
 		update_meta_cache( 'post', $ids );
-		return array_map( 'intval', $ids );
+		return $ids;
+	}
+
+	/**
+	 * 3.14.3: the stored phrases of the published posts of the chosen types, by ID ascending, after $after, without
+	 * loading the posts.
+	 *
+	 * @param int $after  Post ID to start after.
+	 * @param int $number Posts at most.
+	 * @return array<int, string[]> Post ID => phrases.
+	 */
+	private static function stored_phrases( $after, $number ) {
+		global $wpdb;
+		$types = array_map( 'strval', array_values( (array) self::settings()['post_types'] ) );
+		if ( ! $types ) {
+			return array();
+		}
+		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery -- Only placeholders are interpolated; on the owner's click.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT m.post_id, m.meta_value FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND m.post_id > %d AND p.post_type IN ($in) AND p.post_status = 'publish' ORDER BY m.post_id ASC LIMIT %d", array_merge( array( self::META, (int) $after ), $types, array( (int) $number ) ) ), ARRAY_A );
+		$out  = array();
+		foreach ( (array) $rows as $row ) {
+			$meta                          = maybe_unserialize( $row['meta_value'] );
+			$out[ (int) $row['post_id'] ] = is_array( $meta ) && isset( $meta['p'] ) ? array_map( 'strval', (array) $meta['p'] ) : array();
+		}
+		return $out;
 	}
 
 	/* ---------- Search links ---------- */
@@ -703,9 +735,9 @@ final class PNCP_Copyfind {
 			'id'         => $id,
 			'url'        => $url,
 			'host'       => self::normalize_host( $url ),
-			'title'      => substr( sanitize_text_field( (string) $title ), 0, 300 ),
+			'title'      => mb_substr( sanitize_text_field( (string) $title ), 0, 300 ),
 			'post_id'    => (int) $post_id,
-			'phrase'     => substr( sanitize_text_field( (string) $phrase ), 0, 300 ),
+			'phrase'     => mb_substr( sanitize_text_field( (string) $phrase ), 0, 300 ),
 			'first_seen' => $now,
 			'last_seen'  => $now,
 			'status'     => 'new',
@@ -826,6 +858,7 @@ final class PNCP_Copyfind {
 		return array_merge(
 			array(
 				'cursor'   => 0,
+				'part'     => array(), // 3.14.3: the post searched in part, and how many of its phrases.
 				'day'      => '',
 				'used'     => 0,
 				'pause'    => 0,
@@ -917,11 +950,15 @@ final class PNCP_Copyfind {
 				break;
 			}
 			$phrases = self::phrases( $post_id );
-			// A post is searched whole or not at all, so the cursor never skips a phrase.
-			if ( count( $phrases ) > $budget - $out['queries'] ) {
+			$from    = isset( $state['part'][0], $state['part'][1] ) && $post_id === (int) $state['part'][0] ? (int) $state['part'][1] : 0;
+			$phrases = array_slice( $phrases, $from );
+			$room    = $budget - $out['queries'];
+			// A post is searched whole or not at all, so the cursor never skips a phrase. 3.14.3: unless it is the
+			// first of this run (fewer queries a week than its phrases): then the next run goes on with the rest.
+			if ( count( $phrases ) > $room && $out['queries'] > 0 ) {
 				break;
 			}
-			foreach ( $phrases as $phrase ) {
+			foreach ( array_slice( $phrases, 0, $room ) as $phrase ) {
 				++$out['queries'];
 				++$state['used'];
 				$result = self::api_search( $phrase, $s );
@@ -936,7 +973,12 @@ final class PNCP_Copyfind {
 					}
 				}
 			}
-			$cursor = $post_id;
+			if ( count( $phrases ) > $room ) {
+				$state['part'] = array( $post_id, $from + $room );
+				break;
+			}
+			$state['part'] = array();
+			$cursor        = $post_id;
 		}
 		$state['cursor']   = $cursor;
 		$state['last_run'] = $now;
@@ -999,7 +1041,7 @@ final class PNCP_Copyfind {
 			return new WP_Error(
 				$quota ? 'quota' : 'api',
 				/* translators: 1: HTTP status, 2: the message of the API */
-				trim( sprintf( __( 'The search API answered %1$d. %2$s', 'scrapelock' ), $code, substr( $text, 0, 200 ) ) )
+				trim( sprintf( __( 'The search API answered %1$d. %2$s', 'scrapelock' ), $code, mb_substr( $text, 0, 200 ) ) )
 			);
 		}
 		$out = array();
@@ -1036,14 +1078,20 @@ final class PNCP_Copyfind {
 		$plain = (string) preg_replace( '/[\x{200B}-\x{200D}\x{2060}]/u', '', $plain );
 		$posts = array();
 		if ( '' !== $plain ) {
-			foreach ( self::post_ids( 0, 2000 ) as $post_id ) {
-				foreach ( self::phrases( $post_id, false ) as $phrase ) {
-					if ( false !== strpos( $plain, mb_strtolower( $phrase ) ) ) {
-						$posts[ $post_id ] = $phrase;
-						break;
+			// 3.14.3: every post, not only the first 2000.
+			$after = 0;
+			do {
+				$batch = self::stored_phrases( $after, 1000 );
+				foreach ( $batch as $post_id => $phrases ) {
+					$after = $post_id;
+					foreach ( $phrases as $phrase ) {
+						if ( '' !== $phrase && false !== strpos( $plain, mb_strtolower( $phrase ) ) ) {
+							$posts[ $post_id ] = $phrase;
+							break;
+						}
 					}
 				}
-			}
+			} while ( $batch );
 		}
 		return array(
 			'traces' => $traces,
