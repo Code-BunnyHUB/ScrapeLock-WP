@@ -964,7 +964,10 @@ final class PNCP_Rules {
 		$lines[] = '# also pages of the fastcgi cache and static files, which never reach WordPress. Put your secret (Bots → Real';
 		$lines[] = '# visitor IP) in place of ' . self::SECRET_SLOT . ', or install with "wp scrapelock rules install", which does it. The file';
 		$lines[] = '# then holds the secret: keep it readable only by root and Nginx (chmod 640), outside every folder Nginx serves.';
-		$lines[] = 'map $http_x_scrapelock_cdn $' . self::nv( 'cdn_ok' ) . ' { default 0; "' . self::SECRET_SLOT . '" 1; }';
+		$lines[] = '# A dot in the secret is written [.] here (the command does that too).';
+		// 3.14.2: a regular expression: exact, case-sensitive (a plain map key is not), and not in the hash, where a
+		// long secret does not fit (map_hash_bucket_size 64: Nginx did not start).
+		$lines[] = 'map $http_x_scrapelock_cdn $' . self::nv( 'cdn_ok' ) . ' { default 0; "~^' . self::SECRET_SLOT . '$" 1; }';
 		$lines[] = 'map $uri $' . self::nv( 'cdn_open' ) . ' { default 0; "~^/\.well-known/acme-challenge/" 1; "~/wp-cron\.php$" 1; }';
 		$allow   = array();
 		foreach ( PNCP_Options::parse_list( $s['allow_ips'] ) as $range ) {

@@ -713,6 +713,11 @@ final class PNCP_Attacks {
 		if ( PNCP_Paths::is_site_metadata( $decoded ) ) {
 			return false;
 		}
+		// 3.14.2: a missing picture of the media library is a broken link of the site, not an attack. Not with a PHP
+		// file in the path (virus.php/a.jpg, virus.php.jpg), a hidden folder or "..".
+		if ( preg_match( '#/uploads/[^?]+\.(?:jpe?g|png|gif|webp|avif|svg)$#', $decoded ) && ! preg_match( '#\.(?:php\d?|phtml|phar)(?:[/.]|$)|/\.#i', $decoded ) ) {
+			return false;
+		}
 		if ( class_exists( 'PNCP_Probe' ) && PNCP_Probe::matches( PNCP_Probe::request_path() ) ) {
 			return true;
 		}

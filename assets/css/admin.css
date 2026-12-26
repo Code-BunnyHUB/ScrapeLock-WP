@@ -353,7 +353,8 @@ body.pncp-admin-page #wpbody-content {
 
 .pncp-kpi__value {
 	color: var(--pncp-text);
-	font-size: 26px;
+	font-size: clamp(18px, 1.7vw, 26px);
+	overflow-wrap: anywhere;
 	font-weight: 650;
 	font-variant-numeric: tabular-nums;
 	line-height: 1.15;
@@ -2676,10 +2677,6 @@ fieldset + .pncp-field {
 
 	.pncp-kpi {
 		padding: var(--pncp-s3) var(--pncp-s4);
-	}
-
-	.pncp-kpi__value {
-		font-size: 22px;
 	}
 
 	.pncp-admin .pncp-tabs .nav-tab {

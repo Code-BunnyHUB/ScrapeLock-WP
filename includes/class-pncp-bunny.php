@@ -5528,7 +5528,7 @@ final class PNCP_Bunny {
 			/* translators: %s: how long, e.g. "2 hours" */
 			return sprintf( __( 'The import is %s behind Bunny\'s log: there are more lines than one run can read. It reads more per run and skips static files until it catches up.', 'scrapelock' ), human_time_diff( time() - (int) $state['behind'] ) );
 		}
-		if ( ! empty( $state['lost']['time'] ) && (int) $state['lost']['time'] > time() - 7 * DAY_IN_SECONDS ) {
+		if ( ! empty( $state['lost']['time'] ) && (int) $state['lost']['time'] > time() - DAY_IN_SECONDS ) {
 			/* translators: %s: date and time */
 			return sprintf( __( 'The import did not run for more than a day: it went on with the log from %s, and the lines before were not read.', 'scrapelock' ), self::when( (int) $state['lost']['time'] ) );
 		}

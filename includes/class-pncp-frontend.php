@@ -34,8 +34,25 @@ final class PNCP_Frontend {
 		add_filter( 'wp_script_attributes', array( __CLASS__, 'script_attributes' ) );
 		add_filter( 'wp_inline_script_attributes', array( __CLASS__, 'script_attributes' ) );
 		add_action( 'init', array( __CLASS__, 'tdmrep_json' ), 1 );
+		add_filter( 'rocket_rucss_inline_atts_exclusions', array( __CLASS__, 'keep_inline_css' ) );
+		add_filter( 'litespeed_optimize_css_excludes', array( __CLASS__, 'keep_inline_css' ) );
 		add_filter( 'do_parse_request', array( __CLASS__, 'drop_array_vars' ), 1 );
 		add_filter( 'request', array( __CLASS__, 'scalar_query_vars' ), 1 );
+	}
+
+	/**
+	 * 3.14.2: WP Rocket's "Remove Unused CSS" keeps the plugin's own inline CSS: its rules are for classes and
+	 * states that are not there when WP Rocket looks at the page, so it took them for unused. LiteSpeed Cache's UCSS does the same with the inline
+	 * CSS it combines.
+	 *
+	 * @param string[] $atts Attribute values of the <style> tags to keep.
+	 * @return string[]
+	 */
+	public static function keep_inline_css( $atts ) {
+		$atts   = (array) $atts;
+		$atts[] = 'pncp-protect-inline-css';
+		$atts[] = 'pncp-trap-inline-css';
+		return $atts;
 	}
 
 	/**

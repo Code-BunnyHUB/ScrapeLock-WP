@@ -132,6 +132,7 @@ final class PNCP_Paths {
 			'sitemap'        => '(?:wp-sitemap[a-z0-9_-]*|sitemaps?(?:_index|-index)?|sitemap[0-9]+|sitemap-[a-z0-9_-]+|[a-z0-9_-]+-sitemap[0-9]*|[a-z0-9_-]+_sitemap)\.(?:xml|xml\.gz|xsl)',
 			'icons'          => '(?:favicon(?:-[0-9x]+)?\.(?:ico|png|svg|gif|webp)|apple-touch-icon(?:-[0-9x]+)?(?:-precomposed)?\.png|android-chrome-[0-9x]+\.png|mstile-[0-9x]+\.png|safari-pinned-tab\.svg)',
 			'manifest'       => '(?:manifest\.json|site\.webmanifest|manifest\.webmanifest|browserconfig\.xml)',
+			'meta'           => 'meta\.json', // 3.14.2: asked for by Facebook's link preview crawler.
 			'service_worker' => '(?:[a-z0-9_-]*sdk[a-z0-9_-]*worker|sw|service-?worker|firebase-messaging-sw|[a-z0-9_-]+-sw)\.js',
 			'well_known'     => '\.well-known/(?!(?:.*/)?[^/]*\.(?:php[0-9]?|phtml|phar|asp|aspx|jsp|cgi|pl|py|sh|env|sql|bak|old|swp|zip|tar|gz|tgz|rar|7z)$)' . $segment . '(?:/' . $segment . ')*/?',
 		);
