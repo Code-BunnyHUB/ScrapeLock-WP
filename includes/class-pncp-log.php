@@ -825,6 +825,7 @@ final class PNCP_Log {
 		self::kv_cleanup( $budget );
 		self::purge_expired_transients();
 		PNCP_Crowdsec::cleanup(); // 3.7.
+		PNCP_Bunny::cleanup(); // 3.14.3: IPs from Bunny's logs, also with the import off.
 		PNCP_Ai_Referrals::cleanup(); // 3.7.
 		PNCP_Attacks::cleanup(); // 3.8.
 		update_option( self::CLEANED_OPTION, time(), true );
