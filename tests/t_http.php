@@ -148,7 +148,8 @@ $first_id = preg_match( '/<script\b[^>]*\bid=[\'"]([^\'"]+)/', $head, $m ) ? $m[
 t( 'browser: το script της προστασίας είναι το πρώτο script στο <head> (3.4.0: inline)', 0 === strpos( $first_id, 'pncp-protect-js' ), $first_id );
 t( 'browser: data-cfasync=false (Rocket Loader) και στα δύο inline scripts (3.4.0)', (bool) preg_match( '/<script[^>]*data-cfasync="false"[^>]*id="pncp-protect-js-before"/', $head ) && (bool) preg_match( '/<script[^>]*data-cfasync="false"[^>]*id="pncp-protect-js-after"/', $head ) );
 t( 'browser: παγίδα στη σελίδα με aria-hidden', false !== strpos( $body, PNCP_Bots::trap_path() ) && false !== strpos( $body, 'aria-hidden="true"' ) );
-t( 'browser: η παγίδα κρύβεται με CSS στο <head>, χωρίς inline style', false !== strpos( $head, '.pncp-hp{position:absolute' ) && ! preg_match( '/class="pncp-hp"[^>]*style=/', $body ) );
+// 3.14.1: και inline, γιατί οι βελτιστοποιητές που αφαιρούν «αχρησιμοποίητο» CSS μπορεί να σβήσουν τον κανόνα του <head>.
+t( 'browser: η παγίδα κρύβεται με CSS στο <head> και με inline style (3.14.1)', false !== strpos( $head, '.pncp-hp{position:absolute' ) && (bool) preg_match( '/<a [^>]*style="position:absolute!important;left:-10000px!important;[^"]*"[^>]*class="pncp-hp"/', $body ) );
 t( 'browser: τίποτα στο αρχείο', array() === log_reasons(), implode( ',', log_reasons() ) );
 
 /* ---------- Bots ---------- */

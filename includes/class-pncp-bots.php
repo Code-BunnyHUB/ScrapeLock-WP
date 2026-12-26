@@ -3155,7 +3155,7 @@ final class PNCP_Bots {
 	}
 
 	/**
-	 * Hides the trap link with CSS through wp_add_inline_style() (no extra file, no inline style attribute).
+	 * Hides the trap link with CSS through wp_add_inline_style() (no extra file). The link also has the same rules inline: optimizers that remove unused CSS can drop this one.
 	 */
 	public static function trap_style() {
 		if ( ! self::trap_shown() ) {
@@ -3175,7 +3175,7 @@ final class PNCP_Bots {
 			return;
 		}
 		printf(
-			'<a href="%s" rel="nofollow noindex" tabindex="-1" aria-hidden="true" class="pncp-hp">%s</a>',
+			'<a href="%s" rel="nofollow noindex" tabindex="-1" aria-hidden="true" style="position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important" class="pncp-hp">%s</a>',
 			esc_url( home_url( self::trap_path() ) ),
 			esc_html__( 'Archive', 'scrapelock' )
 		);
