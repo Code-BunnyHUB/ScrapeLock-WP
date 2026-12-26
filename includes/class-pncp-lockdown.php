@@ -325,6 +325,10 @@ final class PNCP_Lockdown {
 		add_filter( 'send_email_change_email', array( __CLASS__, 'change_email' ), 9999, 2 );
 		add_filter( 'send_password_change_email', array( __CLASS__, 'change_email' ), 9999, 2 );
 		add_filter( 'allow_password_reset', array( __CLASS__, 'allow_password_reset' ), 9999, 2 );
+		// 3.14.3: nor with a reset link sent before the lock, or wp_set_password() called by another plugin
+		// (keep_password(), from PNCP_Seal::on_set_password()).
+		add_action( 'validate_password_reset', array( __CLASS__, 'refuse_password_reset' ), 9999, 2 );
+		add_action( 'clean_user_cache', array( __CLASS__, 'note_password' ), 10, 2 );
 		add_filter( 'wp_is_application_passwords_available_for_user', array( __CLASS__, 'app_passwords' ), 9999, 2 );
 		add_action( 'application_password_did_authenticate', array( __CLASS__, 'note_app_password' ) );
 		add_action( 'wp_authenticate_application_password_errors', array( __CLASS__, 'app_password_errors' ), 10, 3 );
@@ -377,6 +381,10 @@ final class PNCP_Lockdown {
 		add_filter( 'wp_handle_upload_prefilter', array( 'PNCP_Lockdown_Scope', 'refuse_code_upload' ), 9999 );
 		add_filter( 'wp_handle_sideload_prefilter', array( 'PNCP_Lockdown_Scope', 'refuse_code_upload' ), 9999 );
 		add_action( 'upgrader_process_complete', array( 'PNCP_Lockdown_Scope', 'updated_while_locked' ), 10, 0 );
+		// 3.14.3: the same after deleting a plugin or theme, or saving a file in the editors, where the lock allows it.
+		add_action( 'deleted_plugin', array( 'PNCP_Lockdown_Scope', 'updated_while_locked' ), 10, 0 );
+		add_action( 'deleted_theme', array( 'PNCP_Lockdown_Scope', 'updated_while_locked' ), 10, 0 );
+		add_action( 'wp_ajax_edit-theme-plugin-file', array( 'PNCP_Lockdown_Scope', 'edited_while_locked' ), 0 );
 		if ( is_admin() ) {
 			add_action( 'admin_init', array( 'PNCP_Lockdown_Auto', 'seen' ) );
 			add_action( 'admin_post_' . PNCP_Lockdown_Activity::CSV, array( 'PNCP_Lockdown_Activity', 'csv' ) );
@@ -962,6 +970,7 @@ final class PNCP_Lockdown {
 	 * @param string $kind   state | snapshot | snapshot_copy | replay | options | admin | apps | fingerprint | version |
 	 *                       login | fails.
 	 * @param string $detail Detail.
+	 * @return bool 3.14.3: whether it was reported now (false: later, or already less than an hour ago).
 	 */
 	public static function tamper_alert( $kind, $detail = '' ) {
 		if ( ! did_action( 'init' ) ) {
@@ -972,15 +981,15 @@ final class PNCP_Lockdown {
 					self::tamper_alert( $kind, $detail );
 				}
 			);
-			return;
+			return false;
 		}
 		if ( self::$reading ) {
 			self::$queued[] = array( (string) $kind, (string) $detail );
-			return;
+			return false;
 		}
 		$key = 'pncp_ld_tamper_' . sanitize_key( $kind );
 		if ( self::alerted( $key ) ) {
-			return;
+			return false;
 		}
 		// 3.4: signed, with the time it ends, so a value planted in the database cannot switch the alerts off.
 		$until = time() + HOUR_IN_SECONDS;
@@ -1002,6 +1011,7 @@ final class PNCP_Lockdown {
 		);
 		$text = isset( $texts[ $kind ] ) ? $texts[ $kind ] : $texts['state'];
 		self::mail( __( 'Lockdown data was changed outside WordPress', 'scrapelock' ), $text . ( '' !== $detail ? ' ' . $detail : '' ) );
+		return true;
 	}
 
 	/**
@@ -1018,6 +1028,23 @@ final class PNCP_Lockdown {
 		}
 		$until = (int) $parts[0];
 		return $until > time() && $until <= time() + HOUR_IN_SECONDS && PNCP_Seal::valid( array( 'alerted', $key, $until ), $parts[1] );
+	}
+
+	/**
+	 * 3.14.3: runs something with the lock of the code checks held: one request at a time (the emailed code).
+	 *
+	 * @param callable $callback What to run.
+	 * @return mixed What it returns, or null when the lock was not free within a few seconds.
+	 */
+	public static function exclusive( $callback ) {
+		if ( ! self::lock() ) {
+			return null;
+		}
+		try {
+			return call_user_func( $callback );
+		} finally {
+			self::release();
+		}
 	}
 
 	/**
@@ -2210,11 +2237,13 @@ final class PNCP_Lockdown {
 	 * @return string[]
 	 */
 	public static function extra_options() {
-		static $cache = null;
-		if ( null !== $cache ) {
-			return $cache;
+		static $cache = array(); // 3.14.3: per site: on multisite the theme and the widgets differ (switch_to_blog()).
+		$blog         = get_current_blog_id();
+		if ( isset( $cache[ $blog ] ) ) {
+			return $cache[ $blog ];
 		}
-		$names = array( 'sidebars_widgets', 'woocommerce_bacs_accounts', 'woocommerce_bacs_settings', 'woocommerce_cheque_settings', 'woocommerce_cod_settings', 'woocommerce_paypal_settings' );
+		// 3.14.3: every option of "WooCommerce payment settings", with those of the filter pncp_lockdown_payment_options.
+		$names = array_merge( array( 'sidebars_widgets' ), PNCP_Lockdown_Scope::payment_options() );
 		// 3.8: Bunny CDN's own API key (PNCP_Bunny, when "Blocking at the CDN" is not Bunny).
 		$names[] = PNCP_Bunny::CONFIG;
 
@@ -2237,7 +2266,7 @@ final class PNCP_Lockdown {
 		$names = array_merge( $names, array_filter( array_map( 'strval', is_array( $more ) ? $more : array() ), 'strlen' ) );
 		$names = array_values( array_unique( $names ) );
 		if ( did_action( 'plugins_loaded' ) ) {
-			$cache = $names;
+			$cache[ $blog ] = $names;
 		}
 		return $names;
 	}
@@ -2374,6 +2403,67 @@ final class PNCP_Lockdown {
 			}
 		}
 		return $data;
+	}
+
+	/**
+	 * 3.14.3: the password hash an account had before its cache was cleaned (note_password()): WordPress before
+	 * 6.7 does not pass it to wp_set_password.
+	 *
+	 * @var array<int, string>
+	 */
+	private static $old_pass = array();
+
+	/**
+	 * 3.14.3: notes the hash of the account as it was in the cache (clean_user_cache, which wp_set_password() runs
+	 * right before its action).
+	 *
+	 * @param int          $user_id User.
+	 * @param WP_User|null $user    The account.
+	 */
+	public static function note_password( $user_id, $user = null ) {
+		if ( $user instanceof WP_User ) {
+			self::$old_pass[ (int) $user_id ] = (string) $user->user_pass;
+		}
+	}
+
+	/**
+	 * 3.14.3: wp_set_password() writes a password without any filter that could stop it: while locked, a new one of
+	 * a staff account is put back to the one before (as keep_login() does for wp_update_user()). Not when it is
+	 * the same password, only stored in a newer format as the account signs in, and not with WP-CLI (someone
+	 * with access to the server, for example the owner who forgot it).
+	 *
+	 * @param string       $password The password set.
+	 * @param int          $user_id  User.
+	 * @param WP_User|null $old      The account before (since WordPress 6.7).
+	 * @return bool Whether the old one was put back.
+	 */
+	public static function keep_password( $password, $user_id, $old = null ) {
+		global $wpdb;
+		$id   = (int) $user_id;
+		$hash = $old instanceof WP_User ? (string) $old->user_pass : '';
+		if ( '' === $hash && isset( self::$old_pass[ $id ] ) ) {
+			$hash = self::$old_pass[ $id ];
+		}
+		if ( '' === $hash || self::$writing || ( defined( 'WP_CLI' ) && WP_CLI ) || ! self::is_locked() || ! self::is_staff( $id ) || wp_check_password( (string) $password, $hash ) ) {
+			return false;
+		}
+		$wpdb->update( $wpdb->users, array( 'user_pass' => $hash ), array( 'ID' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- The hash as it was; the cache is cleaned next.
+		clean_user_cache( $id );
+		self::refused( 'login:' . $id );
+		return true;
+	}
+
+	/**
+	 * 3.14.3: a reset link sent before the lock: the form says why the password cannot be changed now (wp-login.php
+	 * and WooCommerce).
+	 *
+	 * @param WP_Error         $errors Errors.
+	 * @param WP_User|WP_Error $user   The account.
+	 */
+	public static function refuse_password_reset( $errors, $user ) {
+		if ( $errors instanceof WP_Error && $user instanceof WP_User && self::is_locked() && self::is_staff( $user->ID ) ) {
+			$errors->add( 'pncp_locked', __( 'This site is locked: account details of staff cannot be changed until an administrator unlocks it.', 'scrapelock' ) );
+		}
 	}
 
 	/**
@@ -4031,6 +4121,9 @@ final class PNCP_Lockdown {
 	private static function local_lock( $end ) {
 		self::local_unlock();
 		$path = self::local_lock_file();
+		if ( is_link( $path ) ) {
+			return true; // 3.14.3: ScrapeLock never makes a link here: not followed, no file lock.
+		}
 		// phpcs:disable WordPress.WP.AlternativeFunctions -- A lock file: flock() needs a handle from fopen().
 		$existed = file_exists( $path );
 		$handle  = @fopen( $path, 'c+' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Not writable: try read only, then no file lock.
@@ -4212,7 +4305,7 @@ final class PNCP_Lockdown {
 	 *
 	 * @return string
 	 */
-	private static function alert_to() {
+	public static function alert_to() {
 		$live = is_multisite() ? get_site_option( 'admin_email' ) : get_option( 'admin_email' );
 		if ( ! self::is_locked() && '' === self::tampered() ) {
 			return (string) $live;
@@ -5393,7 +5486,7 @@ final class PNCP_Lockdown {
 					echo '<hr>';
 					self::form_open( 'remove' );
 					if ( ! self::server_unlocked() ) {
-						self::code_field();
+						self::code_field( true );
 					}
 					submit_button( __( 'Remove the authenticator app', 'scrapelock' ), 'delete', 'submit', false, self::submit_attrs() );
 					echo '</form>';
@@ -5529,6 +5622,7 @@ final class PNCP_Lockdown {
 			'mailcode'      => __( 'Unlock code emailed', 'scrapelock' ),
 			'options'       => __( 'Lockdown options changed', 'scrapelock' ),
 			'auto_locked'   => __( 'Locked automatically', 'scrapelock' ),
+			'auto_failed'   => __( 'The automatic lock did not work: the guard file cannot be written', 'scrapelock' ),
 			'integrity'     => __( 'Changed files found', 'scrapelock' ),
 			'quarantine'    => __( 'Quarantine', 'scrapelock' ),
 			'quarantine_setting' => __( 'Quarantine setting', 'scrapelock' ),
@@ -5626,18 +5720,32 @@ final class PNCP_Lockdown {
 			if ( ! self::unlocked_until() && ! self::$elsewhere ) {
 				self::back( 'error' );
 			}
+			// 3.14.3: the new snapshot first, while the site is still unlocked. Before, it was taken last, after the
+			// email and the fingerprint of the files: a request in between compared the settings with the old
+			// snapshot and put back what the owner had changed meanwhile. A server that is locked itself
+			// ($elsewhere) follows the lock first: its guard would otherwise be opened.
+			// Staff could not add application passwords while it was open either: new ones on the accounts the
+			// last snapshot knew were added in the database. Removed before the new snapshot would accept them.
+			$elsewhere = self::$elsewhere;
+			if ( ! $elsewhere ) {
+				PNCP_Seal::check_apps_all( true );
+				PNCP_Seal::take_snapshot();
+				$state = self::state();
+			}
 			$state['until']          = 0;
 			$state['unlocked_by']    = 0;
 			$state['unlock_session'] = '';
-			self::save( $state );
+			if ( ! self::save( $state ) ) {
+				self::back( self::save_message() ); // 3.14.3: still unlocked: said so, not "locked".
+			}
+			if ( $elsewhere ) {
+				PNCP_Seal::check_apps_all( true );
+				PNCP_Seal::take_snapshot();
+			}
+			PNCP_Seal::forget_window(); // Locked by hand: the snapshot is taken as the site is now.
 			self::event( 'relocked' );
 			self::mail( __( 'The site was locked again', 'scrapelock' ), __( 'The site was locked again on the Lockdown page after being unlocked for a while.', 'scrapelock' ) ); // 3.4.3.
 			PNCP_Integrity::snapshot(); // Updates may have run while it was open: a new fingerprint.
-			// Staff could not add application passwords while it was open either: new ones on the accounts the
-			// last snapshot knew were added in the database. Removed before the new snapshot would accept them.
-			PNCP_Seal::check_apps_all( true );
-			PNCP_Seal::take_snapshot();
-			PNCP_Seal::forget_window(); // Locked by hand: the snapshot is taken as the site is now.
 			self::back( 'locked' );
 		}
 		if ( 'cancel' === $op ) {
@@ -5677,9 +5785,10 @@ final class PNCP_Lockdown {
 			self::back( 'error' );
 		}
 		// A recovery code (8 characters; app codes have 6 digits) is accepted to unlock and to sign out the other
-		// sessions. It is only held back by the per-IP limit (see fail_buckets()), so the owner can always unlock
+		// sessions, and (3.14.3) to remove the app while the site is unlocked for good: with the phone lost, or the
+		// keys in wp-config.php changed, that is how a new app is connected. It is only held back by the per-IP limit (see fail_buckets()), so the owner can always unlock
 		// with one, even while a stolen session of the same account keeps typing wrong codes elsewhere.
-		$recovery = in_array( $op, array( 'unlock', 'sessions' ), true );
+		$recovery = in_array( $op, array( 'unlock', 'sessions', 'remove' ), true );
 		$shape    = $recovery && 8 === strlen( (string) preg_replace( '/[^a-z0-9]/i', '', $code ) );
 		// 3.14.0: an emailed code (10 digits) only unlocks, and only when the owner turned that on before locking.
 		$mailed = 'unlock' === $op && PNCP_Lockdown_Mailcode::shape( $code ) && PNCP_Lockdown_Mailcode::enabled();
@@ -5960,6 +6069,12 @@ final class PNCP_Lockdown {
 			PNCP_Seal::forget_window();
 		} else {
 			if ( ! PNCP_Seal::can_write_guard() || ! PNCP_Seal::write_guard( true, 0 ) ) {
+				// 3.14.3: not silently: logged and emailed, at most once a week.
+				if ( ! get_site_transient( 'pncp_ld_auto_failed' ) ) {
+					set_site_transient( 'pncp_ld_auto_failed', 1, WEEK_IN_SECONDS );
+					self::event( 'auto_failed', $why );
+					self::mail( __( 'The automatic lock did not work', 'scrapelock' ), PNCP_Lockdown_Auto::no_guard_text() );
+				}
 				return false;
 			}
 			$state['locked']         = true;
