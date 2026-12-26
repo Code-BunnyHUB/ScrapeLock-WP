@@ -1036,9 +1036,7 @@ final class PNCP_Bots {
 				}
 				$current = self::hit( $ip, $bucket );
 				if ( $current > $limit ) {
-					if ( $current === $limit + 1 ) {
-						self::strike( $ip, $bucket );
-					}
+					self::strike( $ip, $bucket );
 					return self::verdict( 429, $bucket, $ip );
 				}
 			}
@@ -1139,7 +1137,7 @@ final class PNCP_Bots {
 				$current = self::hit( $ip, $bucket );
 				if ( $current > $limit ) {
 					// 3.13.0: no violation for a header mismatch: it may be a person with a User-Agent switcher.
-					if ( $current === $limit + 1 && 'rate_mismatch' !== $bucket ) {
+					if ( 'rate_mismatch' !== $bucket ) {
 						self::strike( $ip, $bucket );
 					}
 					return self::verdict( 429, $bucket, $ip );
@@ -1152,9 +1150,7 @@ final class PNCP_Bots {
 			$limit   = (int) $s['rate_limit_404'];
 			$current = self::hit( $ip, 'rate_404' );
 			if ( $current > $limit ) {
-				if ( $current === $limit + 1 ) {
-					self::strike( $ip, 'rate_404' );
-				}
+				self::strike( $ip, 'rate_404' );
 				return self::verdict( 429, 'rate_404', $ip );
 			}
 		}
@@ -1207,9 +1203,7 @@ final class PNCP_Bots {
 			$limit   = (int) $s['rate_limit_apionly'];
 			$current = self::hit( $ip, 'rate_apionly' );
 			if ( $current > $limit ) {
-				if ( $current === $limit + 1 ) {
-					self::strike( $ip, 'rate_apionly' );
-				}
+				self::strike( $ip, 'rate_apionly' );
 				return self::verdict( 429, 'rate_apionly', $ip );
 			}
 		}
@@ -1220,11 +1214,10 @@ final class PNCP_Bots {
 				$units = 'rest' === $context ? max( 1, min( (int) $cost, $limit ) ) : 1;
 				$count = self::hit( $ip, $limits[ $context ][1], null, $units );
 				if ( $count > $limit ) {
-					// One "violation" per minute in which the limit was exceeded, not one per request (3.5: on the
-					// request that crossed it; with weighted units the count may jump past limit + 1).
-					if ( $count - $units <= $limit ) {
-						self::strike( $ip, $limits[ $context ][1] );
-					}
+					// One "violation" per minute in which the limit was exceeded, not one per request. 3.14.3: by a marker
+					// of the minute, not by the count: with the sliding window of 3.13.0 (carried()) the count can stay at
+					// limit + 1 for many requests (each one a violation) or never have that value (none at all).
+					self::strike( $ip, $limits[ $context ][1] );
 					return self::verdict( 429, $limits[ $context ][1], $ip );
 				}
 			}
@@ -1269,7 +1262,7 @@ final class PNCP_Bots {
 		// 3.7: nor for an IP with a good reputation (someone signed in from it and passed the human check): it still
 		// gets the 429, but a limit alone never blocks it (an office or a school behind one address).
 		if ( null === self::$dry && ! self::$shared_hit && PNCP_Ip::reliable() && ! PNCP_Reputation::trusted( $ip ) ) {
-			PNCP_Log::strike( $ip, $reason );
+			self::strike_once_a_minute( $ip, $reason ); // 3.14.3: once a minute here, not by the value of the count.
 		}
 	}
 
@@ -2103,6 +2096,37 @@ final class PNCP_Bots {
 	}
 
 	/**
+	 * 3.14.3: does WooCommerce answer this value of ?wc-api= itself? It reads it through sanitize_key() and empty():
+	 * with "0", or a value with none of the letters it keeps, it does nothing and WordPress sends the ordinary page.
+	 *
+	 * @param string $name  Query argument.
+	 * @param string $value Its value.
+	 * @return bool
+	 */
+	private static function webhook_value( $name, $value ) {
+		if ( 'wc-api' !== $name ) {
+			return '' !== trim( $value );
+		}
+		return ! in_array( preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $value ) ), array( '', '0' ), true );
+	}
+
+	/**
+	 * 3.14.3: is the path part there, and for /wc-api/ with a name after it? "/a-post/wc-api/" (or "/wc-api/0/") is
+	 * the post itself: WooCommerce does nothing with an empty name.
+	 *
+	 * @param string $path Path, lowercase.
+	 * @param string $part Part, lowercase.
+	 * @return bool
+	 */
+	private static function webhook_path( $path, $part ) {
+		$pos = strpos( $path . '/', $part );
+		if ( false === $pos || '/wc-api/' !== $part ) {
+			return false !== $pos;
+		}
+		return ! in_array( trim( (string) substr( $path, $pos + strlen( $part ) ), '/' ), array( '', '0' ), true );
+	}
+
+	/**
 	 * 3.13.0: is the request a payment gateway's callback (payment_webhooks())? Only while WooCommerce is active
 	 * (filter `pncp_payment_webhooks_active`): WooCommerce answers such a request and stops, so it never gets a
 	 * page, and without WooCommerce "?wc-api=1" would be an ordinary page that skipped the checks.
@@ -2117,19 +2141,23 @@ final class PNCP_Bots {
 		if ( ! (bool) apply_filters( 'pncp_payment_webhooks_active', $active ) ) {
 			return false;
 		}
-		$uri   = null === $uri ? PNCP_Log::request_uri() : (string) $uri;
-		$path  = strtolower( rawurldecode( (string) wp_parse_url( $uri, PHP_URL_PATH ) ) );
-		$query = (string) wp_parse_url( $uri, PHP_URL_QUERY );
-		$args  = array();
+		$current = null === $uri;
+		$uri     = $current ? PNCP_Log::request_uri() : (string) $uri;
+		$path    = strtolower( rawurldecode( (string) wp_parse_url( $uri, PHP_URL_PATH ) ) );
+		$query   = (string) wp_parse_url( $uri, PHP_URL_QUERY );
+		$args    = array();
 		wp_parse_str( $query, $args );
 		$hooks = self::payment_webhooks();
+		// 3.14.3: WooCommerce answers ?wc-api=… / /wc-api/… on parse_request (priority 0) and stops. This request is
+		// past that point, so it is not such a callback, whatever its address says: an ordinary page.
+		$answered = $current && did_action( 'parse_request' ) > 0;
 		foreach ( $hooks['query'] as $name ) {
-			if ( isset( $args[ $name ] ) && is_string( $args[ $name ] ) && '' !== trim( $args[ $name ] ) ) {
+			if ( isset( $args[ $name ] ) && is_string( $args[ $name ] ) && self::webhook_value( $name, $args[ $name ] ) && ! ( $answered && 'wc-api' === $name ) ) {
 				return true;
 			}
 		}
 		foreach ( $hooks['paths'] as $part ) {
-			if ( false !== strpos( $path . '/', strtolower( $part ) ) ) {
+			if ( self::webhook_path( $path, strtolower( $part ) ) && ! ( $answered && '/wc-api/' === $part ) ) {
 				return true;
 			}
 		}
@@ -4046,6 +4074,45 @@ final class PNCP_Bots {
 		}
 		array_splice( $rows, $end + 1, 0, $lines );
 		return implode( "\n", $rows ) . "\n";
+	}
+
+	/**
+	 * 3.14.3: gives a "User-agent: *" group without any rule an empty "Disallow:" (everything may be read). Only a rule
+	 * ends the list of User-agent lines: without one, "User-agent: *" and the next group ("GPTBot … Disallow: /") are
+	 * one group (RFC 9309), and the whole site was closed to every search engine.
+	 *
+	 * @param string $output The robots.txt.
+	 * @return string
+	 */
+	public static function close_star_group( $output ) {
+		$rows = preg_split( '/\r\n|\r|\n/', (string) $output );
+		$star = null;
+		$out  = array();
+		$last = false;
+		foreach ( $rows as $row ) {
+			if ( preg_match( '/^\s*user-agent\s*:\s*(.*?)\s*(?:#.*)?$/i', $row, $m ) ) {
+				if ( null !== $star && ! $last ) {
+					// The next group starts while the one of "*" has no rule yet.
+					array_splice( $out, $star + 1, 0, array( 'Disallow:' ) );
+					$star = null;
+				}
+				$out[] = $row;
+				if ( '*' === $m[1] || null !== $star ) {
+					$star = count( $out ) - 1;
+				}
+				$last = true;
+				continue;
+			}
+			if ( preg_match( '/^\s*(?:dis)?allow\s*:/i', $row ) ) {
+				$star = null;
+			}
+			$last  = false;
+			$out[] = $row;
+		}
+		if ( null !== $star ) {
+			array_splice( $out, $star + 1, 0, array( 'Disallow:' ) );
+		}
+		return implode( "\n", $out );
 	}
 
 	/**

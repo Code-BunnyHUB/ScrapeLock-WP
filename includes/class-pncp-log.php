@@ -1624,7 +1624,7 @@ final class PNCP_Log {
 	 * @return bool
 	 */
 	private static function is_shared_proxy( $ip ) {
-		return ( PNCP_Ip::is_private( $ip ) || PNCP_Ip::is_local( $ip ) ) && PNCP_Ip::remote_addr() === PNCP_Ip::normalize( $ip ) && PNCP_Ip::untrusted_proxy_peer();
+		return PNCP_Ip::remote_addr() === PNCP_Ip::normalize( $ip ) && PNCP_Ip::untrusted_proxy_peer();
 	}
 
 	/**

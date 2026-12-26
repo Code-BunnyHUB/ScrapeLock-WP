@@ -632,7 +632,7 @@ final class PNCP_Precheck_Runtime {
 		// 3.6.1: behind a proxy that "Real visitor IP" does not trust, every visitor has the proxy's (private) address:
 		// a block, ban or limit on it would hit the whole site. Only the User-Agent checks below apply then;
 		// WordPress warns the administrator (PNCP_Origin::notice(), Site Health).
-		$per_ip = ! self::untrusted_proxy_peer( $ip );
+		$per_ip = ! self::untrusted_proxy_peer( $ip, $c );
 		if ( $per_ip && self::in_any( $ip, $c['block'] ) ) {
 			return array( 403, 'blocked_ip', $ip );
 		}
@@ -1284,17 +1284,42 @@ final class PNCP_Precheck_Runtime {
 	 * REMOTE_ADDR)? As PNCP_Ip::untrusted_proxy_peer(): every visitor shares that address, so nothing is decided
 	 * per IP. Call after client_ip().
 	 *
-	 * @param string $ip The visitor IP from client_ip().
+	 * @param string               $ip The visitor IP from client_ip().
+	 * @param array<string, mixed> $c  Configuration.
 	 * @return bool
 	 */
-	public static function untrusted_proxy_peer( $ip ) {
+	public static function untrusted_proxy_peer( $ip, $c = array() ) {
 		$remote = self::normalize_ip( isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '' );
 		if ( '' === $remote || $ip !== $remote ) {
 			return false;
 		}
-		if ( ! self::is_local( $remote ) && false !== filter_var( $remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+		// 3.14.3: or a public address of the site's own name (self_ips): a reverse proxy in front of the server.
+		if ( ! self::is_local( $remote ) && false !== filter_var( $remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) && ! self::is_own_address( $c, $remote ) ) {
 			return false;
 		}
+		return '' !== self::forwarded_client();
+	}
+
+	/**
+	 * 3.14.3: is the public address the server's (SERVER_ADDR, or one of the configuration's "self_ips")?
+	 *
+	 * @param array<string, mixed> $c  Configuration.
+	 * @param string               $ip Address.
+	 * @return bool
+	 */
+	private static function is_own_address( $c, $ip ) {
+		if ( isset( $_SERVER['SERVER_ADDR'] ) && self::normalize_ip( (string) $_SERVER['SERVER_ADDR'] ) === $ip ) {
+			return true;
+		}
+		return isset( $c['self_ips'] ) && is_array( $c['self_ips'] ) && isset( $c['self_ips'][1] ) && self::in_any( $ip, $c['self_ips'] );
+	}
+
+	/**
+	 * The client address a forwarding header names, when it is not local ('' = none), as PNCP_Ip::forwarded_client().
+	 *
+	 * @return string
+	 */
+	private static function forwarded_client() {
 		foreach ( array( 'HTTP_X_FORWARDED_FOR', 'HTTP_FORWARDED', 'HTTP_X_REAL_IP', 'HTTP_CF_CONNECTING_IP' ) as $header ) {
 			if ( empty( $_SERVER[ $header ] ) ) {
 				continue;
@@ -1308,10 +1333,10 @@ final class PNCP_Precheck_Runtime {
 			}
 			$client = self::normalize_ip( $value );
 			if ( '' !== $client && ! self::is_local( $client ) ) {
-				return true;
+				return $client;
 			}
 		}
-		return false;
+		return '';
 	}
 
 	/**
@@ -1659,10 +1684,11 @@ final class PNCP_Precheck_Runtime {
 		if ( self::is_cdn( $ip, $c ) ) {
 			return false;
 		}
-		if ( isset( $_SERVER['SERVER_ADDR'] ) && self::normalize_ip( (string) $_SERVER['SERVER_ADDR'] ) === $ip ) {
-			return true;
+		if ( ! self::is_own_address( $c, $ip ) ) {
+			return false;
 		}
-		return isset( $c['self_ips'] ) && is_array( $c['self_ips'] ) && isset( $c['self_ips'][1] ) && self::in_any( $ip, $c['self_ips'] );
+		// 3.14.3: not a proxy at that address passing on someone else, as PNCP_Server_Ips::is_request().
+		return ! self::untrusted_proxy_peer( $ip, $c ) || self::is_own_address( $c, self::forwarded_client() );
 	}
 
 	/**
@@ -1823,12 +1849,15 @@ final class PNCP_Precheck_Runtime {
 		parse_str( (string) parse_url( $uri, PHP_URL_QUERY ), $args );
 		foreach ( isset( $c['webhooks']['query'] ) ? (array) $c['webhooks']['query'] : array() as $name ) {
 			$name = str_replace( array( '.', ' ' ), '_', (string) $name ); // As parse_str() spells the names.
-			if ( '' !== $name && isset( $args[ $name ] ) && is_string( $args[ $name ] ) && '' !== trim( $args[ $name ] ) ) {
+			// 3.14.3: ?wc-api=0, or a value without any letter sanitize_key() keeps: WooCommerce does nothing with it.
+			if ( '' !== $name && isset( $args[ $name ] ) && is_string( $args[ $name ] ) && '' !== trim( $args[ $name ] ) && ( 'wc-api' !== $name || ! in_array( preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $args[ $name ] ) ), array( '', '0' ), true ) ) ) {
 				return true;
 			}
 		}
 		foreach ( isset( $c['webhooks']['paths'] ) ? (array) $c['webhooks']['paths'] : array() as $part ) {
-			if ( '' !== (string) $part && false !== strpos( $path . '/', strtolower( (string) $part ) ) ) {
+			$pos = '' !== (string) $part ? strpos( $path . '/', strtolower( (string) $part ) ) : false;
+			// 3.14.3: "/a-post/wc-api/" without a name after it is the post itself (PNCP_Bots::webhook_path()).
+			if ( false !== $pos && ( '/wc-api/' !== $part || ! in_array( trim( (string) substr( $path, $pos + 8 ), '/' ), array( '', '0' ), true ) ) ) {
 				return true;
 			}
 		}
@@ -2171,8 +2200,7 @@ final class PNCP_Precheck_Runtime {
 
 	/**
 	 * 3.12.9: is this the request that took the key's count over the limit this minute (one violation per key and
-	 * minute, as `$count === $limit + 1` before)? APCu and Redis give every request its own number, so that test
-	 * stays. A count from the files (increment()) can give two requests the same number under contention, or skip
+	 * minute)? 3.14.3: with APCu and Redis the first one over the limit adds a marker of the minute there. A count from the files (increment()) can give two requests the same number under contention, or skip
 	 * one: there the first request over the limit creates a marker next to the counter (fopen 'x', which only one
 	 * process can do) and only that one counts the violation.
 	 *
@@ -2185,7 +2213,13 @@ final class PNCP_Precheck_Runtime {
 	 */
 	public static function crossed( $c, $key, $now, $count, $limit ) {
 		if ( self::$exact ) {
-			return $count === $limit + 1;
+			// 3.14.3: by a marker of the minute, not by the count: with the sliding window the count can stay at
+			// limit + 1 for many requests (each one a violation), or never have that value.
+			if ( $count <= $limit ) {
+				return false;
+			}
+			$first = self::mem_add( $c, 'over:' . md5( $key ) . ':' . (int) floor( $now / 60 ), 1, 120 );
+			return null === $first ? $count === $limit + 1 : $first;
 		}
 		if ( $count <= $limit ) {
 			return false;

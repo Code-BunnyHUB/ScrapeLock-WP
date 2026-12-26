@@ -1199,10 +1199,10 @@ final class PNCP_Rules {
 		$hooks = PNCP_Bots::payment_webhooks();
 		$out   = array();
 		foreach ( $hooks['query'] as $name ) {
-			$out[] = array( '"~*[?&]' . preg_quote( $name, '#' ) . '=[^&]"', '1' );
+			$out[] = array( '"~*[?&]' . preg_quote( $name, '#' ) . '=' . ( 'wc-api' === $name ? '(?!0(?:&|$))' : '' ) . '[^&]"', '1' ); // 3.14.3: WooCommerce ignores ?wc-api=0.
 		}
 		foreach ( $hooks['paths'] as $part ) {
-			$out[] = array( '"~*^[^?]*' . preg_quote( $part, '#' ) . '"', '1' );
+			$out[] = array( '"~*^[^?]*' . preg_quote( $part, '#' ) . ( '/wc-api/' === $part ? '(?!0/?(?:[?]|$))[^/?]' : '' ) . '"', '1' );
 		}
 		if ( $hooks['rest'] ) {
 			$routes = array();
@@ -1641,11 +1641,11 @@ final class PNCP_Rules {
 		$hooks = PNCP_Bots::payment_webhooks();
 		$out   = array();
 		foreach ( $hooks['query'] as $name ) {
-			$out[] = 'RewriteCond %{QUERY_STRING} !(?:^|&)' . preg_quote( $name, '#' ) . '=[^&] [NC]';
+			$out[] = 'RewriteCond %{QUERY_STRING} !(?:^|&)' . preg_quote( $name, '#' ) . '=' . ( 'wc-api' === $name ? '(?!0(?:&|$))' : '' ) . '[^&] [NC]';
 		}
 		$parts = array();
 		foreach ( $hooks['paths'] as $part ) {
-			$parts[] = preg_quote( $part, '#' );
+			$parts[] = preg_quote( $part, '#' ) . ( '/wc-api/' === $part ? '(?!0/?$)[^/]' : '' );
 		}
 		foreach ( $hooks['rest'] as $route ) {
 			$parts[] = '/' . preg_quote( trim( rest_get_url_prefix(), '/' ), '#' ) . '/' . preg_quote( ltrim( $route, '/' ), '#' );
