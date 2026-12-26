@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.14.0
+Stable tag: 3.14.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -190,6 +190,9 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.14.1 =
+* Fix: the hidden bot trap link ("Archive") could become visible to visitors when an optimization plugin removed "unused" CSS. The link now also carries its hiding rules itself.
+
 = 3.14.0 =
 * New, off by default: pay per crawl (HTTP 402). AI crawler groups can get your licensing terms (price, terms link, contact) instead of a block, and licensed crawlers pass with access tokens you issue. ScrapeLock processes no payments.
 * New, off by default: signed AI agents (Web Bot Auth). AI agents that sign their requests are recognised; allow them, treat them as AI bots or block them.
@@ -217,6 +220,9 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.14.1 =
+Fix: the hidden bot trap link stays hidden when an optimization plugin removes unused CSS. Settings kept.
 
 = 3.14.0 =
 New, all off until you turn them on: pay per crawl (HTTP 402), signed AI agents, Find copies, alerts, a security report, a challenge page, hosting providers' networks and ScrapeLock Sites. Settings kept; nothing changes for visitors after the update.
