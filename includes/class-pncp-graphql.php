@@ -31,7 +31,7 @@ final class PNCP_Graphql {
 	 *
 	 * @var string[]
 	 */
-	private static $block_fields = array( 'renderedHtml', 'saveContent', 'dynamicContent', 'originalContent', 'innerHTML', 'innerHtml', 'blocksJSON', 'content', 'value', 'values', 'citation', 'caption', 'text' );
+	private static $block_fields = array( 'renderedHtml', 'saveContent', 'dynamicContent', 'originalContent', 'innerHTML', 'innerHtml', 'blocksJSON', 'attributesJSON', 'content', 'value', 'values', 'citation', 'caption', 'text' );
 
 	/**
 	 * Registers the hooks (they do nothing if WPGraphQL is not present).
@@ -102,6 +102,10 @@ final class PNCP_Graphql {
 	public static function resolve_field( $result, $source, $args, $context, $info, $type_name, $field_key, $field = null, $field_resolver = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Filter signature.
 		if ( ! is_string( $result ) || '' === $result ) {
 			return $result;
+		}
+		// 3.14.3: a clean full-size image: the watermarked stand-in, as in the REST API.
+		if ( in_array( $field_key, array( 'mediaItemUrl', 'sourceUrl' ), true ) && is_object( $source ) && self::is_content_model( $source ) ) {
+			return PNCP_Watermark::public_url( $result, self::source_id( $source ) );
 		}
 		if ( self::is_block( $source ) ) {
 			// A block of a post (its parent post is not known here: the exclusions by ID do not apply).
