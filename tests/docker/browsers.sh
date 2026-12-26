@@ -2,7 +2,7 @@
 # Γ3, Γ4, Γ5 in real browsers. browsers.sh page|shop|admin
 . "$(dirname "$0")/env.sh"; . "$(dirname "$0")/lib.sh"; mkdir -p "$SL_WORK/shots"; chmod 777 "$SL_WORK/shots"
 [ -d "$SL_WORK/pw/playwright-core" ] || { mkdir -p "$SL_WORK/pw"; M=$(dirname "$(readlink -f "$(npm root -g)/playwright")"); cp -rL "$M/playwright" "$M/playwright-core" "$SL_WORK/pw/"; }; PW="$SL_WORK/pw" # Playwright 1.63, as the image.
-br() { docker run --rm --network scrapelock-test_net --ip 45.90.10.51 --ipc host --tmpfs /work:exec -v "$SL_HERE:/src:ro" -v "$PW:/pw/node_modules:ro" -v "$SL_WORK/shots:/shots" -v "$SL_CACHE/scrapelock.work.zip:/plugin.zip:ro" "${E[@]}" mcr.microsoft.com/playwright:v1.63.0-noble sh -c "cd /work && ln -s /pw/node_modules node_modules && cp /src/*.mjs . && node $1"; }
+br() { docker run --rm --network scrapelock-test_net --ip ${BIP:-45.90.10.51} --ipc host --tmpfs /work:exec -v "$SL_HERE:/src:ro" -v "$PW:/pw/node_modules:ro" -v "$SL_WORK/shots:/shots" -v "$SL_CACHE/scrapelock.work.zip:/plugin.zip:ro" "${E[@]}" mcr.microsoft.com/playwright:v1.63.0-noble sh -c "cd /work && ln -s /pw/node_modules node_modules && cp /src/*.mjs . && node $1"; }
 set_() { wps $1 eval "\$s=PNCP_Options::stored(); foreach(json_decode('$2',true) as \$k=>\$v) \$s[\$k]=\$v; update_option(PNCP_OPTION,\$s);" 2>/dev/null; }
 rc=0
 case $1 in
@@ -20,6 +20,6 @@ shop) # with the server rules, the pre-cache check and the content protection on
 admin) s=${2:-s3}; dc exec -T $(phpc $s) sh -c "mkdir -p /sites/$s/wp-content/mu-plugins && cat > /sites/$s/wp-content/mu-plugins/sl-test.php" < "$SL_HERE/helper.php"; set_ $s '{"rate_limit":2000}'
 	E=(-e ARG=$s); br admin.mjs || rc=1; dc exec -T php rm -f /sites/$s/wp-content/mu-plugins/sl-test.php
 	echo "ScrapeLock in debug.log:"; dc exec -T php sh -c "grep -h 'plugins/scrapelock' /sites/$s-debug.log 2>/dev/null | sort | uniq -c | sort -rn | head" ;;
-*) E=(-e "ARG=$2"); br $1.mjs || rc=1 ;;
+*) E=(-e "ARG=$2" -e "ONLY=$ONLY"); br $1.mjs || rc=1 ;;
 esac
 exit $rc
