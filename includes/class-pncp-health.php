@@ -195,6 +195,11 @@ final class PNCP_Health {
 			/* translators: %s: error message */
 			return self::result( 'crowdsec', 'recommended', __( 'The ScrapeLock CrowdSec blocklist cannot be updated', 'scrapelock' ), sprintf( __( 'The last attempt failed: %s. Until it works again, the addresses already in the list expire one by one.', 'scrapelock' ), (string) $state['error'] ), 'bots', 'pncp-sec-crowdsec' );
 		}
+		// 3.14.3: no error either: the scheduled task does not run. A list just turned on has its first task ahead.
+		$next = (int) wp_next_scheduled( PNCP_Crowdsec::CRON );
+		if ( $stale && ( (int) $state['synced'] > 0 || $next < time() - HOUR_IN_SECONDS ) ) {
+			return self::result( 'crowdsec', 'recommended', __( 'The ScrapeLock CrowdSec blocklist is not being updated', 'scrapelock' ), __( 'Its scheduled task has not run for hours: check that the site\'s scheduled tasks (WP-Cron) run. Until then, the addresses already in the list expire one by one.', 'scrapelock' ), 'bots', 'pncp-sec-crowdsec' );
+		}
 		/* translators: %s: number of addresses */
 		return self::result( 'crowdsec', 'good', __( 'The ScrapeLock CrowdSec blocklist is up to date', 'scrapelock' ), sprintf( __( '%s addresses are in the list.', 'scrapelock' ), number_format_i18n( (int) $state['count'] ) ) );
 	}
@@ -390,6 +395,11 @@ final class PNCP_Health {
 	 * @return array<string, mixed>
 	 */
 	public static function test_origin() {
+		$state = PNCP_Status_State::cdn_only( PNCP_Options::get() );
+		if ( PNCP_Status::is_enabled() && ! PNCP_Origin::active() && PNCP_Status_State::SET === $state['state'] ) {
+			// 3.14.3: turned on, but it does nothing (no CDN secret, or turned off in wp-config.php).
+			return self::result( 'origin', 'recommended', __( '“Only through the CDN” does not protect this site yet', 'scrapelock' ), PNCP_Status_State::text( $state ), 'bots' );
+		}
 		if ( ! PNCP_Status::is_enabled() || ! PNCP_Origin::active() ) {
 			return self::result( 'origin', 'good', __( 'ScrapeLock “Only through the CDN” is not in use', 'scrapelock' ), __( 'Requests that go around the CDN are not refused. Turn it on (Bots tab) once the CDN sends the shared secret.', 'scrapelock' ) );
 		}
@@ -1350,13 +1360,13 @@ final class PNCP_Health {
 	 * @return string Escaped HTML.
 	 */
 	private static function folders_fix( $open, $baseurl ) {
-		global $is_nginx, $is_apache;
 		unset( $open, $baseurl ); // 3.10: the lines are the same whatever is open (every folder is listed).
-		if ( ! empty( $is_nginx ) ) {
+		$server = self::web_server();
+		if ( 'nginx' === $server ) {
 			return '<p>' . esc_html__( 'Nginx ignores the .htaccess files ScrapeLock puts in these folders. Add these lines to the server { } block of the site, above the other location blocks, then test the configuration (nginx -t) and reload Nginx:', 'scrapelock' ) . '</p>'
 				. self::lines_block( self::folders_nginx_lines() );
 		}
-		if ( ! empty( $is_apache ) ) {
+		if ( 'apache' === $server ) {
 			return '<p>' . esc_html__( 'Each folder has an .htaccess file that refuses every request, but the server ignores it. Let .htaccess files work in the uploads folder (AllowOverride All, or at least AuthConfig and Limit), or add these lines at the top of the .htaccess file in the folder of WordPress (they need only what WordPress\'s own permalinks need):', 'scrapelock' ) . '</p>'
 				. self::lines_block( self::folders_apache_lines() );
 		}
@@ -1504,6 +1514,20 @@ final class PNCP_Health {
 	}
 
 	/**
+	 * 3.14.3: apache, nginx or other: also from the command line (Site Health's weekly task), where WordPress knows no
+	 * web server: the one last seen in wp-admin.
+	 *
+	 * @return string
+	 */
+	private static function web_server() {
+		global $is_apache, $is_nginx;
+		if ( empty( $is_apache ) && empty( $is_nginx ) ) {
+			return PNCP_Stealth::server();
+		}
+		return ! empty( $is_apache ) ? 'apache' : 'nginx';
+	}
+
+	/**
 	 * 3.5: the folders result when nothing could be fetched. Never "protected": on Apache and LiteSpeed the
 	 * .htaccess files normally apply (good), elsewhere it is unknown (recommended).
 	 *
@@ -1511,21 +1535,21 @@ final class PNCP_Health {
 	 * @return array<string, mixed>
 	 */
 	private static function folders_unknown( $reason ) {
-		global $is_apache;
+		$apache = 'apache' === self::web_server();
 		/* translators: %s: why the test file could not be fetched */
 		$text = sprintf( __( 'ScrapeLock could not fetch a test file from the uploads folder of this server (%s), so it cannot tell whether its private folders are refused.', 'scrapelock' ), self::reason_text( $reason ) );
-		if ( ! empty( $is_apache ) ) {
+		if ( $apache ) {
 			$text .= ' ' . __( 'On Apache and LiteSpeed the .htaccess file in each folder refuses every request, unless the server ignores .htaccess files.', 'scrapelock' );
 		}
 		$details = '';
-		if ( empty( $is_apache ) ) {
+		if ( ! $apache ) {
 			// 3.10: the lines anyway: they refuse the folders whatever the test could not tell.
 			$details = '<p>' . esc_html__( 'These lines refuse every request to ScrapeLock\'s private folders on Nginx (inside the server { } block of the site, above the other location blocks):', 'scrapelock' ) . '</p>' . self::lines_block( self::folders_nginx_lines() );
 			if ( self::folders_at_bunny() ) {
 				$details .= '<p>' . esc_html__( 'They are refused at Bunny CDN by ScrapeLock\'s Edge Rule, for the requests that go through Bunny.', 'scrapelock' ) . '</p>';
 			}
 		}
-		return self::result( 'folders', ! empty( $is_apache ) ? 'good' : 'recommended', __( 'ScrapeLock could not test its private folders', 'scrapelock' ), $text, '', '', self::recheck_link(), $details );
+		return self::result( 'folders', $apache ? 'good' : 'recommended', __( 'ScrapeLock could not test its private folders', 'scrapelock' ), $text, '', '', self::recheck_link(), $details );
 	}
 
 	/**
@@ -1654,7 +1678,8 @@ final class PNCP_Health {
 			wp_delete_file( $dir . '/' . $probe[0] ); // Removed whatever the answer was.
 			if ( 200 === $response['code'] && trim( $response['body'] ) === $probe[1] ) {
 				$data['open'][] = $id;
-			} elseif ( 0 === $response['code'] ) {
+			} elseif ( 0 === $response['code'] || $response['code'] < 400 || $response['code'] >= 500 || in_array( $response['code'], array( 408, 429 ), true ) ) {
+				// 3.14.3: a redirect, "too many requests" or a server error is not a refusal of the file either.
 				$data['failed'][] = $id; // A transport error (its message may hold the address: never printed).
 				$data['nofetch']  = true; // 3.5: see test_folders().
 			} else {

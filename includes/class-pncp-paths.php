@@ -48,6 +48,30 @@ final class PNCP_Paths {
 	}
 
 	/**
+	 * 3.14.3: the folder of the home page (where .htaccess is). As get_home_path(), which reads SCRIPT_FILENAME when
+	 * WordPress is in a subfolder and gives "/" or another folder on the command line (WP-CLI, cron): then the
+	 * WordPress folder without that subfolder.
+	 *
+	 * @return string With a trailing slash.
+	 */
+	public static function home() {
+		if ( ! function_exists( 'get_home_path' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		$home = self::clean( get_home_path() );
+		$site = untrailingslashit( (string) wp_parse_url( site_url(), PHP_URL_PATH ) );
+		$base = untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+		$sub  = '' !== $site && $site !== $base && 0 === strpos( $site . '/', $base . '/' ) ? substr( $site, strlen( $base ) ) : '';
+		if ( '' !== $sub && ! is_file( $home . $sub . '/wp-settings.php' ) ) {
+			$core = self::core();
+			if ( substr( $core, -strlen( $sub ) ) === $sub ) {
+				$home = substr( $core, 0, -strlen( $sub ) );
+			}
+		}
+		return trailingslashit( $home );
+	}
+
+	/**
 	 * The content folder (wp-content, or wherever the site moved it): the folder of the themes folder.
 	 *
 	 * @return string Without a trailing slash.

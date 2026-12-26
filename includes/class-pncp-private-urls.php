@@ -47,6 +47,26 @@ final class PNCP_Private_Urls {
 	const CORE_VARS = array( 'p', 'page_id', 'name', 'pagename', 'attachment', 'attachment_id', 'subpost', 'subpost_id', 'paged', 'page', 'cpage', 'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'w', 'm', 'author', 'author_name', 'cat', 'category_name', 'tag', 'tag_id', 'taxonomy', 'term', 's', 'search', 'post_type', 'post_format', 'feed', 'embed', 'tb', 'withcomments', 'withoutcomments', 'preview', 'static', 'error', 'order', 'orderby' );
 
 	/**
+	 * 3.14.3: those WordPress reads as whole numbers (?p=057 is ?p=57).
+	 */
+	const NUMBER_VARS = array( 'p', 'page_id', 'attachment_id', 'subpost_id', 'paged', 'page', 'cpage', 'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'w', 'author', 'cat', 'tag_id' );
+
+	/**
+	 * 3.14.3: those that are switches, where any true value is the same as 1.
+	 */
+	const FLAG_VARS = array( 'withcomments', 'withoutcomments', 'preview', 'static', 'embed', 'tb', 'error' );
+
+	/**
+	 * 3.14.3: those that show the same thing in another order, page or format (page 2 or the feed of a listed archive).
+	 */
+	const SAME_VARS = array( 'paged', 'page', 'cpage', 'feed', 'embed', 'tb', 'order', 'orderby', 'withoutcomments', 'preview', 'static', 'error', 'taxonomy' );
+
+	/**
+	 * 3.14.3: WordPress's own feeds. The name of any other feed (add_feed()) is that feed at every address.
+	 */
+	const CORE_FEEDS = array( 'feed', 'rdf', 'rss', 'rss2', 'atom' );
+
+	/**
 	 * Whether the current request passed the check (so the bot check does not block it afterwards).
 	 *
 	 * @var bool
@@ -59,6 +79,7 @@ final class PNCP_Private_Urls {
 	public static function init() {
 		add_action( 'plugins_loaded', array( __CLASS__, 'guard' ), 0 );
 		add_action( 'parse_request', array( __CLASS__, 'guard_resolved' ), 0 );
+		add_action( 'wp', array( __CLASS__, 'guard_queried' ), 0 );
 	}
 
 	/**
@@ -468,7 +489,8 @@ final class PNCP_Private_Urls {
 	 * @return bool
 	 */
 	private static function same_value( $key, $got, $value ) {
-		if ( '1' === $value && ( is_scalar( $got ) || is_array( $got ) ) ) {
+		// 3.14.3: only a switch: ?p=1 is one post and /page/1/ one page, not any of them.
+		if ( '1' === $value && ( ! in_array( $key, self::CORE_VARS, true ) || in_array( $key, self::FLAG_VARS, true ) ) && ( is_scalar( $got ) || is_array( $got ) ) ) {
 			return (bool) $got;
 		}
 		if ( ! is_scalar( $got ) ) {
@@ -479,7 +501,14 @@ final class PNCP_Private_Urls {
 			return true;
 		}
 		if ( 'feed' === $key ) {
-			return ltrim( $got, '_' ) === ltrim( $value, '_' );
+			$name = static function ( $feed ) {
+				$feed = ltrim( $feed, '_' );
+				return 'feed' === $feed ? get_default_feed() : $feed; // 3.14.3: /feed/ is the default feed (RSS 2).
+			};
+			return $name( $got ) === $name( $value );
+		}
+		if ( in_array( $key, self::NUMBER_VARS, true ) && ctype_digit( $value ) ) {
+			return absint( $got ) === absint( $value );
 		}
 		return $got === $value;
 	}
@@ -531,17 +560,20 @@ final class PNCP_Private_Urls {
 	 * After WordPress has read the request: a protected feed reached by its query variables instead of its
 	 * address (/?feed_var=1 for /feed.xml) gets the same check as the address.
 	 *
+	 * 3.14.3: only when the request is for the same thing (narrowed()): /feed/ is not the feed of a category, and
+	 * /shop/ is not a product. Not for the lists of wp-admin, which go through the same action.
+	 *
 	 * @param WP $wp The request.
 	 */
 	public static function guard_resolved( $wp ) {
-		if ( self::$granted || ! $wp instanceof WP ) {
+		if ( self::$granted || ! $wp instanceof WP || is_admin() ) {
 			return;
 		}
 		$s = PNCP_Options::get();
 		if ( empty( $s['enabled'] ) || '' === trim( (string) $s['private_paths'] ) ) {
 			return;
 		}
-		$vars = (array) $wp->query_vars;
+		$vars = self::plain_vars( (array) $wp->query_vars );
 		foreach ( PNCP_Options::parse_list( $s['private_paths'] ) as $pattern ) {
 			$want = self::resolved_vars( $pattern );
 			if ( ! $want ) {
@@ -551,6 +583,9 @@ final class PNCP_Private_Urls {
 				if ( ! isset( $vars[ $key ] ) || ! self::same_value( $key, $vars[ $key ], $value ) ) {
 					continue 2;
 				}
+			}
+			if ( self::narrowed( $want, $vars ) ) {
+				continue;
 			}
 			self::protect( $pattern, $s );
 			return;
@@ -566,10 +601,133 @@ final class PNCP_Private_Urls {
 						continue 2;
 					}
 				}
+				if ( self::narrowed( $want, $vars ) ) {
+					continue;
+				}
 				self::protect( $pattern, $s );
 				return;
 			}
 		}
+	}
+
+	/**
+	 * 3.14.3: after WordPress has found what the request shows: a listed post, page, category, author… asked for in
+	 * another way (?p=ID, ?page_id=ID, ?cat=ID, capital letters) gets the same check as its own address.
+	 */
+	public static function guard_queried() {
+		$s = PNCP_Options::get();
+		if ( self::$granted || is_admin() || empty( $s['enabled'] ) || '' === trim( (string) $s['private_paths'] ) ) {
+			return;
+		}
+		$object = get_queried_object();
+		$link   = '';
+		$ids    = array();
+		if ( $object instanceof WP_Post && ! is_front_page() && ( is_singular() || is_home() ) ) {
+			$link = get_permalink( $object );
+			$ids  = array(
+				'p'             => (string) $object->ID,
+				'page_id'       => (string) $object->ID,
+				'attachment_id' => (string) $object->ID,
+			);
+		} elseif ( $object instanceof WP_Term && ( is_category() || is_tag() || is_tax() ) ) {
+			$link = get_term_link( $object );
+			$ids  = array(
+				'cat'    => is_category() ? (string) $object->term_id : '',
+				'tag_id' => is_tag() ? (string) $object->term_id : '',
+			);
+		} elseif ( $object instanceof WP_User && is_author() ) {
+			$link = get_author_posts_url( $object->ID );
+			$ids  = array( 'author' => (string) $object->ID );
+		}
+		if ( ! is_string( $link ) || '' === $link || wp_parse_url( $link, PHP_URL_HOST ) !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			return;
+		}
+		$patterns = PNCP_Options::parse_list( $s['private_paths'] );
+		$path     = rtrim( self::relative_path( rawurldecode( (string) wp_parse_url( $link, PHP_URL_PATH ) ) ), '/' );
+		$pattern  = '' === $path ? '' : self::matching_pattern( $path, $patterns, array() );
+		foreach ( '' === $pattern ? $patterns : array() as $line ) {
+			// A line with the ID (/?p=57) is that post at its pretty address too.
+			$parsed = self::parse_pattern( $line );
+			if ( null === $parsed || '/' !== $parsed['path'] || 1 !== count( $parsed['query'] ) ) {
+				continue;
+			}
+			$key = (string) key( $parsed['query'] );
+			if ( isset( $ids[ $key ] ) && '' !== $ids[ $key ] && $ids[ $key ] === $parsed['query'][ $key ] ) {
+				$pattern = $line;
+				break;
+			}
+		}
+		if ( '' !== $pattern ) {
+			self::protect( $pattern, $s );
+		}
+	}
+
+	/**
+	 * 3.14.3: the query variables with ?m=202604 as year and month, and ?post_type[]=x as ?post_type=x.
+	 *
+	 * @param array<string, mixed> $vars Query variables of the request.
+	 * @return array<string, mixed>
+	 */
+	private static function plain_vars( $vars ) {
+		if ( isset( $vars['post_type'] ) && is_array( $vars['post_type'] ) && 1 === count( $vars['post_type'] ) ) {
+			$vars['post_type'] = reset( $vars['post_type'] );
+		}
+		$m = isset( $vars['m'] ) && is_scalar( $vars['m'] ) ? (string) preg_replace( '/[^0-9]/', '', (string) $vars['m'] ) : '';
+		if ( strlen( $m ) >= 4 && empty( $vars['year'] ) ) {
+			$vars['year'] = substr( $m, 0, 4 );
+			foreach ( array( 'monthnum', 'day', 'hour', 'minute', 'second' ) as $i => $key ) {
+				if ( strlen( $m ) >= 6 + 2 * $i ) {
+					$vars[ $key ] = substr( $m, 4 + 2 * $i, 2 );
+				}
+			}
+			unset( $vars['m'] );
+		}
+		return $vars;
+	}
+
+	/**
+	 * 3.14.3: does the request ask for something else than a listed address with these query variables, although it
+	 * has them all? /category/x/feed/ has the feed=feed of /feed/, a product has the post_type of /shop/, a post
+	 * has the year of /2026/. A feed of its own (a variable or feed name of a plugin) is the same feed whatever else
+	 * the request asks for.
+	 *
+	 * @param array<string, string> $want Variables of the listed address.
+	 * @param array<string, mixed>  $vars Variables of the request.
+	 * @return bool
+	 */
+	private static function narrowed( $want, $vars ) {
+		if ( isset( $want['feed'] ) && ! in_array( ltrim( $want['feed'], '_' ), self::CORE_FEEDS, true ) && ( '*' !== $want['feed'] || 1 === count( $want ) ) ) {
+			return false;
+		}
+		// The variables of post types and taxonomies are ordinary pages too, as the core ones.
+		$known = self::CORE_VARS;
+		foreach ( array_merge( array_values( get_post_types( array(), 'objects' ) ), array_values( get_taxonomies( array(), 'objects' ) ) ) as $type ) {
+			if ( is_string( $type->query_var ) && '' !== $type->query_var ) {
+				$known[] = $type->query_var;
+			}
+		}
+		if ( array_diff( array_keys( $want ), $known ) ) {
+			return false;
+		}
+		foreach ( $vars as $key => $value ) {
+			if ( isset( $want[ $key ] ) || ! in_array( $key, $known, true ) || in_array( $key, self::SAME_VARS, true ) ) {
+				continue;
+			}
+			if ( is_array( $value ) ? ! $value : '' === trim( (string) $value ) ) {
+				continue;
+			}
+			// Values WordPress ignores, or that leave (nearly) everything in, do not make it another address.
+			if ( in_array( $key, self::NUMBER_VARS, true ) && ( ! is_scalar( $value ) || (int) $value < 1 ) ) {
+				continue;
+			}
+			if ( ( 'post_type' === $key && in_array( $value, array( 'post', 'any' ), true ) )
+				|| ( 'term' === $key && empty( $vars['taxonomy'] ) )
+				|| ( 'withcomments' === $key && empty( $vars['feed'] ) ) ) {
+				continue;
+			}
+			return true;
+		}
+		return false;
 	}
 
 	/**

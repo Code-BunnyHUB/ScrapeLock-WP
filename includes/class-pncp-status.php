@@ -444,7 +444,7 @@ final class PNCP_Status {
 	private static function layers( $s ) {
 		return array(
 			__( 'Copy / right click on the page', 'scrapelock' ) => ! empty( $s['block_selection'] ) || ! empty( $s['block_context_menu'] ) || 'block' === $s['copy_mode'],
-			__( 'REST API / GraphQL without content', 'scrapelock' ) => ! empty( $s['rest_hide_content'] ),
+			__( 'REST API / GraphQL without content', 'scrapelock' ) => ! empty( $s['rest_hide_content'] ) && ( ! PNCP_Graphql::active() || ! empty( $s['graphql_hide_content'] ) ),
 			__( 'RSS excerpt only or disabled', 'scrapelock' ) => 'full' !== $s['feed_mode'],
 			__( 'Blocking scrapers / AI bots', 'scrapelock' ) => ! empty( $s['block_bots'] ),
 			__( 'Fake Googlebot / Bingbot', 'scrapelock' ) => ! empty( $s['block_fake_crawlers'] ),
