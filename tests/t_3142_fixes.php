@@ -45,6 +45,13 @@ if ( isset( $argv[1] ) && '--early' === $argv[1] ) {
 
 define( 'WP_USE_THEMES', false );
 require $wp_dir . '/wp-load.php';
+// Το db.php της SQLite (μόνο στις δοκιμές) βγάζει Deprecated όταν η αναβάθμιση ξανατρέχει τα dbDelta. Όλα τα άλλα φαίνονται.
+set_error_handler( // phpcs:ignore
+	static function ( $no, $message, $file ) {
+		return WP_CONTENT_DIR . '/db.php' === $file;
+	},
+	E_DEPRECATED
+);
 
 $fails = 0;
 function t( $label, $ok, $extra = '' ) {
