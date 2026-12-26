@@ -57,10 +57,17 @@ final class PNCP_Report {
 	const LOGO_CID = 'pncp-report-logo';
 
 	/**
+	 * The addresses the last send() could not send to.
+	 *
+	 * @var string[]
+	 */
+	private static $failed = array();
+
+	/**
 	 * Registers the hooks (wp-admin, WP-Cron and WP-CLI only: see scrapelock.php).
 	 */
 	public static function init() {
-		add_action( self::CRON, array( __CLASS__, 'run' ) );
+		add_action( self::CRON, array( __CLASS__, 'run' ), 10, 2 );
 		add_action( 'update_option_' . self::OPTION, array( __CLASS__, 'sync_schedule' ), 10, 0 );
 		add_action( 'add_option_' . self::OPTION, array( __CLASS__, 'sync_schedule' ), 10, 0 );
 		add_action( 'delete_option_' . self::OPTION, array( __CLASS__, 'unschedule' ), 10, 0 );
@@ -240,13 +247,37 @@ final class PNCP_Report {
 	}
 
 	/**
+	 * 3.14.3: next_run(), but not so soon after the last report that run() would skip it: "Next:" is then a day the
+	 * report really goes.
+	 *
+	 * @param array<string, mixed> $s   Settings.
+	 * @param int|null             $now Unix time (tests).
+	 * @return int Unix time.
+	 */
+	public static function next_due( $s, $now = null ) {
+		$at    = self::next_run( $s, $now );
+		$since = (int) get_option( self::LAST, 0 ) + self::gap( $s );
+		return $at >= $since ? $at : self::next_run( $s, $since );
+	}
+
+	/**
+	 * The least time between two scheduled reports.
+	 *
+	 * @param array<string, mixed> $s Settings.
+	 * @return int Seconds.
+	 */
+	private static function gap( $s ) {
+		return 'month' === $s['period'] ? 20 * DAY_IN_SECONDS : 6 * DAY_IN_SECONDS;
+	}
+
+	/**
 	 * After the settings are saved: the event of the next report, at the time now chosen, or none while off.
 	 */
 	public static function sync_schedule() {
 		self::unschedule();
 		$s = self::settings();
 		if ( self::enabled( $s ) ) {
-			wp_schedule_single_event( self::next_run( $s ), self::CRON );
+			wp_schedule_single_event( self::next_due( $s ), self::CRON );
 		}
 	}
 
@@ -264,7 +295,7 @@ final class PNCP_Report {
 		$next = wp_next_scheduled( self::CRON );
 		$s    = self::settings();
 		if ( self::enabled( $s ) && ! $next ) {
-			wp_schedule_single_event( self::next_run( $s ), self::CRON );
+			wp_schedule_single_event( self::next_due( $s ), self::CRON );
 		} elseif ( ! self::enabled( $s ) && $next ) {
 			self::unschedule();
 		}
@@ -288,21 +319,36 @@ final class PNCP_Report {
 
 	/**
 	 * The cron event: sends the report (once per period at most, so a doubled event or a restored backup does not
-	 * send it twice), then sets the next one.
+	 * send it twice), then sets the next one. 3.14.3: the addresses it could not be sent to are tried again after
+	 * 1, 2 and 4 hours, in events of their own.
+	 *
+	 * @param string[] $again Addresses to try again (empty: the scheduled report).
+	 * @param int      $tries Tries so far.
 	 */
-	public static function run() {
+	public static function run( $again = array(), $tries = 0 ) {
 		$s = self::settings();
 		if ( ! self::enabled( $s ) ) {
 			self::unschedule();
 			return;
 		}
-		$last = (int) get_option( self::LAST, 0 );
-		$gap  = 'month' === $s['period'] ? 20 * DAY_IN_SECONDS : 6 * DAY_IN_SECONDS;
-		if ( $last <= time() - $gap && self::send( self::recipients( $s ), $s['period'], get_locale() ) ) {
-			update_option( self::LAST, time(), false );
+		$again = is_array( $again ) ? $again : array();
+		$to    = self::recipients( $s );
+		if ( $again ) {
+			$to = array_values( array_intersect( $to, $again ) );
+		} elseif ( (int) get_option( self::LAST, 0 ) > time() - self::gap( $s ) ) {
+			$to = array();
+		}
+		if ( $to ) {
+			self::send( $to, $s['period'], get_locale() );
+			if ( count( self::$failed ) < count( $to ) ) {
+				update_option( self::LAST, time(), false );
+			}
+			if ( self::$failed && (int) $tries < 3 ) {
+				wp_schedule_single_event( time() + HOUR_IN_SECONDS * ( 2 ** (int) $tries ), self::CRON, array( self::$failed, (int) $tries + 1 ) );
+			}
 		}
 		if ( ! wp_next_scheduled( self::CRON ) ) {
-			wp_schedule_single_event( self::next_run( $s, time() + MINUTE_IN_SECONDS ), self::CRON );
+			wp_schedule_single_event( self::next_due( $s, time() + MINUTE_IN_SECONDS ), self::CRON );
 		}
 	}
 
@@ -327,14 +373,15 @@ final class PNCP_Report {
 	}
 
 	/**
-	 * Sends the report of a period.
+	 * Sends the report of a period. 3.14.3: one email per address, so the recipients do not see each other's.
 	 *
 	 * @param string[] $to     Addresses.
 	 * @param string   $period week | month.
 	 * @param string   $locale Language of the report ('' = the current one).
-	 * @return bool
+	 * @return bool Whether it was sent to every address.
 	 */
 	public static function send( $to, $period = 'week', $locale = '' ) {
+		self::$failed = array();
 		$to = array_values( array_filter( array_map( 'strval', (array) $to ), 'is_email' ) );
 		if ( ! $to ) {
 			return false;
@@ -355,12 +402,16 @@ final class PNCP_Report {
 			}
 		};
 		add_action( 'phpmailer_init', $embed );
-		$sent = (bool) wp_mail( $to, $subject, $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+		foreach ( $to as $address ) {
+			if ( ! wp_mail( $address, $subject, $html, array( 'Content-Type: text/html; charset=UTF-8' ) ) ) {
+				self::$failed[] = $address;
+			}
+		}
 		remove_action( 'phpmailer_init', $embed );
 		if ( $switched ) {
 			restore_previous_locale();
 		}
-		return $sent;
+		return ! self::$failed;
 	}
 
 	/**

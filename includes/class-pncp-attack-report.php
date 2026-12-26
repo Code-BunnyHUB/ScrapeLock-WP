@@ -389,12 +389,14 @@ final class PNCP_Attack_Report {
 		}
 		$days  = max( 1, (int) $days );
 		$limit = max( 1, min( 200, (int) $limit ) );
-		$value = self::cached(
-			'uas|' . $days . '|' . $limit,
-			static function () use ( $days, $limit ) {
+		// 3.14.3: "Would block" rows only while "Monitor only" is on; otherwise they were let through, not refused.
+		list( $min, $max ) = PNCP_Log::codes( PNCP_Options::monitoring() ? 'all' : 'blocked' );
+		$value             = self::cached(
+			'uas|' . $days . '|' . $limit . '|' . $min,
+			static function () use ( $days, $limit, $min, $max ) {
 				global $wpdb;
 				$out = array();
-				$sql = $wpdb->prepare( "SELECT ua, SUM(hits) AS hits, COUNT(DISTINCT ip) AS ips FROM %i WHERE created >= %s AND ua <> '' GROUP BY ua ORDER BY hits DESC LIMIT %d", PNCP_Log::table(), gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ), $limit );
+				$sql = $wpdb->prepare( "SELECT ua, SUM(hits) AS hits, COUNT(DISTINCT ip) AS ips FROM %i WHERE created >= %s AND code >= %d AND code <= %d AND ua <> '' GROUP BY ua ORDER BY hits DESC LIMIT %d", PNCP_Log::table(), gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ), $min, $max, $limit );
 				foreach ( self::rows( $sql ) as $row ) {
 					$out[] = array(
 						'ua'   => (string) $row['ua'],
@@ -660,7 +662,7 @@ final class PNCP_Attack_Report {
 			}
 		}
 		foreach ( self::top_user_agents( $days, 50 ) as $row ) {
-			$lines[] = array( 'user_agent', $row['ua'], '', $row['hits'], $row['ips'], $row['hits'], '', 'refused (Log)' );
+			$lines[] = array( 'user_agent', $row['ua'], '', $row['hits'], $row['ips'], $row['hits'], '', PNCP_Options::monitoring() ? 'refused, or would be (Log)' : 'refused (Log)' );
 		}
 		return $lines;
 	}
@@ -753,9 +755,12 @@ final class PNCP_Attack_Report {
 
 	/**
 	 * The cron event: sends the weekly summary when the setting is on (once per 6 days at most, so a doubled
-	 * event or a restored backup does not send it twice).
+	 * event or a restored backup does not send it twice). 3.14.3: tried again after 1, 2 and 4 hours when it could
+	 * not be sent.
+	 *
+	 * @param int $tries Tries so far.
 	 */
-	public static function send_weekly() {
+	public static function send_weekly( $tries = 0 ) {
 		if ( ! self::weekly_on() ) {
 			wp_clear_scheduled_hook( self::CRON );
 			return;
@@ -766,7 +771,23 @@ final class PNCP_Attack_Report {
 		}
 		if ( self::send( 7 ) ) {
 			update_option( self::LAST_OPTION, time(), false );
+		} elseif ( (int) $tries < 3 && 1 === count( self::recipients() ) ) {
+			// One address only: with several, some may have received it.
+			wp_schedule_single_event( time() + HOUR_IN_SECONDS * ( 2 ** (int) $tries ), self::CRON, array( (int) $tries + 1 ) );
 		}
+	}
+
+	/**
+	 * 3.14.3: a visitor's text (a username tried, an address asked for) for the plain-text email, written so that the
+	 * mail program does not make a link of it.
+	 *
+	 * @param string $text Text.
+	 * @param bool   $dots Every dot too (a username).
+	 * @return string
+	 */
+	private static function unlinked( $text, $dots = false ) {
+		$text = str_replace( '://', '[:]//', (string) $text );
+		return $dots ? str_replace( '.', '[.]', $text ) : (string) preg_replace( '/\bwww\./i', 'www[.]', $text );
 	}
 
 	/**
@@ -840,7 +861,7 @@ final class PNCP_Attack_Report {
 				$l[] = __( 'Addresses attacked most:', 'scrapelock' );
 				foreach ( $paths as $row ) {
 					$rec  = self::lock_point( $row['path'] );
-					$line = sprintf( '- %1$s: %2$s (%3$s)', '' !== $row['path'] ? PNCP_Log::display_path( $row['path'] ) : __( '(many addresses)', 'scrapelock' ), $num( $row['hits'] ), isset( $labels[ $row['category'] ] ) ? $labels[ $row['category'] ] : $row['category'] );
+					$line = sprintf( '- %1$s: %2$s (%3$s)', '' !== $row['path'] ? self::unlinked( PNCP_Log::display_path( $row['path'] ) ) : __( '(many addresses)', 'scrapelock' ), $num( $row['hits'] ), isset( $labels[ $row['category'] ] ) ? $labels[ $row['category'] ] : $row['category'] );
 					if ( $rec ) {
 						/* translators: %s: name of the hardening point */
 						$line .= ' ' . sprintf( __( '[can be locked: %s]', 'scrapelock' ), $rec['label'] );
@@ -862,7 +883,8 @@ final class PNCP_Attack_Report {
 				$l[] = '';
 				$l[] = __( 'Usernames tried:', 'scrapelock' );
 				foreach ( $users as $row ) {
-					$l[] = sprintf( '- %1$s: %2$s%3$s', $row['detail'], $num( $row['hits'] ), username_exists( $row['detail'] ) ? ' ' . __( '(a real account on this site: give it a strong password and two-factor sign-in)', 'scrapelock' ) : '' );
+					$exists = username_exists( $row['detail'] );
+					$l[]    = sprintf( '- %1$s: %2$s%3$s', $exists ? $row['detail'] : self::unlinked( $row['detail'], true ), $num( $row['hits'] ), $exists ? ' ' . __( '(a real account on this site: give it a strong password and two-factor sign-in)', 'scrapelock' ) : '' );
 				}
 			}
 			$edge = isset( $stats['edge'] ) ? $stats['edge']['hits'] : 0;
@@ -1789,6 +1811,9 @@ final class PNCP_Attack_Report {
 			<?php endif; ?>
 			<p class="description">
 				<?php
+				if ( PNCP_Options::monitoring() ) {
+					echo '<strong>' . esc_html__( 'Monitor only is on: nothing is refused, “refused” counts what would be.', 'scrapelock' ) . '</strong> ';
+				}
 				echo esc_html(
 					sprintf(
 						/* translators: %s: number of days */

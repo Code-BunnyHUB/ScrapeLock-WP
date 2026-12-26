@@ -94,7 +94,8 @@ final class PNCP_Trace {
 
 	/**
 	 * Adds the trace after the first word of each paragraph and list item whose text starts right after the tag
-	 * (a paragraph that starts with a link or bold text is skipped). Never inside tags, scripts or code.
+	 * (a paragraph that starts with a link or bold text is skipped). Never inside tags, scripts or code (3.14.3:
+	 * nor in the markup shown or carried by a pre, code, textarea, script, style or template).
 	 *
 	 * @param string $content Post content (HTML).
 	 * @return string
@@ -105,9 +106,9 @@ final class PNCP_Trace {
 		}
 		$token = self::token( get_current_user_id() );
 		$out = preg_replace_callback(
-			'#(<(?:p|li)\b[^>]*>)([^<\s][^<\s]*\s)#u',
+			'#<(pre|code|textarea|script|style|template)\b[^>]*>(?s:.*?)</\1\s*>(*SKIP)(*FAIL)|(<(?:p|li)\b[^>]*>)([^<\s][^<\s]*\s)#u',
 			static function ( $m ) use ( $token ) {
-				return $m[1] . $m[2] . $token;
+				return $m[2] . $m[3] . $token;
 			},
 			$content
 		);
@@ -120,8 +121,11 @@ final class PNCP_Trace {
 	 * A page with an account's trace in it must not be kept by a browser, proxy or CDN cache.
 	 */
 	public static function private_page() {
-		if ( self::active() && ! headers_sent() ) {
-			header( 'Cache-Control: private, no-store, max-age=0' );
+		if ( self::active() ) {
+			PNCP_Bots::no_cache(); // 3.14.3: page cache plugins too, also those set to cache for signed-in users.
+			if ( ! headers_sent() ) {
+				header( 'Cache-Control: private, no-store, max-age=0' );
+			}
 		}
 	}
 

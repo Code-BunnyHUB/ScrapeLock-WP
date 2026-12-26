@@ -108,6 +108,8 @@ final class PNCP_Alerts_Admin {
 			<th scope="row"><?php esc_html_e( 'Events', 'scrapelock' ); ?></th>
 			<td><fieldset><legend class="screen-reader-text"><?php esc_html_e( 'Events', 'scrapelock' ); ?></legend>
 			<?php foreach ( PNCP_Alerts::groups() as $group => $label ) : ?>
+				<?php // 3.14.3: an unticked box sends nothing; the 0 tells it from an event this form did not show (a new one keeps its default). ?>
+				<input type="hidden" name="pncp_alerts[events][<?php echo esc_attr( $group ); ?>]" value="0">
 				<label><input type="checkbox" name="pncp_alerts[events][<?php echo esc_attr( $group ); ?>]" value="1" <?php checked( ! empty( $s['events'][ $group ] ) ); ?>> <?php echo esc_html( $label ); ?></label><br>
 			<?php endforeach; ?>
 			</fieldset></td>
