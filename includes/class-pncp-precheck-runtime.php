@@ -754,15 +754,13 @@ final class PNCP_Precheck_Runtime {
 			$allowed = true;
 			$strong  = true; // 3.13.0: as before, never the human check's stricter limit there.
 		}
-		// 3.14.3: a request that names a signed AI agent the site turned on (PNCP_Webbotauth): refused by "Block it" (a
-		// page cache would answer it), or past the bot list and the browser checks, as WordPress lets it, which
-		// verifies the signature. The bans above and the limits below apply to it either way.
-		$agent  = self::signed_agent( $c );
-		$signed = 'allow' === $agent;
-		if ( '' !== $agent && ! $signed ) {
+		// 3.14.3: a request that names a signed AI agent the site blocks (PNCP_Webbotauth, "Block it"): refused here, or
+		// a page cache would answer it. An allowed agent is checked as any visitor: the signature cannot be verified
+		// here, and anyone can send these headers.
+		$agent = self::signed_agent( $c );
+		if ( '' !== $agent ) {
 			return array( 403, $agent, $ip );
 		}
-		$allowed = $allowed || $signed;
 		// 3.14.0 paycrawl: an AI crawler of a group answered with HTTP 402 (PNCP_Paycrawl): the 402 here, before a page
 		// cache could serve it the page; with a valid access token it goes on as an allowed User-Agent.
 		$paycrawl = $allowed || $well_known ? '' : self::paycrawl( $c, $ua );
@@ -786,7 +784,7 @@ final class PNCP_Precheck_Runtime {
 		// HEAD), not for a claimed search engine, a feed, a static file, /.well-known/ or a login cookie, nor from an
 		// address on Google's or Apple's official lists: the normal check decides those.
 		$mismatch = '';
-		if ( ! empty( $c['headless'] ) && ( ! $allowed || ! $strong ) && ! $signed && ! $claimed && ! $well_known && self::countable() && ! self::login_cookie() && ! self::is_feed() && ! ( isset( $c['media'] ) && is_array( $c['media'] ) && self::is_media( $c ) ) ) {
+		if ( ! empty( $c['headless'] ) && ( ! $allowed || ! $strong ) && ! $claimed && ! $well_known && self::countable() && ! self::login_cookie() && ! self::is_feed() && ! ( isset( $c['media'] ) && is_array( $c['media'] ) && self::is_media( $c ) ) ) {
 			$raw      = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
 			$https    = self::https( $c );
 			$fake     = self::fake_browser( $raw, $https );
@@ -916,8 +914,8 @@ final class PNCP_Precheck_Runtime {
 	}
 
 	/**
-	 * 3.14.3: what the configuration says of the signed AI agent the request names ("signed": "allow" or the reason
-	 * to refuse it), '' when it names none or is not signed. The signature itself is not verified here.
+	 * 3.14.3: the reason to refuse the signed AI agent the request names (the configuration's "signed"), '' when it
+	 * names none of those or is not signed. The signature itself is not verified here.
 	 *
 	 * @param array<string, mixed> $c Configuration.
 	 * @return string
