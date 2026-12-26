@@ -191,6 +191,10 @@ final class PNCP_Health {
 		}
 		$state = PNCP_Crowdsec::state();
 		$stale = (int) $state['synced'] < time() - 6 * HOUR_IN_SECONDS;
+		if ( ! empty( $state['left'] ) ) {
+			// 3.14.3: a long list is checked over several runs.
+			return self::result( 'crowdsec', 'good', __( 'The ScrapeLock CrowdSec blocklist is being updated', 'scrapelock' ), (string) $state['error'] );
+		}
 		if ( '' !== (string) $state['error'] && $stale ) {
 			/* translators: %s: error message */
 			return self::result( 'crowdsec', 'recommended', __( 'The ScrapeLock CrowdSec blocklist cannot be updated', 'scrapelock' ), sprintf( __( 'The last attempt failed: %s. Until it works again, the addresses already in the list expire one by one.', 'scrapelock' ), (string) $state['error'] ), 'bots', 'pncp-sec-crowdsec' );
