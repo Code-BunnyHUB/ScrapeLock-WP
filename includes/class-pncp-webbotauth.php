@@ -378,7 +378,7 @@ final class PNCP_Webbotauth {
 		foreach ( is_array( $more ) ? $more : array() as $one ) {
 			$out[] = self::plain_authority( (string) $one );
 		}
-		return array_values( array_unique( array_filter( $out, 'strlen' ) ) );
+		return array_values( array_unique( array_filter( array_map( 'strval', $out ), 'strlen' ) ) );
 	}
 
 	/**
