@@ -327,6 +327,7 @@ t( 'A1 early check: no User-Agent from another address: 403 empty_ua', is_array(
 // Over HTTP: WordPress and the early check (X-Test-IP is the visitor; the harness gives the address).
 PNCP_Early::sync();
 sleep( 3 ); // OPcache of the server: the early check file.
+wp_unschedule_hook( PNCP_Ip::CRON ); // Due now, WP-Cron would run it between the requests below: refresh() replaces the address set here (403).
 update_option( PNCP_Server_Ips::OPTION, array( 'ips' => array( $server_ip ), 'host' => '', 'time' => time(), 'learned' => array() ) );
 list( $code, $h ) = req( '/', via_cdn( $server_ip, $wp_ua ) );
 t( 'A1 HTTP: WordPress/6.x from the server\'s address, no browser headers: 200', 200 === $code, (string) $code );
