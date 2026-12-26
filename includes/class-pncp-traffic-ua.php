@@ -344,7 +344,7 @@ final class PNCP_Traffic_Ua {
 		if ( 0 !== strpos( $ua, 'Mozilla/5.0' ) && 0 !== strpos( $ua, 'Mozilla/4.0 (compatible; MSIE' ) && 0 !== strpos( $ua, 'Opera/' ) ) {
 			return '';
 		}
-		if ( preg_match( '#bot\b|crawl|spider|slurp|fetch|preview|scan|monitor|https?://|@|\bheadless#i', $ua ) ) {
+		if ( preg_match( '#(?<!\bcu)bot\b|crawl|spider|slurp|fetch|preview|scan|monitor|https?://|@|\bheadless#i', $ua ) ) {
 			return '';
 		}
 		if ( ! preg_match( '#(?:AppleWebKit|Gecko/|Trident/|MSIE |Presto/|Mobile)#', $ua ) ) {

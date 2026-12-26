@@ -168,6 +168,7 @@ final class PNCP_Log {
 			// Saved first: two admin pages opened at the same moment do not both run it.
 			update_option( self::CLEANED_OPTION, time(), true );
 			self::cleanup( 5 );
+			PNCP_Traffic::cleanup_overdue(); // 3.14.3.
 		}
 	}
 
@@ -564,6 +565,7 @@ final class PNCP_Log {
 	private static function add_deferred( $reason, $code, $ip, $account ) {
 		$minute  = (int) floor( time() / MINUTE_IN_SECONDS );
 		$ttl     = 5 * MINUTE_IN_SECONDS;
+		$keep    = PNCP_Defer::TTL; // 3.14.3: the counters of a row wait as long as the row (store_deferred() deletes them).
 		$account = mb_substr( $account, 0, 60 );
 		$ua      = PNCP_Bots::user_agent();
 		$key     = 'pncp_lq_' . md5( $ip . '|' . $reason . '|' . $code . '|' . $minute . ( '' !== $account ? '|' . $account : '' ) );
@@ -571,15 +573,15 @@ final class PNCP_Log {
 			// This minute's row is queued already (its own, or the "Many IPs" one it went to): one more hit.
 			$row = PNCP_Defer::get( $key );
 			if ( is_string( $row ) && 0 === strpos( $row, 'pncp_lq_' ) ) {
-				PNCP_Defer::incr( $row . '_h', 1, $ttl );
+				PNCP_Defer::incr( $row . '_h', 1, $keep );
 				return;
 			}
-			PNCP_Defer::incr( $key . '_h', 1, $ttl );
+			PNCP_Defer::incr( $key . '_h', 1, $keep );
 			$seen = PNCP_Defer::get( $key . '_u' );
 			if ( is_array( $seen ) && count( $seen ) < 50 && ! in_array( md5( $ua ), $seen, true ) ) {
 				$seen[] = md5( $ua );
 				PNCP_Defer::set( $key . '_u', $seen, $ttl );
-				PNCP_Defer::incr( $key . '_v', 1, $ttl );
+				PNCP_Defer::incr( $key . '_v', 1, $keep );
 			}
 			return;
 		}
@@ -589,7 +591,7 @@ final class PNCP_Log {
 			$many = 'pncp_lq_' . md5( $reason . '|' . $code . '|' . $minute );
 			PNCP_Defer::set( $key, $many, $ttl );
 			if ( ! PNCP_Defer::add( $many, 1, $ttl ) ) {
-				PNCP_Defer::incr( $many . '_h', 1, $ttl );
+				PNCP_Defer::incr( $many . '_h', 1, $keep );
 				return;
 			}
 			$key     = $many;
@@ -662,6 +664,8 @@ final class PNCP_Log {
 			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table.
 			$wpdb->insert( self::table(), $data, $formats );
+			PNCP_Defer::delete( $row['k'] . '_h' );
+			PNCP_Defer::delete( $row['k'] . '_v' );
 		}
 	}
 
@@ -1411,8 +1415,10 @@ final class PNCP_Log {
 		if ( ! wp_using_ext_object_cache() ) {
 			$latest = get_option( self::BANS_UNTIL_OPTION, false );
 			if ( false !== $latest && (int) $latest <= time() ) {
-				self::$banned[ $bankey ] = false;
-				return false;
+				// 3.14.3: except one decided a moment ago in a visitor's request (store_ban()): it is in APCu, and the
+				// scheduled event raises the latest expiry when it writes the ban to the table.
+				self::$banned[ $bankey ] = self::apcu_ok() && (int) apcu_fetch( self::apcu_ban_key( $bankey ) ) > time();
+				return self::$banned[ $bankey ];
 			}
 		}
 		$key = 'pncp_ban_' . md5( $bankey );
@@ -1538,10 +1544,15 @@ final class PNCP_Log {
 	 * so that a visitor's request answers is_banned() from there alone. With an object cache once (every ban
 	 * stored or lifted later changes its entry there); with APCu on every run, since a ban stored from WP-CLI
 	 * or another server does not reach this server's APCu otherwise. More than LOAD_BANS bans: not done, and the
-	 * table is asked per IP as before.
+	 * table is asked per IP as before. 3.14.3: with an object cache again every 5 minutes, only the bans that are
+	 * missing there: a cache short of memory drops entries, and a dropped ban counted as "not banned".
 	 */
 	public static function keep_bans() {
-		if ( '' === PNCP_Defer::store() || PNCP_Defer::active() || ! self::ready() || ( wp_using_ext_object_cache() && self::bans_kept() ) ) {
+		if ( '' === PNCP_Defer::store() || PNCP_Defer::active() || ! self::ready() ) {
+			return;
+		}
+		$kept = wp_using_ext_object_cache() ? (int) PNCP_Defer::get( self::bans_kept_key() ) : 0;
+		if ( $kept > time() - 5 * MINUTE_IN_SECONDS ) {
 			return;
 		}
 		$bans = self::active_bans( self::LOAD_BANS + 1 );
@@ -1551,7 +1562,9 @@ final class PNCP_Log {
 		}
 		$now = time();
 		foreach ( $bans as $bankey => $ban ) {
-			if ( wp_using_ext_object_cache() ) {
+			if ( $kept ) {
+				wp_cache_add( 'pncp_ban_' . md5( (string) $bankey ), (int) $ban['until'], 'pncp', max( 1, (int) $ban['until'] - $now ) );
+			} elseif ( wp_using_ext_object_cache() ) {
 				wp_cache_set( 'pncp_ban_' . md5( (string) $bankey ), (int) $ban['until'], 'pncp', max( 1, (int) $ban['until'] - $now ) );
 			} else {
 				apcu_store( self::apcu_ban_key( (string) $bankey ), (int) $ban['until'], max( 1, (int) $ban['until'] - $now ) );
