@@ -165,7 +165,7 @@ function pncp_uninstall_site() {
 	wp_unschedule_hook( 'pncp_alerts_tick' );
 	wp_unschedule_hook( 'pncp_alerts_send' );
 	// Every event of each hook, whatever its arguments (wp_clear_scheduled_hook() only removes the ones without).
-	foreach ( array( 'pncp_refresh_ip_lists', 'pncp_log_cleanup', 'pncp_log_cleanup_more', 'pncp_wm_unmark', 'pncp_edge_sync', 'pncp_integrity_official', 'pncp_integrity_resume', 'pncp_surge_mail', 'pncp_surge_mail_alert', 'pncp_defer_flush', 'pncp_background_purge', 'pncp_upgrade_files', 'pncp_crowdsec_sync', 'pncp_attack_report_weekly', 'pncp_bunny_run', 'pncp_stealth_check', 'pncp_stealth_refresh', 'pncp_stealth_restart', 'pncp_server_ips_changed', 'pncp_traffic_run', 'pncp_verify_files_expire' ) as $pncp_hook ) {
+	foreach ( array( 'pncp_refresh_ip_lists', 'pncp_log_cleanup', 'pncp_log_cleanup_more', 'pncp_wm_unmark', 'pncp_edge_sync', 'pncp_integrity_official', 'pncp_integrity_resume', 'pncp_surge_mail', 'pncp_surge_mail_alert', 'pncp_defer_flush', 'pncp_background_purge', 'pncp_fastcgi_purge_more', 'pncp_upgrade_files', 'pncp_crowdsec_sync', 'pncp_attack_report_weekly', 'pncp_bunny_run', 'pncp_stealth_check', 'pncp_stealth_refresh', 'pncp_stealth_restart', 'pncp_server_ips_changed', 'pncp_traffic_run', 'pncp_verify_files_expire' ) as $pncp_hook ) {
 		wp_unschedule_hook( $pncp_hook );
 	}
 	wp_unschedule_hook( 'pncp_dc_asn_refresh' ); // 3.14.0 asn (its options start with pncp_dc_, removed below).
