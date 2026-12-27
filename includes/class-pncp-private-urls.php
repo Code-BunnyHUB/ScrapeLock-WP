@@ -858,17 +858,6 @@ final class PNCP_Private_Urls {
 	}
 
 	/**
-	 * Does the IP belong to an IP or CIDR? (for compatibility with 1.4)
-	 *
-	 * @param string $ip    IP.
-	 * @param string $range IP or CIDR.
-	 * @return bool
-	 */
-	public static function ip_in_range( $ip, $range ) {
-		return PNCP_Ip::in_range( $ip, $range );
-	}
-
-	/**
 	 * The URL of a pattern with the token, for the settings page.
 	 *
 	 * @param string $pattern Pattern.

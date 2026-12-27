@@ -2068,8 +2068,7 @@ final class PNCP_Lockdown {
 	 * pncp_lockdown_allow_core_minor (off by default), only from WordPress's own automatic updater (the
 	 * scheduled wp_maybe_auto_update, never from wp-admin), only while the Lockdown data is in order, and only
 	 * when a newer release of the same branch is offered (6.8.1 to 6.8.2: security and maintenance fixes, not
-	 * 6.9). The updater then also asks for plugins, themes and translations: those are refused one by one
-	 * (no_auto_update()), and a major release by auto_update_core().
+	 * 6.9). The updater then also asks for plugins, themes and translations: those stay refused, and a major release by auto_update_core().
 	 *
 	 * @return bool
 	 */
@@ -2151,18 +2150,6 @@ final class PNCP_Lockdown {
 			self::$core_from = $current; // Before the update: compared after it (core_updated()).
 		}
 		return $update;
-	}
-
-	/**
-	 * 3.4.3: no plugin, theme or translation updates while WordPress updates itself on a locked site (they would
-	 * change files that stay in the fingerprint taken when it was locked). Outside that run the updater is off
-	 * anyway, and the value is left as it is.
-	 *
-	 * @param bool|null $update Update.
-	 * @return bool|null
-	 */
-	public static function no_auto_update( $update ) {
-		return self::core_minor_window() ? false : $update; // 3.7: no longer hooked (see init()); kept for code that called it.
 	}
 
 	/**

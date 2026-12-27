@@ -46,11 +46,6 @@ final class PNCP_Attack_Report {
 	const BAN_MINUTES = 1440;
 
 	/**
-	 * The categories of the "wp-admin and sign-in" section.
-	 */
-	const LOGIN_CATEGORIES = array( 'login_fail', 'login_probe', 'admin_probe', 'xmlrpc' );
-
-	/**
 	 * Registers the hooks. None of them runs on a visitor's page view.
 	 */
 	public static function init() {

@@ -21,17 +21,6 @@ final class PNCP_Abilities {
 	const MAX_EMERGENCY_HOURS = 24;
 
 	/**
-	 * Registers the hooks (nothing before WordPress 6.9).
-	 */
-	public static function init() {
-		if ( ! function_exists( 'wp_register_ability' ) ) {
-			return;
-		}
-		add_action( 'wp_abilities_api_categories_init', array( __CLASS__, 'category' ) );
-		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register' ) );
-	}
-
-	/**
 	 * The ScrapeLock category.
 	 */
 	public static function category() {

@@ -511,11 +511,28 @@ fresh();
 /* ---------- F. Μετάβαση από την 3.12.10 ---------- */
 
 /**
+ * Μια τιμή ως κώδικας PHP σε μία γραμμή, όπως την έγραφε η 3.12.10 (πρώην PNCP_Seal::php_value()).
+ */
+function php_value( $value ) {
+	if ( ! is_array( $value ) ) {
+		return var_export( is_scalar( $value ) ? $value : null, true );
+	}
+	if ( ! $value ) {
+		return 'array()';
+	}
+	$list  = array_keys( $value ) === range( 0, count( $value ) - 1 );
+	$items = array();
+	foreach ( $value as $key => $item ) {
+		$items[] = ( $list ? '' : php_value( $key ) . ' => ' ) . php_value( $item );
+	}
+	return 'array( ' . implode( ', ', $items ) . ' )';
+}
+/**
  * Ο φύλακας όπως τον έγραφε η 3.12.10 (PNCP_Seal::code(), ένα site): η εγγραφή και το αντίγραφο (base64 του
  * serialize()) μέσα στον κώδικα, και τα φίλτρα.
  */
 function old_guard( $json, $copy, $own, $values, $until ) {
-	$export = array( 'PNCP_Seal', 'php_value' );
+	$export = 'php_value';
 	$code   = "<?php\n/**\n * Plugin Name: ScrapeLock Lockdown guard\n * Description: Created by ScrapeLock while the site is locked with Lockdown. It keeps a signed copy of the lock outside the database, keeps the active plugins and the theme as they were when the site was locked and keeps ScrapeLock active. It is removed when the lock is turned off or ScrapeLock is deactivated.\n *\n * @package ScrapeLock\n */\n\n"
 		. "defined( 'ABSPATH' ) || exit;\n\n"
 		. "defined( 'PNCP_LOCKDOWN_BEACON' ) || define( 'PNCP_LOCKDOWN_BEACON', " . $export( $json ) . " );\n";
