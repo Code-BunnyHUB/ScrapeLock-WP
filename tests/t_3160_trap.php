@@ -236,6 +236,18 @@ t( 'off: no link and no ban', false === strpos( $html, 'pncp-hp' ) && ! $banned(
 $set( array( 'monitor_mode' => 1 ) );
 t( '"Monitor only": no ban', ! $banned( '198.51.100.27', 'python-requests/2.32' ) );
 
+/* ---------- Άλλη διόρθωση της έκδοσης: το αρχείο του πρώιμου ελέγχου ---------- */
+$ips  = array( '45.90.10.12', '45.90.10.20' );
+$json = array();
+add_filter( 'pncp_server_ips', static function () use ( &$ips ) {
+	return $ips;
+} );
+foreach ( array( 0, 1 ) as $i ) {
+	$json[] = PNCP_Precheck::config_json();
+	$ips    = array_reverse( $ips );
+}
+t( 'DNS gives the addresses of the site in another order: the same pre-cache file', $json[0] === $json[1] && false !== strpos( $json[0], '45.90.10.20' ) );
+
 update_option( PNCP_OPTION, $keep );
 delete_option( PNCP_Trap::OFF );
 delete_option( PNCP_Trap::ROTATES );
