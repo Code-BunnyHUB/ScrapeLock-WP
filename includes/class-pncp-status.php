@@ -61,6 +61,17 @@ final class PNCP_Status {
 	}
 
 	/**
+	 * 3.17.0: "Protection is disabled", with the time it turns on again by itself, if it does.
+	 *
+	 * @return string
+	 */
+	public static function off_text() {
+		$until = PNCP_Off::until();
+		/* translators: %s: time */
+		return $until ? sprintf( __( 'Protection is off until %s', 'scrapelock' ), PNCP_Off::clock( $until ) ) : __( 'Protection is disabled', 'scrapelock' );
+	}
+
+	/**
 	 * The settings page.
 	 *
 	 * @param array<string, int|string> $args Query args.
@@ -165,10 +176,15 @@ final class PNCP_Status {
 			wp_die( esc_html__( 'Invalid request.', 'scrapelock' ), '', array( 'response' => 400 ) );
 		}
 
-		$settings            = PNCP_Options::stored();
-		$settings['enabled'] = 'on' === $state ? 1 : 0;
-		update_option( PNCP_OPTION, $settings ); // Also flushes the cache (update_option_pncp_settings).
-		PNCP_Options::flush();
+		if ( 'off' === $state ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified above.
+			PNCP_Off::turn_off( isset( $_REQUEST['hours'] ) && 1 === absint( $_REQUEST['hours'] ) );
+		} else {
+			$settings            = PNCP_Options::stored();
+			$settings['enabled'] = 1;
+			update_option( PNCP_OPTION, $settings ); // Also flushes the cache (update_option_pncp_settings).
+			PNCP_Options::flush();
+		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified above. Not sanitize_text_field (it strips the %XX of Greek URLs).
 		$redirect = isset( $_REQUEST['redirect'] ) ? esc_url_raw( wp_unslash( $_REQUEST['redirect'] ) ) : '';
@@ -178,7 +194,7 @@ final class PNCP_Status {
 		}
 		// The notice is shown only in wp-admin, so we add the query arg only there.
 		if ( false !== strpos( $redirect, '/wp-admin/' ) ) {
-			$redirect = add_query_arg( 'pncp_toggled', $settings['enabled'] ? 'on' : 'off', $redirect );
+			$redirect = add_query_arg( 'pncp_toggled', self::is_enabled() ? 'on' : 'off', $redirect );
 		}
 		wp_safe_redirect( $redirect );
 		exit;
@@ -382,11 +398,17 @@ final class PNCP_Status {
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only displays a notice.
 		if ( isset( $_GET['pncp_toggled'] ) ) {
-			$on = 'on' === sanitize_key( wp_unslash( $_GET['pncp_toggled'] ) );
+			$on    = 'on' === sanitize_key( wp_unslash( $_GET['pncp_toggled'] ) );
+			$until = $on ? 0 : PNCP_Off::until();
+			$off   = __( 'ScrapeLock disabled. The site is not protected.', 'scrapelock' );
+			if ( $until ) {
+				/* translators: %s: time */
+				$off .= ' ' . sprintf( __( 'It turns on again by itself at %s.', 'scrapelock' ), PNCP_Off::clock( $until ) );
+			}
 			printf(
 				'<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>',
 				$on ? 'success' : 'warning',
-				esc_html( $on ? __( 'ScrapeLock enabled.', 'scrapelock' ) : __( 'ScrapeLock disabled. The site is not protected.', 'scrapelock' ) )
+				esc_html( $on ? __( 'ScrapeLock enabled.', 'scrapelock' ) : $off )
 			);
 		}
 		if ( isset( $_GET['pncp_emergency'] ) ) {
@@ -499,7 +521,7 @@ final class PNCP_Status {
 				<strong>
 				<?php
 				if ( ! $on ) {
-					esc_html_e( 'Protection is disabled', 'scrapelock' );
+					echo esc_html( self::off_text() );
 				} elseif ( $monitor ) {
 					esc_html_e( 'Monitor only: nothing is blocked', 'scrapelock' );
 				} elseif ( $until ) {
@@ -593,7 +615,7 @@ final class PNCP_Status {
 				'href'  => $locked ? PNCP_Lockdown::page_url() : self::settings_url(),
 				'meta'  => array(
 					'class' => $monitor || $emergency ? 'pncp-emergency' : ( $on ? 'pncp-on' : 'pncp-off' ),
-					'title' => $monitor ? __( 'Monitor only: nothing is blocked', 'scrapelock' ) : ( $on ? __( 'The site is protected', 'scrapelock' ) : __( 'Protection is disabled', 'scrapelock' ) ),
+					'title' => $monitor ? __( 'Monitor only: nothing is blocked', 'scrapelock' ) : ( $on ? __( 'The site is protected', 'scrapelock' ) : self::off_text() ),
 				),
 			)
 		);

@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.16.0
+Stable tag: 3.17.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -190,6 +190,14 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.17.0 =
+You are told when protection is turned off, and it can be turned off for 1 hour only. Your settings stay the same.
+
+* When someone turns protection off, the site's administration email gets a message at once: which account (or WP-CLI, or another plugin), when, and a link to turn it on again. It also goes to the alert channels that are on (Telegram, Slack, webhook).
+* If it is still off after 24 hours, you get one reminder.
+* New button "Turn off for 1 hour": protection turns on again by itself, also where scheduled events run late. The page, the admin bar and Site Health show until when.
+* For developers: filter `pncp_off_email_to` (another address, or an empty text for no email).
+
 = 3.16.0 =
 The bot trap, made again so that no person can see, hear or be blocked by it. Your settings stay the same.
 
@@ -274,6 +282,9 @@ Only fixes, after a full review of the code. Settings kept.
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.17.0 =
+An email when someone turns protection off, a reminder after 24 hours, and a "Turn off for 1 hour" button. Your settings stay as they are.
 
 = 3.16.0 =
 The bot trap can no longer be seen by visitors or block a person who opens it by mistake, and it catches more programs. Your settings stay as they are.

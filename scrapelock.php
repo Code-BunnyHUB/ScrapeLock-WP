@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       ScrapeLock – Content & AI Bot Protection
  * Description:       Protects your content: makes copying text and images harder, hides the text in the REST API, GraphQL and RSS, blocks scrapers, AI bots and fake Googlebots, temporarily blocks persistent IPs, protects XML feeds with a token and adds an optional watermark. Lockdown freezes every change to the site until it is unlocked with an authenticator app. Forms, cart, checkout and search engines are not affected.
- * Version:           3.16.0
+ * Version:           3.17.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            CodeBunny
@@ -19,7 +19,7 @@ if ( defined( 'PNCP_VERSION' ) ) {
 	return;
 }
 
-define( 'PNCP_VERSION', '3.16.0' );
+define( 'PNCP_VERSION', '3.17.0' );
 define( 'PNCP_FILE', __FILE__ );
 define( 'PNCP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PNCP_URL', plugin_dir_url( __FILE__ ) );
@@ -285,6 +285,7 @@ function pncp_deactivate_site() {
 	wp_unschedule_hook( 'pncp_copyfind_scan' ); // 3.14.0 copyfind: the weekly search.
 	wp_unschedule_hook( PNCP_Asn::CRON ); // 3.14.0 asn: the weekly download of the providers' networks.
 	// 3.14.0 review fix: the alerts' events here too: PNCP_Alerts::on_deactivate() returns early while locked.
+	wp_unschedule_hook( 'pncp_off_tick' ); // 3.17.0: the reminder and the end of "off for 1 hour".
 	wp_unschedule_hook( 'pncp_alerts_tick' );
 	wp_unschedule_hook( 'pncp_alerts_send' );
 	// The blocks ScrapeLock made at the CDN go away with it (the bans themselves end with the plugin).
@@ -1049,6 +1050,25 @@ function pncp_settings_changed() {
 	delete_option( 'pncp_wm_cursor_remove' );
 }
 add_action( 'update_option_' . PNCP_OPTION, 'pncp_settings_changed', 0 );
+// 3.17.0: protection turned off: the email, the reminder, "off for 1 hour" (the class is loaded only when it is off).
+add_action( 'update_option_' . PNCP_OPTION, array( 'PNCP_Off', 'on_change' ), -10, 2 );
+add_action( 'pncp_off_tick', array( 'PNCP_Off', 'tick' ), 10, 0 );
+add_action( 'update_option_' . PNCP_OPTION, 'pncp_off_check', 99 ); // The email goes last: a slow or broken mailer cannot stop the actions above.
+add_action( PNCP_Log::CRON, 'pncp_off_check' );
+add_action( 'init', 'pncp_off_check', 5 );
+/**
+ * While the stored switch is off: is something due? One comparison while it is on.
+ */
+function pncp_off_check() {
+	$settings = get_option( PNCP_OPTION );
+	if ( is_array( $settings ) && isset( $settings['enabled'] ) && ! $settings['enabled'] ) {
+		if ( 'init' === current_action() ) {
+			PNCP_Off::check();
+		} elseif ( did_action( 'init' ) ) {
+			PNCP_Off::tick();
+		}
+	}
+}
 add_action( 'update_option_' . PNCP_OPTION, array( 'PNCP_Early', 'sync' ) );
 add_action( 'update_option_' . PNCP_OPTION, array( 'PNCP_Precheck', 'sync' ) );
 add_action( 'update_option_' . PNCP_OPTION, array( 'PNCP_Rules', 'settings_saved' ) );
