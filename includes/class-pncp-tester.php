@@ -583,6 +583,7 @@ final class PNCP_Tester {
 			'private_url'   => __( 'a private URL with a valid token', 'scrapelock' ),
 			'local'         => __( 'the server itself or a private network address', 'scrapelock' ),
 			'allow_ip'      => __( 'in “Always allowed IPs”', 'scrapelock' ),
+			'allow_time'    => __( 'allowed for a time under “Did I block a person?”', 'scrapelock' ), // 3.18.0.
 			'filter'        => __( 'let through by the pncp_skip_guard filter', 'scrapelock' ),
 			'search_engine' => __( 'a verified search engine (never blocked or limited)', 'scrapelock' ),
 			'ai_search'     => __( 'a verified AI search bot (never blocked or limited)', 'scrapelock' ),
@@ -957,6 +958,13 @@ final class PNCP_Tester {
 				case 'allow_ip':
 					$why  = __( 'The IP is in “Always allowed IPs”: no check applies to it.', 'scrapelock' );
 					$link = $allowed;
+					break;
+				case 'allow_time': // 3.18.0.
+					$why  = __( 'You allowed this IP for a time under “Did I block a person?”: no check applies to it until then.', 'scrapelock' );
+					$link = array(
+						'url'   => esc_url_raw( PNCP_People::url() ),
+						'label' => __( 'Did I block a person?', 'scrapelock' ),
+					);
 					break;
 				case 'filter':
 					$why = __( 'Code on this site (a theme or plugin using the pncp_skip_guard filter) lets this request through.', 'scrapelock' );

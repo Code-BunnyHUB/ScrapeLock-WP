@@ -2976,3 +2976,57 @@ fieldset + .pncp-field {
 	display: block;
 	margin-bottom: 4px;
 }
+
+/* 3.18.0: "Did I block a person?" (Log tab). */
+.pncp-admin .pncp-people-table td:first-child code {
+	white-space: nowrap;
+}
+
+.pncp-people-table .pncp-people-why {
+	margin: 0 0 var(--pncp-s2);
+}
+
+.pncp-people-table .pncp-ua {
+	font-size: 12px;
+	word-break: break-word;
+}
+
+.pncp-people-bots > summary {
+	margin-top: var(--pncp-s4);
+	cursor: pointer;
+}
+
+/* On a phone: one block per row, so that the reasons and the button need no sideways scrolling. */
+@media screen and (max-width: 600px) {
+	.pncp-people-table thead,
+	.pncp-admin .pncp-wizard-table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.pncp-people-table tbody,
+	.pncp-people-table tr,
+	.pncp-people-table td,
+	.pncp-admin .pncp-wizard-table,
+	.pncp-admin .pncp-wizard-table tbody,
+	.pncp-admin .pncp-wizard-table tr,
+	.pncp-admin .pncp-wizard-table tbody td {
+		display: block;
+		width: auto;
+	}
+
+	.pncp-admin .pncp-people-table td,
+	.pncp-admin .pncp-wizard-table tbody td {
+		padding: 6px 12px;
+		border-bottom: 0;
+	}
+
+	.pncp-people-table tr,
+	.pncp-admin .pncp-wizard-table tr {
+		padding: 8px 0;
+		border-bottom: 1px solid var(--pncp-border);
+	}
+}

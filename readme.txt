@@ -196,7 +196,8 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 Seven improvements for everyday use. Your settings stay the same.
 
 * "No copy protection on this page" in the block editor and the classic editor, for administrators. It is the same list as "Exceptions" in the settings. Bots stay blocked on the page.
-@@LOG@@
+* "For my site" also reads your log of the last 7 days and suggests what to block, with the bots, the number of requests and the reason. Nothing is ticked for you.
+* New "Did I block a person?" in the Log tab: the blocked addresses in two groups, "Maybe a visitor" and "Surely a bot", with the reasons. "Allow them" lifts the block for 1 hour, 1, 7 or 30 days, and ends by itself.
 * The Google and Bing addresses in the Nginx rules expire: you are told 14 and 3 days before. New command `wp scrapelock rules renew` for cron: it renews them, tests Nginx and puts the old files back if the test fails.
 * New option, off: security headers also on pages that come from a page cache (WP Rocket and others), through the Nginx and Apache rules, only where they are missing.
 * New in the built-in lists: `Dola-SearchBot` and `MyloJobsBot` are blocked with the bots, `fasthttp` with "Also block generic HTTP libraries". Your own list is not touched.

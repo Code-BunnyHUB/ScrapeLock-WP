@@ -122,7 +122,7 @@ final class PNCP_Early {
 		if ( '' === $ip || PNCP_Ip::is_local_request() || PNCP_Server_Ips::is_request() ) {
 			return null;
 		}
-		if ( PNCP_Ip::reliable() && PNCP_Ip::in_any( $ip, PNCP_Options::parse_list( $s['allow_ips'] ) ) ) {
+		if ( PNCP_Ip::reliable() && ( PNCP_Ip::in_any( $ip, PNCP_Options::parse_list( $s['allow_ips'] ) ) || PNCP_Options::allowed_for_now( $ip ) ) ) { // 3.18.0: or allowed for a time.
 			return null;
 		}
 		/** This filter is documented in includes/class-pncp-bots.php. Only mu-plugins can use it here. */

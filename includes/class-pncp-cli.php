@@ -628,6 +628,7 @@ final class PNCP_Cli {
 			'private_url'   => __( 'a private URL with a valid token', 'scrapelock' ),
 			'local'         => __( 'the server itself or a private network address', 'scrapelock' ),
 			'allow_ip'      => __( 'in “Always allowed IPs”', 'scrapelock' ),
+			'allow_time'    => __( 'allowed for a time under “Did I block a person?”', 'scrapelock' ), // 3.18.0.
 			'filter'        => __( 'let through by the pncp_skip_guard filter', 'scrapelock' ),
 			'search_engine' => __( 'a verified search engine (never blocked or limited)', 'scrapelock' ),
 			'ai_search'     => __( 'a verified AI search bot (never blocked or limited)', 'scrapelock' ),

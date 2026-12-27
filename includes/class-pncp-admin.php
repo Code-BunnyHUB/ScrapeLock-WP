@@ -3172,6 +3172,8 @@ final class PNCP_Admin {
 		<?php endif; ?>
 		</section>
 
+		<?php PNCP_People::render(); // 3.18.0: "Did I block a person?". ?>
+
 		<?php self::render_repeat_offenders( $format, $reasons ); ?>
 
 		<section class="pncp-card pncp-card--wide pncp-card--table" id="pncp-sec-events" aria-labelledby="pncp-events-title">
@@ -3883,6 +3885,15 @@ final class PNCP_Admin {
 				}
 				self::back( 'log', 'unbanned' );
 				break;
+			case 'allow_person': // 3.18.0: "Did I block a person?".
+				$ip    = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
+				$hours = isset( $_POST['hours'] ) ? absint( $_POST['hours'] ) : 0;
+				self::back( 'log', 'person_' . PNCP_People::allow( $ip, $hours ) );
+				break;
+			case 'disallow_person':
+				$ip = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
+				self::back( 'log', PNCP_People::disallow( $ip ) ? 'person_stopped' : 'person_locked' );
+				break;
 			case 'unban_all':
 				PNCP_Log::unban_all();
 				self::back( 'log', 'unbanned' );
@@ -4116,6 +4127,15 @@ final class PNCP_Admin {
 			'token'            => array( 'success', __( 'New token created.', 'scrapelock' ) ),
 			'revoked'          => array( 'success', __( 'Previous token revoked.', 'scrapelock' ) ),
 			'unbanned'         => array( 'success', __( 'Block lifted.', 'scrapelock' ) ),
+			// 3.18.0: "Did I block a person?".
+			'person_allowed'   => array( 'success', __( 'Allowed: the block was lifted, and the address is not checked until the time you chose.', 'scrapelock' ) ),
+			'person_stopped'   => array( 'success', __( 'The address is checked again like any other.', 'scrapelock' ) ),
+			'person_masked'    => array( 'error', __( 'Not allowed: only part of this address is stored, so it cannot be told apart from others.', 'scrapelock' ) ),
+			'person_invalid'   => array( 'error', __( 'Not allowed: this is not a valid address or duration.', 'scrapelock' ) ),
+			'person_official'  => array( 'error', __( 'Not allowed: this is an official address of a search engine, an AI service or a CDN. Many others come from it.', 'scrapelock' ) ),
+			'person_permanent' => array( 'error', __( 'Not allowed: the address is in the always-blocked IPs. Remove it there first (“Bots and limits” → “Always blocked”).', 'scrapelock' ) ),
+			'person_full'      => array( 'error', __( 'Not allowed: 100 addresses are already allowed for a time. Stop allowing one first.', 'scrapelock' ) ),
+			'person_locked'    => array( 'error', __( 'Nothing changed: the site is locked. Unlock it first.', 'scrapelock' ) ),
 			'cleared'          => array( 'success', __( 'Log deleted.', 'scrapelock' ) ),
 			'figures'          => array( 'success', __( 'Figures counted again.', 'scrapelock' ) ),
 			'perm_added'       => array( 'success', __( 'The IP was added to the always-blocked IPs (“Bots and limits” → “Always blocked”). You can remove it there.', 'scrapelock' ) ),

@@ -890,6 +890,7 @@ final class PNCP_Log {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table.
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', self::table() ) );
 		self::flush_aggregates();
+		delete_option( 'pncp_people_dns' ); // 3.18.0: the names looked up for addresses of the log (PNCP_People).
 	}
 
 	/**
@@ -1618,7 +1619,7 @@ final class PNCP_Log {
 	public static function ban( $ip, $minutes, $reason ) {
 		// Never the Google / Bing IPs, whoever tried to "trap" them, and never the CDN edge that stands in for
 		// the visitors (a ban on a Cloudflare edge would block every visitor behind it).
-		if ( '' === $ip || ! filter_var( $ip, FILTER_VALIDATE_IP ) || PNCP_Bots::is_official_crawler_ip( $ip ) || PNCP_Ip::is_cdn_edge( $ip ) || self::is_shared_proxy( $ip ) ) {
+		if ( '' === $ip || ! filter_var( $ip, FILTER_VALIDATE_IP ) || PNCP_Bots::is_official_crawler_ip( $ip ) || PNCP_Ip::is_cdn_edge( $ip ) || self::is_shared_proxy( $ip ) || PNCP_Options::allowed_for_now( $ip ) ) {
 			return;
 		}
 		$until = time() + max( 1, (int) $minutes ) * MINUTE_IN_SECONDS;
@@ -1747,7 +1748,7 @@ final class PNCP_Log {
 	 */
 	public static function import_ban( $ip, $until, $reason, $since ) {
 		// The same exceptions as ban(): never the Google / Bing IPs, and never the CDN edge that stands in for the visitors.
-		if ( '' === $ip || ! filter_var( $ip, FILTER_VALIDATE_IP ) || PNCP_Bots::is_official_crawler_ip( $ip ) || PNCP_Ip::is_cdn_edge( $ip ) ) {
+		if ( '' === $ip || ! filter_var( $ip, FILTER_VALIDATE_IP ) || PNCP_Bots::is_official_crawler_ip( $ip ) || PNCP_Ip::is_cdn_edge( $ip ) || PNCP_Options::allowed_for_now( $ip ) ) {
 			return;
 		}
 		// 3.14.3: the reputation and the line for fail2ban, as in ban(): the blocks made before the page cache had
@@ -2322,6 +2323,8 @@ final class PNCP_Log {
 			. '<p>' . esc_html( PNCP_Bunny::privacy_policy() ) . '</p>'
 			// 3.12.1: Traffic, with this site's retention and IP addresses setting.
 			. '<p>' . esc_html( PNCP_Traffic::privacy_text() ) . '</p>'
+			// 3.18.0.
+			. '<p>' . esc_html__( 'When the administrator opens “Did I block a person?”, the network names (reverse DNS) of some blocked IP addresses are looked up and kept no longer than the block log. An IP address the administrator allows for a time is kept until that time ends.', 'scrapelock' ) . '</p>'
 			// 3.12.5.
 			. '<p>' . esc_html__( 'When you are signed in, ScrapeLock sets a cookie named pncp_si with the value 1 in your browser, so that this site\'s pages can tell that you are signed in even when they come from a cache. It contains no personal data, is removed when you sign out and lasts no longer than your sign-in.', 'scrapelock' ) . '</p>'
 			. '<p>' . esc_html__( 'ScrapeLock Stealth changes the addresses of the theme, plugin and media files in the pages sent to visitors. It stores no data about visitors. Its self-test and scan only request this site\'s own public pages, from the site itself.', 'scrapelock' ) . '</p>'
