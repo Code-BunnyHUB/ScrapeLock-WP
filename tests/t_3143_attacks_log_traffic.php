@@ -371,6 +371,31 @@ $feed( 0, 50 );
 PNCP_Traffic::rollup();
 t( 'cap: deleting everything deletes what was kept too', 50 === $figures()['hour'], $figures()['hour'] );
 
+/* Lines without a response time (Bunny): what the cap keeps of them is written as 0, not as an empty value. */
+PNCP_Traffic::purge_all();
+$empty = 0;
+set_error_handler(
+	static function ( $no, $message ) use ( &$empty ) {
+		$empty += false !== strpos( $message, 'Passing null' ) ? 1 : 0;
+		return false !== strpos( $message, 'Passing null' );
+	}
+);
+for ( $i = 0; $i < 4; $i++ ) {
+	PNCP_Traffic::ingest( array( 'ts' => $base + $i, 'ip' => '203.0.113.9', 'status' => 200, 'path' => '/untimed', 'ua' => $chrome, 'bytes' => 100 ), 'bunny' );
+}
+PNCP_Traffic::flush();
+$one = static function () { return 1; };
+add_filter( 'pncp_traffic_max_raw_rows', $one );
+PNCP_Traffic::cleanup();
+remove_filter( 'pncp_traffic_max_raw_rows', $one );
+restore_error_handler();
+$got = call( 'PNCP_Traffic', 'tally', 'bunny', $day, PNCP_Traffic::add_days( $day ) );
+$nul = 0;
+foreach ( $got['day'] as $r ) {
+	$nul += null === $r['rt_sum'] ? 1 : 0;
+}
+t( 'N cap: requests without a response time are kept as 0, no empty value reaches the database', 1 === $left() && $got['day'] && 0 === $nul && 0 === $empty, "$nul empty, $empty warnings" );
+
 /* The run's state: a mark stored meanwhile stays. */
 PNCP_Traffic::purge_all();
 $feed( 0, 5 );

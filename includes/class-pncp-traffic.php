@@ -1405,7 +1405,7 @@ final class PNCP_Traffic {
 			$cap   = 2 * self::keys_cap( $dim );
 			$col   = self::dimension_column( $dim );
 			$label = self::label_column( $dim );
-			$sql   = 'SELECT ' . $col . ' AS g, ' . ( $label === $col ? 'MAX(' . $label . ')' : "''" ) . ' AS label, MAX(fam) AS fam, MAX(ptype) AS ptype, ' . $sums . ', SUM(rt_ms) AS rt_sum, COUNT(rt_ms) AS rt_n, MIN(ts) AS first_ts, MAX(ts) AS last_ts' . $where . 'GROUP BY ' . ( 'ua' === $dim ? $col . ', fam' : $col ) . ' ORDER BY hits DESC LIMIT %d';
+			$sql   = 'SELECT ' . $col . ' AS g, ' . ( $label === $col ? 'MAX(' . $label . ')' : "''" ) . ' AS label, MAX(fam) AS fam, MAX(ptype) AS ptype, ' . $sums . ', COALESCE(SUM(rt_ms), 0) AS rt_sum, COUNT(rt_ms) AS rt_n, MIN(ts) AS first_ts, MAX(ts) AS last_ts' . $where . 'GROUP BY ' . ( 'ua' === $dim ? $col . ', fam' : $col ) . ' ORDER BY hits DESC LIMIT %d';
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed SQL and column names.
 			$rows  = self::rows( $wpdb->prepare( $sql, array_merge( $args, array( $cap ) ) ) );
 			$texts = $label !== $col ? self::labels( $dim, array_column( $rows, 'g' ) ) : array();
