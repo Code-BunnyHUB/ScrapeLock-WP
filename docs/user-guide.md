@@ -275,13 +275,13 @@ Whatever a visitor sees has already reached their device, so nothing stops a det
 ### On the page and images
 
 * Block right click, copy, drag and common shortcuts, or allow copying with the source link appended. Text selection stays allowed by default, because blocking it also stops screen readers' "read selection" and translation tools.
-* Printing with the page link at the bottom, or no printing; optional page blur on screenshot shortcuts (for everyone, or only for visitors who are not signed in); no framing by other sites.
+* Printing with the page link at the bottom, or no printing; optional page blur on screenshot shortcuts (for everyone, or only for visitors who are not signed in; only after a shortcut, or at every change of window too); phones, emails, addresses and parts you name stay free to copy; no framing by other sites.
 * AI opt-out declaration (TDM): header, meta, `/.well-known/tdmrep.json`, `noai`.
 * Watermark in a corner, the centre or repeated diagonally, optionally on the full-size image too; otherwise visitors get the largest watermarked size, also in the WooCommerce zoom, lightbox and Store API. The clean original is kept, so the watermark can always be removed. Product images are not watermarked by default, because Google Merchant Center rejects them.
 
 ### Members, courses and paid content (3.6)
 
-* **Who is reading, on every screenshot:** a faint line over the page with the member's user name and the time, so a screenshot, a screen recording or a photo of the screen shows whose account it came from. No web page can block screenshots; this makes them traceable.
+* **Who is reading, on every screenshot:** a faint line over the page with the member's user name (or, since 3.15.0, a code that you read under Log → Find whose screenshot this is) and the time, so a screenshot, a screen recording or a photo of the screen shows whose account it came from. No web page can block screenshots; this makes them traceable.
 * **An invisible trace in the text:** copied text carries the account and the day, hidden in invisible characters. Paste it under Log → "Find whose copy this is".
 * **Shared accounts:** a page limit per account, and an email when one account is used from several addresses at once, optionally signing it out everywhere else.
 * **Fewer signs of WordPress** for tools such as BuiltWith and for scanners.

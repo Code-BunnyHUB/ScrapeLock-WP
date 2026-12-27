@@ -1,8 +1,8 @@
 /**
  * ScrapeLock – the reader's mark (3.6).
  *
- * A faint, repeated line over the whole page with who is reading it and when (the account's user name, or the
- * IP for a visitor who is not signed in, and the date and time). It cannot stop a screenshot, a screen
+ * A faint, repeated line over the whole page with who is reading it and when (the account's user name or code, or
+ * the IP for a visitor who is not signed in, and the date and time). It cannot stop a screenshot, a screen
  * recording or a photo of the screen: nothing on a web page can. It makes every copy show where it came from.
  *
  * It never takes a click, a tap or a selection (pointer-events: none), and is shown again when it is removed or
@@ -42,14 +42,20 @@
 		} );
 	}
 
-	/** The tile: the line twice, rotated, grey so it shows on light and dark pages alike. As wide as the line needs. */
+	// 3.15.0, with the code: dark letters with a light edge, so the line shows on white, black and grey alike. The
+	// plain grey of the user name is as it was.
+	var INK = cfg.edge ? 'fill="#000" stroke="#fff" stroke-width="2" stroke-linejoin="round" paint-order="stroke"' : 'fill="#808080"';
+
+	/** The tile: the line twice, rotated, As wide as the line needs. */
 	function tile( line ) {
 		var w = Math.max( 320, Math.round( String( line ).length * 8.5 ) + 120 );
+		// With the code the line can be long (IPv6, the site's name): a taller tile, so the slope does not cut its start.
+		var h = cfg.edge ? Math.max( 200, Math.round( w * 0.36 ) ) : 200;
 		var svg =
-			'<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="200">' +
-			'<g transform="rotate(-20 ' + w / 2 + ' 100)" font-family="Arial,Helvetica,sans-serif" font-size="15" fill="#808080">' +
-			'<text x="10" y="70">' + esc( line ) + '</text>' +
-			'<text x="' + Math.round( w * 0.35 ) + '" y="170">' + esc( line ) + '</text>' +
+			'<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+			'<g transform="rotate(-20 ' + w / 2 + ' ' + h / 2 + ')" font-family="Arial,Helvetica,sans-serif" font-size="15" ' + INK + '>' +
+			'<text x="10" y="' + ( h / 2 - 30 ) + '">' + esc( line ) + '</text>' +
+			'<text x="' + Math.round( w * 0.35 ) + '" y="' + ( h / 2 + 70 ) + '">' + esc( line ) + '</text>' +
 			'</g></svg>';
 		return 'url("data:image/svg+xml,' + encodeURIComponent( svg ) + '")';
 	}

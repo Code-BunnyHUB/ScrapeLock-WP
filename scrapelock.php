@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       ScrapeLock – Content & AI Bot Protection
  * Description:       Protects your content: makes copying text and images harder, hides the text in the REST API, GraphQL and RSS, blocks scrapers, AI bots and fake Googlebots, temporarily blocks persistent IPs, protects XML feeds with a token and adds an optional watermark. Lockdown freezes every change to the site until it is unlocked with an authenticator app. Forms, cart, checkout and search engines are not affected.
- * Version:           3.14.4
+ * Version:           3.15.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            CodeBunny
@@ -19,7 +19,7 @@ if ( defined( 'PNCP_VERSION' ) ) {
 	return;
 }
 
-define( 'PNCP_VERSION', '3.14.4' );
+define( 'PNCP_VERSION', '3.15.0' );
 define( 'PNCP_FILE', __FILE__ );
 define( 'PNCP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PNCP_URL', plugin_dir_url( __FILE__ ) );
@@ -379,6 +379,11 @@ function pncp_upgrade() {
 		// existing sites (new installs: install_values_31214()). Stored now, so an export or a settings list shows them.
 		if ( version_compare( $from_settings, '3.13.0', '<' ) ) {
 			$added += PNCP_Options::new_in_31214();
+		}
+		// 3.15.0: copying phones, emails and addresses off; the mark keeps the user name and the blur keeps coming at
+		// every change of window, as before. Stored now, so an export or a settings list shows them.
+		if ( version_compare( $from_settings, '3.15.0', '<' ) ) {
+			$added += PNCP_Options::new_in_3150();
 		}
 		$added = array_diff_key( $added, $stored );
 		// 3.4: the automatic Emergency Mode only tells the administrator on new installs; a site that had it on

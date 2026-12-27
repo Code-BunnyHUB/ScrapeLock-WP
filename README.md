@@ -39,7 +39,7 @@ Most content protection plugins disable right click in the browser. Scrapers and
 
 ### Members, courses and paid content (3.6)
 No web page can stop a screenshot, a screen recording or a photo of the screen. These options make copies traceable instead:
-- **Who is reading, on every screenshot:** a faint line repeated over protected pages with the member's user name and the date and time. It never takes clicks or selections, comes back when removed or hidden, and the page is sent as private. Optionally the IP and time for visitors who are not signed in (fetched by the page, so cached pages still work).
+- **Who is reading, on every screenshot:** a faint line repeated over protected pages with the member's user name, or a code that only the site can read, and the date and time. It never takes clicks or selections, comes back when removed or hidden, and the page is sent as private. Optionally the IP and time for visitors who are not signed in (fetched by the page, so cached pages still work).
 - **An invisible trace in the text:** zero-width characters with the account, the day and an HMAC made with the site's keys in each paragraph; paste copied text under Log → "Find whose copy this is".
 - **Per-account page limit** and **shared account alert**: an email when one account is used from several addresses within 10 minutes, optionally signing it out everywhere else.
 
