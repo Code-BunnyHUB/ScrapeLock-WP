@@ -1048,7 +1048,7 @@ final class PNCP_Admin {
 			<th scope="row"><label for="pncp-excluded_ids"><?php esc_html_e( 'Exceptions', 'scrapelock' ); ?></label></th>
 			<td>
 				<input type="text" class="regular-text" id="pncp-excluded_ids" name="<?php echo esc_attr( PNCP_OPTION ); ?>[excluded_ids]" value="<?php echo esc_attr( $s['excluded_ids'] ); ?>" aria-describedby="pncp-excluded_ids-help" inputmode="numeric">
-				<?php echo PNCP_Admin_Fields::description( 'pncp-excluded_ids-help', PNCP_Admin_Fields::help( __( 'Comma-separated page or post IDs, e.g. 12, 45.', 'scrapelock' ), __( 'For a single piece of text (phone, email, code), give it the CSS class pncp-allow.', 'scrapelock' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PNCP_Admin_Fields. ?>
+				<?php echo PNCP_Admin_Fields::description( 'pncp-excluded_ids-help', PNCP_Admin_Fields::help( __( 'Comma-separated page or post IDs, e.g. 12, 45. The same as “No copy protection on this page” in the editor.', 'scrapelock' ), __( 'For a single piece of text (phone, email, code), give it the CSS class pncp-allow.', 'scrapelock' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PNCP_Admin_Fields. ?>
 			</td>
 		</tr>
 		<tr>
@@ -1584,7 +1584,7 @@ final class PNCP_Admin {
 		<?php self::row_open( 'ai', __( 'AI search and training', 'scrapelock' ) ); ?>
 				<?php
 				self::checkbox( $s, 'allow_ai_search', __( 'Allow AI search engines and assistants (not training crawlers)', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Appear in AI search answers with a link, without feeding model training.', 'scrapelock' ), sprintf( /* translators: %s: list of User-Agents */ __( 'So the site appears in AI search answers with a link, without being given for model training. Allowed: %s. They are also removed from the robots.txt Disallow and from the server rules. The page limit still applies, because the User-Agent can be spoofed. While this is off, ScrapeLock blocks them, also when they are not in the bot list.', 'scrapelock' ), implode( ', ', PNCP_Options::ai_search_agents() ) ) ) );
-				self::checkbox( $s, 'verify_ai_bots', __( 'Verify AI search bots with their official IP lists (OpenAI, Perplexity, Anthropic)', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Real OpenAI, Perplexity and Anthropic search bots pass; impostors get a 403.', 'scrapelock' ), __( 'With AI search allowed: the real OAI-SearchBot, ChatGPT-User, PerplexityBot, Perplexity-User, Claude-SearchBot and Claude-User are never limited or blocked, and requests that only use their name get a 403 (“Fake AI search bot”). The lists are downloaded once a day; until then nothing changes.', 'scrapelock' ) ) );
+				self::checkbox( $s, 'verify_ai_bots', __( 'Verify AI search bots with their official IP lists (OpenAI, Perplexity, Anthropic, DuckDuckGo, Mistral)', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'The real AI search bots pass; impostors get a 403.', 'scrapelock' ), __( 'With AI search allowed: the real OAI-SearchBot, ChatGPT-User, PerplexityBot, Perplexity-User, Claude-SearchBot, Claude-User, DuckAssistBot and MistralAI-User are never limited or blocked, and requests that only use their name get a 403 (“Fake AI search bot”). The lists are downloaded once a day; until then nothing changes.', 'scrapelock' ) ) );
 				self::checkbox( $s, 'robots_ai_block', __( 'Declare AI crawlers in robots.txt (Disallow)', 'scrapelock' ), __( 'Only the virtual robots.txt; a physical robots.txt file takes precedence.', 'scrapelock' ) );
 				self::checkbox( $s, 'block_archivers', __( 'Block web archives (Wayback Machine)', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Blocks the Internet Archive crawlers; pages already archived stay there.', 'scrapelock' ), __( 'The Internet Archive keeps a public copy of every page it visits, and that copy can be scraped without ever reaching your site. This blocks its crawlers (ia_archiver, archive.org_bot, heritrix) and asks them in robots.txt. Copies already in the archive stay there. Leave it off if you want your site to be archived.', 'scrapelock' ) ) );
 				self::checkbox( $s, 'content_signal', __( 'Content Signals in robots.txt: search yes, AI training no', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Says search=yes, ai-train=no: a statement of terms, not a block.', 'scrapelock' ), __( 'A line that says what the content may be used for (contentsignals.org): search=yes, ai-train=no, and ai-input according to “Allow AI search engines”. It does not block anything; it is a statement of your terms that well-behaved companies read.', 'scrapelock' ) ) );
@@ -2137,6 +2137,8 @@ final class PNCP_Admin {
 			'perplexity_bot'  => 'PerplexityBot',
 			'perplexity_user' => 'Perplexity-User',
 			'anthropic'       => 'Anthropic (Claude-SearchBot, Claude-User)',
+			'duckassist'      => 'DuckDuckGo DuckAssistBot',
+			'mistral_user'    => 'Mistral AI MistralAI-User',
 		);
 		$needed  = PNCP_Ip::needed_lists();
 		// The AI search lists are shown only when they are used or have been downloaded.

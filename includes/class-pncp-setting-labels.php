@@ -181,7 +181,7 @@ final class PNCP_Setting_Labels {
 			'user_mark'               => __( 'Show who is reading over protected pages', 'scrapelock' ),
 			'user_mark_guests'        => __( 'Also for visitors who are not signed in (their IP address and the time)', 'scrapelock' ),
 			'user_mark_opacity'       => __( 'How visible (percent):', 'scrapelock' ),
-			'verify_ai_bots'          => __( 'Verify AI search bots with their official IP lists (OpenAI, Perplexity, Anthropic)', 'scrapelock' ),
+			'verify_ai_bots'          => __( 'Verify AI search bots with their official IP lists (OpenAI, Perplexity, Anthropic, DuckDuckGo, Mistral)', 'scrapelock' ),
 			'watermark_enabled'       => __( 'Watermark new images', 'scrapelock' ),
 			'watermark_full'          => __( 'Watermark the full-size image too', 'scrapelock' ),
 			'watermark_image_id'      => __( 'PNG image ID from the Media Library (0 = the site\'s domain as text):', 'scrapelock' ),

@@ -95,7 +95,7 @@ final class PNCP_Integrity {
 	 */
 	public static function is_code( $name ) {
 		$name = strtolower( basename( (string) $name ) );
-		return '.htaccess' === $name || '.user.ini' === $name || (bool) preg_match( '/\.(?:php[0-9]?|phtml|phar|inc)$/', $name );
+		return '.htaccess' === $name || '.user.ini' === $name || (bool) preg_match( '/\.(?:php[0-9]?|phtml|pht|phar|inc)$/', $name );
 	}
 
 	/**

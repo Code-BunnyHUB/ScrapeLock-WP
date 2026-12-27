@@ -161,6 +161,10 @@ PNCP_Webbotauth::init(); // 3.14.0 webbotauth: signed AI agents (Web Bot Auth), 
 add_action( 'save_post', array( 'PNCP_Copyfind', 'on_save' ), 20, 2 );
 add_action( 'pncp_copyfind_scan', array( 'PNCP_Copyfind', 'cron' ) );
 $pncp_backend ? PNCP_Alerts::init() : PNCP_Lazy::alerts(); // 3.14.0 alerts: email, Telegram, Slack and webhook alerts (off until a channel is turned on).
+add_action( 'rest_api_init', array( 'PNCP_Editor', 'register_field' ) ); // 3.18.0: "No copy protection on this page" in the editor.
+if ( is_admin() ) {
+	PNCP_Editor::init();
+}
 PNCP_Asn::init(); // 3.14.0 asn: hosting providers' networks (ASN lists) as data centers (off until turned on).
 unset( $pncp_backend );
 // 3.11: the translations shipped in languages/ (Greek). WordPress 6.7+ finds them through "Domain Path" on its own

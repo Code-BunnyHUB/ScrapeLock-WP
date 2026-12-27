@@ -264,7 +264,7 @@ Whatever a visitor sees has already reached their device, so nothing stops a det
 
 ### Check, test and tune
 
-* **Check a request (Log tab):** pick GPTBot, a fake Googlebot, curl, a real browser or your own IP, User-Agent and address, and see whether ScrapeLock would allow, block or limit it, and why. Nothing is counted, logged or blocked; copy-ready curl lines test it for real.
+* **Check a request (Log tab):** pick GPTBot, a fake Googlebot, curl, a real browser or your own IP, User-Agent and address, and see whether ScrapeLock would allow, block or limit it, and why. Nothing is counted, logged or blocked; copy-ready curl lines test it for real. The server's own address and private addresses are exempt from every check, so a test from the server itself always passes: try from another connection (`wp scrapelock check` says so).
 * Staff are exempt while logged in (by default), so the admin bar reminds you: test in a private window.
 * **Site Health** warns about settings that do not work as intended: robots.txt lines that crawlers do not get, private folders readable from the web, text still open through the REST API, feeds or WPGraphQL, another plugin doing the same job. These tests only fetch your own site.
 * Settings that explain themselves: rejected lines are named, unsaved changes flagged, defaults labelled, options that may affect visitors or SEO tagged.

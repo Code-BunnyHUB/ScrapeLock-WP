@@ -381,7 +381,7 @@ final class PNCP_Options {
 	public static function http_library_agents() {
 		return (array) apply_filters(
 			'pncp_http_library_agents',
-			array( 'curl/', 'Wget/', 'python-requests', 'python-urllib', 'aiohttp', 'httpx', 'Go-http-client', 'node-fetch', 'axios/', '=node', 'undici', 'okhttp', 'Dart/', 'Java/', 'Java-http-client', 'Apache-HttpClient', 'GuzzleHttp', 'libwww-perl', 'HTTP-Tiny', '=Ruby', 'Faraday v', 'Bun/', 'Deno/', 'PowerShell/' )
+			array( 'curl/', 'Wget/', 'python-requests', 'python-urllib', 'aiohttp', 'httpx', 'Go-http-client', 'fasthttp', 'node-fetch', 'axios/', '=node', 'undici', 'okhttp', 'Dart/', 'Java/', 'Java-http-client', 'Apache-HttpClient', 'GuzzleHttp', 'libwww-perl', 'HTTP-Tiny', '=Ruby', 'Faraday v', 'Bun/', 'Deno/', 'PowerShell/' )
 		);
 	}
 
@@ -1339,7 +1339,7 @@ final class PNCP_Options {
 		if ( '' !== PNCP_Ip::official_owner( $base ) || self::crawler_fallback_ip( $base ) ) {
 			return 'official';
 		}
-		foreach ( array( 'google', 'bing', 'apple', 'duckduckgo', 'openai_search', 'openai_user', 'perplexity_bot', 'perplexity_user', 'anthropic', 'cloudflare', 'bunny' ) as $list ) {
+		foreach ( array( 'google', 'bing', 'apple', 'duckduckgo', 'openai_search', 'openai_user', 'perplexity_bot', 'perplexity_user', 'anthropic', 'duckassist', 'mistral_user', 'cloudflare', 'bunny' ) as $list ) {
 			if ( $touches( PNCP_Ip::list_of( $list ) ) ) {
 				return 'official';
 			}

@@ -1464,6 +1464,8 @@ final class PNCP_Bots {
 			// Anthropic publishes one list for all its bots (since 2.6.2).
 			'Claude-SearchBot' => 'anthropic',
 			'Claude-User'      => 'anthropic',
+			'DuckAssistBot'    => 'duckassist', // 3.18.0.
+			'MistralAI-User'   => 'mistral_user', // 3.18.0.
 		);
 	}
 
@@ -3955,6 +3957,9 @@ final class PNCP_Bots {
 				'Novellum',
 				'wpbot',
 				'magpie-crawler',
+				// 3.18.0: ByteDance's search crawler for its Dola assistant; a crawler that copies job listings.
+				'Dola-SearchBot',
+				'MyloJobsBot',
 				// AI coding agents that fetch pages.
 				'Claude-Code',
 				'Google-Gemini-CLI',

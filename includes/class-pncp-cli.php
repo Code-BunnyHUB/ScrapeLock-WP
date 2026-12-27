@@ -511,6 +511,7 @@ final class PNCP_Cli {
 	 *
 	 * ## EXAMPLES
 	 *
+	 *     # The server's own address and private addresses are exempt: use the address of another connection.
 	 *     wp scrapelock check --ip=203.0.113.5 --ua="python-requests/2.31"
 	 *     wp scrapelock check --ip=66.249.66.1 --ua="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 	 *     wp scrapelock check --ip=198.51.100.7 --ua="Mozilla/5.0 (Windows NT 10.0) Firefox/128.0" --browser --address=/feed/
@@ -569,6 +570,10 @@ final class PNCP_Cli {
 				__( 'Allowed: %s', 'scrapelock' ),
 				isset( $why[ $result['pass'] ] ) ? $why[ $result['pass'] ] : __( 'another rule lets it through', 'scrapelock' )
 			);
+			// 3.18.0: an address nobody is refused from says nothing about a visitor: read as "the bot is not blocked".
+			if ( 'local' === $result['pass'] ) {
+				$verdict .= '. ' . __( 'This address is exempt. Try from another connection.', 'scrapelock' );
+			}
 		}
 		$items = array(
 			array( __( 'IP', 'scrapelock' ), $ip ),
