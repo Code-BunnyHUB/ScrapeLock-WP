@@ -905,7 +905,7 @@ final class PNCP_Admin {
 		if ( $locked ) {
 			$state = array( 'locked', 'lock', __( 'Site locked', 'scrapelock' ) );
 		} elseif ( empty( $s['enabled'] ) ) {
-			$state = array( 'off', 'warning', __( 'Protection off', 'scrapelock' ) );
+			$state = array( 'off', 'warning', PNCP_Off::until() ? PNCP_Status::off_text() : __( 'Protection off', 'scrapelock' ) );
 		} elseif ( PNCP_Options::emergency_until() ) {
 			$state = array( 'emergency', 'warning', __( 'Emergency Mode', 'scrapelock' ) );
 		} elseif ( PNCP_Options::monitoring( $s ) ) {
@@ -1004,10 +1004,12 @@ final class PNCP_Admin {
 		<div class="notice notice-warning pncp-confirm">
 			<p><strong><?php esc_html_e( 'Disable protection on the whole site?', 'scrapelock' ); ?></strong></p>
 			<p><?php esc_html_e( 'Until you enable it again, bots and visitors will be able to copy texts, images and feeds freely.', 'scrapelock' ); ?></p>
+			<p><?php esc_html_e( 'After 1 hour protection turns on again by itself. The site’s administration email is told either way.', 'scrapelock' ); ?></p>
 			<?php self::action_form_open( PNCP_Status::ACTION, PNCP_Status::ACTION ); ?>
 				<input type="hidden" name="state" value="off">
 				<p>
-					<button type="submit" class="button button-primary"><?php esc_html_e( 'Yes, disable', 'scrapelock' ); ?></button>
+					<button type="submit" name="hours" value="1" class="button button-primary"><?php esc_html_e( 'Turn off for 1 hour', 'scrapelock' ); ?></button>
+					<button type="submit" class="button"><?php esc_html_e( 'Turn off until I turn it on', 'scrapelock' ); ?></button>
 					<a class="button" href="<?php echo esc_url( PNCP_Status::settings_url() ); ?>"><?php esc_html_e( 'Cancel', 'scrapelock' ); ?></a>
 				</p>
 			</form>
