@@ -13,6 +13,7 @@ ScrapeLock — δοκιμές σε πραγματικό WordPress (όχι stubs)
 
 Τρέξιμο:
   WP_DIR=… BASE=http://127.0.0.1:8099 WP_CLI="wp --path=…" ./run-all.sh
+  PART=2/4 μπροστά: μόνο το δεύτερο από τέσσερα μέρη (έτσι τα τρέχει το CI, ταυτόχρονα). LIST=1: μόνο τα ονόματα.
 
   t_http.php        bots, ψεύτικο/πραγματικό Googlebot, όρια, αποκλεισμοί, παγίδα (και ότι ξένο site δεν παγιδεύει
                     επισκέπτες), REST, robots.txt, TDM, feeds με token (header/Bearer/URL, χάρη, ακύρωση),

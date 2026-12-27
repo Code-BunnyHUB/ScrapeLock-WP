@@ -55,9 +55,14 @@ jobs:
         run: phpstan analyse -c phpstan.neon.dist --no-progress --memory-limit=4G
 
   tests:
-    name: Tests on WordPress (SQLite)
+    # Four parts at the same time, each on its own machine and WordPress (PART in tests/run-all.sh).
+    name: Tests on WordPress (SQLite) ${{ matrix.part }}/4
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: PHP extensions
@@ -91,7 +96,7 @@ jobs:
         run: |
           php -S 127.0.0.1:8099 -t "$WP_DIR" lib/router.php > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 2
-          WP_DIR="$WP_DIR" BASE=http://127.0.0.1:8099 WP_CLI="php $RUNNER_TEMP/wp/vendor/wp-cli/wp-cli/php/boot-fs.php --path=$WP_DIR --allow-root" ./run-all.sh
+          WP_DIR="$WP_DIR" BASE=http://127.0.0.1:8099 WP_CLI="php $RUNNER_TEMP/wp/vendor/wp-cli/wp-cli/php/boot-fs.php --path=$WP_DIR --allow-root" PART=${{ matrix.part }}/4 ./run-all.sh
 
   package:
     name: Plugin zip
