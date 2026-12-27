@@ -91,6 +91,10 @@ final class PNCP_Options {
 			// 3.12.5: who gets the screenshot blur: everyone, or only visitors who are not signed in (decided in the
 			// browser, so cached pages work: PNCP_Signin_Hint).
 			'blur_on_capture_scope' => array( 'all', 'guests' ),
+			// 3.15.0: when the blur comes: also at every change of window, or only after a screenshot shortcut.
+			'blur_on_capture_when'  => array( 'away', 'keys' ),
+			// 3.15.0: what the reader's mark shows: the user name, or the site's name and a code (PNCP_Mark_Code).
+			'user_mark_show'        => array( 'name', 'code' ),
 			// 3.14.0 challenge: which clients get the challenge page (PNCP_Challenge).
 			'challenge_level'       => array( 'normal', 'strict' ),
 		);
@@ -114,6 +118,7 @@ final class PNCP_Options {
 			'block_devtools',
 			'block_image_drag',
 			'block_text_drag',
+			'copy_contacts', // 3.15.0.
 			'blur_on_capture',
 			'show_message',
 			'skip_woo_pages',
@@ -247,7 +252,7 @@ final class PNCP_Options {
 	 * @return string[]
 	 */
 	public static function list_keys() {
-		return array( 'bot_list', 'allow_list', 'private_paths', 'block_referrers', 'content_paths', 'challenge_exclude' ); // 3.14.0 challenge: challenge_exclude.
+		return array( 'bot_list', 'allow_list', 'private_paths', 'block_referrers', 'content_paths', 'challenge_exclude', 'copy_selectors' ); // 3.15.0: copy_selectors; 3.14.0 challenge: challenge_exclude.
 	}
 
 	/**
@@ -267,7 +272,7 @@ final class PNCP_Options {
 	 */
 	public static function sections() {
 		return array(
-			'general' => array( 'enabled', 'scope_posts', 'scope_pages', 'scope_home', 'scope_products', 'skip_woo_pages', 'excluded_ids', 'block_selection', 'block_context_menu', 'block_shortcuts', 'block_devtools', 'block_image_drag', 'block_text_drag', 'blur_on_capture', 'blur_on_capture_scope', 'copy_mode', 'attribution_min_chars', 'print_mode', 'exempt_cap', 'show_message', 'message', 'block_framing', 'tdm_reservation', 'tdm_policy_url', 'user_mark', 'user_mark_guests', 'user_mark_opacity', 'text_trace', 'rate_limit_account', 'shared_alert', 'shared_ips', 'shared_logout' ),
+			'general' => array( 'enabled', 'scope_posts', 'scope_pages', 'scope_home', 'scope_products', 'skip_woo_pages', 'excluded_ids', 'block_selection', 'block_context_menu', 'block_shortcuts', 'block_devtools', 'block_image_drag', 'block_text_drag', 'copy_contacts', 'copy_selectors', 'blur_on_capture', 'blur_on_capture_when', 'blur_on_capture_scope', 'copy_mode', 'attribution_min_chars', 'print_mode', 'exempt_cap', 'show_message', 'message', 'block_framing', 'tdm_reservation', 'tdm_policy_url', 'user_mark', 'user_mark_show', 'user_mark_guests', 'user_mark_opacity', 'text_trace', 'rate_limit_account', 'shared_alert', 'shared_ips', 'shared_logout' ),
 			'bots'    => array( 'monitor_mode', 'block_bots', 'block_empty_ua', 'block_fake_crawlers', 'require_browser_headers', 'block_headless', 'trap_enabled', 'probe_ban', 'block_http_libs', 'block_archivers', 'block_seo_crawlers', 'block_tech_profilers', 'block_ip_host', 'ipv6_wide', 'bot_list', 'allow_list', 'allow_ips', 'allow_ai_search', 'verify_ai_bots', 'robots_ai_block', 'content_signal', 'block_ips', 'block_referrers', 'block_user_enum', 'block_author_archives', 'rate_limit', 'rate_limit_search', 'rate_limit_rest', 'rate_limit_404', 'rate_limit_sitemap', 'human_check', 'rate_limit_unverified', 'challenge', 'challenge_level', 'challenge_exclude', 'geo_db', 'countries_block', 'countries_strict', 'rate_limit_country', 'rate_limit_datacenter', 'rate_limit_cart', 'rate_limit_coupon', 'reputation', 'rate_limit_lowrep', 'rate_limit_apionly', 'crowdsec_mode', 'crowdsec_url', 'crowdsec_key', 'crowdsec_action', 'rate_limit_crowdsec', 'ban_strikes', 'ban_minutes', 'syslog_bans', 'auto_emergency', 'auto_emergency_mode', 'auto_emergency_min', 'early_mode', 'precheck', 'ip_header', 'trust_cloudflare', 'trust_bunny', 'trust_any_proxy', 'trusted_proxies', 'cdn_secret', 'cdn_only', 'login_limit', 'login_max', 'login_window', 'login_ban_minutes', 'login_user_max', 'login_user_minutes', 'login_user_email', 'login_generic_errors', 'login_slug', 'bunny_import', 'bunny_all_lines', 'bunny_flood_4xx', 'bunny_strikes', 'bunny_rate', 'bunny_login_allow' ),
 			'content' => array( 'rest_hide_content', 'hide_rest_discovery', 'graphql_hide_content', 'feed_mode', 'feed_source_link', 'list_excerpts', 'private_paths', 'private_ips', 'disable_pingback', 'hide_versions', 'hide_fingerprint', 'block_upload_php', 'hotlink_originals' ),
 			'images'  => array( 'watermark_enabled', 'watermark_full', 'watermark_products', 'watermark_image_id', 'watermark_opacity', 'watermark_size', 'watermark_position', 'watermark_min_width' ),
@@ -696,6 +701,11 @@ final class PNCP_Options {
 			'blur_on_capture'         => 0,
 			// 3.12.5: who gets the blur. "all" is how it always worked; existing sites get it too (new_in_3125()).
 			'blur_on_capture_scope'   => 'all',
+			// 3.15.0: existing sites keep all of these as they were (new_in_3150()); new installs: install_values_3150().
+			'blur_on_capture_when'    => 'away',
+			'user_mark_show'          => 'name',
+			'copy_contacts'           => 0,
+			'copy_selectors'          => '',
 			'show_message'            => 1,
 			'skip_woo_pages'          => 1,
 			'copy_mode'               => 'attribution',
@@ -949,8 +959,34 @@ final class PNCP_Options {
 				'ban_minutes'   => 120,
 			),
 			self::install_values_3121(),
-			self::install_values_31214()
+			self::install_values_31214(),
+			self::install_values_3150()
 		);
+	}
+
+	/**
+	 * 3.15.0: what new installs get: phones, emails and addresses may be copied, the reader's mark (off until turned
+	 * on) shows a code and not the user name, and the blur (off too) comes only after a screenshot shortcut. Sites
+	 * installed before keep what they have.
+	 *
+	 * @return array<string, int|string>
+	 */
+	public static function install_values_3150() {
+		return array(
+			'copy_contacts'        => 1,
+			'user_mark_show'       => 'code',
+			'blur_on_capture_when' => 'keys',
+		);
+	}
+
+	/**
+	 * The settings added in 3.15.0, with the values existing sites get on upgrade: everything as before. Stored on
+	 * upgrade, so an export or a settings list shows them.
+	 *
+	 * @return array<string, int|string>
+	 */
+	public static function new_in_3150() {
+		return array_intersect_key( self::defaults(), array_flip( array( 'copy_contacts', 'copy_selectors', 'user_mark_show', 'blur_on_capture_when' ) ) );
 	}
 
 	/**
@@ -1081,11 +1117,12 @@ final class PNCP_Options {
 		$defaults = self::install_defaults();
 		$out      = array();
 		$sets     = array(
-			// 3.13.0 and 3.12.1: the values sites installed before them have (defaults()), where new installs get others.
+			// 3.15.0, 3.13.0 and 3.12.1: the values sites installed before them have (defaults()), where new installs get others.
+			'3.15.0' => array_intersect_key( self::defaults(), self::install_values_3150() ),
 			'3.13.0' => array_intersect_key( self::defaults(), self::install_values_31214() ),
 			'3.12.1'  => array_intersect_key( self::defaults(), self::install_values_3121() ),
 			// 3.11: the values sites installed before 3.11 have (defaults()), where new installs get others.
-			'3.11'    => array_diff_key( array_intersect_key( self::defaults(), self::install_values() ), self::install_values_3121(), self::install_values_31214() ),
+			'3.11'    => array_diff_key( array_intersect_key( self::defaults(), self::install_values() ), self::install_values_3121(), self::install_values_31214(), self::install_values_3150() ),
 			'3.0'     => self::new_in_300(),
 			'2.9'     => self::new_in_290(),
 			'2.6'     => self::new_in_260(),
@@ -1094,8 +1131,8 @@ final class PNCP_Options {
 		);
 		foreach ( $sets as $since => $values ) {
 			foreach ( $values as $key => $value ) {
-				if ( isset( $out[ $key ] ) && in_array( $out[ $key ]['since'], array( '3.11', '3.12.1', '3.13.0' ), true ) ) {
-					continue; // 3.11, 3.12.1 or 3.13.0 is the version that changed it last.
+				if ( isset( $out[ $key ] ) && in_array( $out[ $key ]['since'], array( '3.11', '3.12.1', '3.13.0', '3.15.0' ), true ) ) {
+					continue; // 3.11, 3.12.1, 3.13.0 or 3.15.0 is the version that changed it last.
 				}
 				if ( isset( $defaults[ $key ] ) && (string) $defaults[ $key ] !== (string) $value ) {
 					$out[ $key ] = array(
@@ -1831,6 +1868,7 @@ final class PNCP_Options {
 		return array(
 			// 3.6: the reader's mark and the trace are printed into the page; the fingerprint changes its head.
 			'user_mark',
+			'user_mark_show',
 			'user_mark_guests',
 			'user_mark_opacity',
 			'text_trace',
@@ -1849,7 +1887,10 @@ final class PNCP_Options {
 			'block_devtools',
 			'block_image_drag',
 			'block_text_drag',
+			'copy_contacts',
+			'copy_selectors',
 			'blur_on_capture',
+			'blur_on_capture_when',
 			'blur_on_capture_scope',
 			'copy_mode',
 			'attribution_min_chars',
@@ -2141,6 +2182,18 @@ final class PNCP_Options {
 		if ( $refused && function_exists( 'add_settings_error' ) ) {
 			/* translators: %s: the refused lines */
 			add_settings_error( PNCP_OPTION, 'pncp_private_paths', sprintf( __( 'These private URLs were not saved, because they would block the homepage or every page for all visitors: %s. Use the path of the feed (e.g. /skroutz.xml) or its query (e.g. /?feed=skroutz).', 'scrapelock' ), implode( ', ', $refused ) ) );
+		}
+
+		// 3.15.0: a line that is not one whole CSS selector, or that would allow the whole page, is not saved.
+		$parts   = self::parse_list( $clean['copy_selectors'] );
+		$refused = array_diff( $parts, array_filter( $parts, array( 'PNCP_Frontend', 'allow_selector' ) ) );
+		if ( $refused ) {
+			$clean['copy_selectors'] = implode( "\n", array_diff( $parts, $refused ) );
+			self::notify(
+				'pncp_copy_selectors',
+				/* translators: %s: the refused lines */
+				sprintf( __( 'These lines were not saved, because they are not one simple CSS selector or would leave the whole page free to copy: %s. Write one per line, e.g. .contact-info or #iban.', 'scrapelock' ), self::name_lines( $refused ) )
+			);
 		}
 
 		// 3.5: the lines that are not an IP or a CIDR range are still dropped, but the administrator is told which,

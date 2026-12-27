@@ -117,6 +117,7 @@ settings(
 		'exempt_cap'              => 'edit_posts',
 		'scope_posts'             => 1,
 		'user_mark'               => 0,
+		'user_mark_show'          => 'name', // 3.15.0: ο κωδικός δοκιμάζεται στο t_3150_copy.php.
 		'user_mark_guests'        => 0,
 		'text_trace'              => 0,
 		'rate_limit_account'      => 0,

@@ -1122,6 +1122,39 @@ final class PNCP_Cli {
 	}
 
 	/**
+	 * 3.15.0: whose screenshot this is: reads the code of the reader's mark.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <code>
+	 * : The code on the screenshot, e.g. 7KQ2-M9XA-04TB. A ? for one or two letters that cannot be read.
+	 *
+	 * [--format=<format>]
+	 * : table, json, csv or yaml. Default: table.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp scrapelock mark 7KQ2-M9XA-04TB
+	 *     wp scrapelock mark '7KQ2-M?XA-04TB' --format=json
+	 *
+	 * @param string[]              $args       Arguments.
+	 * @param array<string, string> $assoc_args Options.
+	 */
+	public function mark( $args, $assoc_args ) {
+		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+		if ( ! in_array( $format, array( 'table', 'json', 'csv', 'yaml' ), true ) ) {
+			/* translators: %s: allowed values */
+			WP_CLI::error( sprintf( __( 'Unknown --format. Use: %s.', 'scrapelock' ), 'table, json, csv, yaml' ) );
+		}
+		$found = PNCP_Mark_Code::read( (string) $args[0] );
+		$rows  = $found ? PNCP_Mark_Code::rows( $found ) : array();
+		if ( ! $rows ) {
+			WP_CLI::error( PNCP_Mark_Code::problem( $found ) );
+		}
+		WP_CLI\Utils\format_items( $format, $rows, array( 'code', 'user_id', 'account', 'opened' ) );
+	}
+
+	/**
 	 * 3.8: where bots and attackers hit the site (the attack record).
 	 *
 	 * ## OPTIONS

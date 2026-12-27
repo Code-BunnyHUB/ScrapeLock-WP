@@ -244,6 +244,54 @@ final class PNCP_Admin {
 	}
 
 	/**
+	 * 3.15.0: "When:" under the screenshot blur: after a screenshot shortcut only, or at every change of window too.
+	 *
+	 * @param array<string, mixed> $s Settings.
+	 */
+	private static function blur_when( $s ) {
+		echo '<div class="pncp-field pncp-field--sub">';
+		self::radios(
+			$s,
+			'blur_on_capture_when',
+			__( 'When the blur comes', 'scrapelock' ),
+			array(
+				'keys' => __( 'Only after a screenshot shortcut (recommended)', 'scrapelock' ),
+				'away' => __( 'Also whenever the visitor changes window or tab', 'scrapelock' ),
+			)
+		);
+		$help = PNCP_Admin_Fields::help(
+			__( 'The second catches more, but bothers people who work with two windows.', 'scrapelock' ),
+			__( 'A page cannot tell a screenshot app from any other window. With the first choice the blur comes when the browser sees Print Screen, Win+Shift or Cmd+Shift, and stays while the snipping tool opened by it has the focus. Phones give no sign at all: use the reader\'s mark there.', 'scrapelock' )
+		);
+		echo PNCP_Admin_Fields::description( 'pncp-blur_on_capture_when-help', $help ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in description().
+		echo '</div>';
+	}
+
+	/**
+	 * 3.15.0: what the reader's mark shows: a code, or the user name.
+	 *
+	 * @param array<string, mixed> $s Settings.
+	 */
+	private static function mark_show( $s ) {
+		echo '<div class="pncp-field pncp-field--sub">';
+		self::radios(
+			$s,
+			'user_mark_show',
+			__( 'What the mark shows', 'scrapelock' ),
+			array(
+				'code' => __( 'A code and the site\'s name (recommended)', 'scrapelock' ),
+				'name' => __( 'The user name', 'scrapelock' ),
+			)
+		);
+		$help = PNCP_Admin_Fields::help(
+			__( 'Only you can read the code, under Log. No name or email.', 'scrapelock' ),
+			__( 'Only this site can read the code: it gives the account and the quarter of an hour the page was opened. On many sites the user name is an email address, and everyone who sees the screenshot sees it. The code is drawn with an edge, so it can be read on light and dark pages.', 'scrapelock' )
+		);
+		echo PNCP_Admin_Fields::description( 'pncp-user_mark_show-help', $help ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in description().
+		echo '</div>';
+	}
+
+	/**
 	 * 3.12.5: "Applies to:" under the screenshot blur: everyone, or only visitors who are not signed in. Dimmed with
 	 * the requirement note while the blur is off.
 	 *
@@ -1011,7 +1059,10 @@ final class PNCP_Admin {
 				self::checkbox( $s, 'block_devtools', __( 'Developer tools shortcuts (F12, Ctrl+Shift+I/J/C/K, Cmd+Opt+I/J/C/U)', 'scrapelock' ), __( 'Cosmetic: blocks only the shortcuts; DevTools is not detected or broken.', 'scrapelock' ) );
 				self::checkbox( $s, 'block_image_drag', __( 'Dragging images and “Save image” with a long press on mobile', 'scrapelock' ) );
 				self::checkbox( $s, 'block_text_drag', __( 'Dragging selected text to another window', 'scrapelock' ) );
+				self::checkbox( $s, 'copy_contacts', __( 'Phones, emails and addresses can always be copied', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Also with “select all”: only these are copied, not the text.', 'scrapelock' ), __( 'Phone links (tel:), email links (mailto:) and <address> elements. Visitors can select, right-click, hold and copy them while the rest of the page stays protected.', 'scrapelock' ) ) );
+				self::textarea( $s, 'copy_selectors', __( 'Other parts that can always be copied (CSS selectors, one per line), e.g. .contact-info:', 'scrapelock' ), __( 'E.g. a bank account or coupon. The class pncp-allow always works.', 'scrapelock' ), 2 );
 				self::checkbox( $s, 'blur_on_capture', __( 'Blur the page when Print Screen or a screenshot shortcut is pressed', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Catches only the shortcuts the browser sees.', 'scrapelock' ), __( 'Print Screen, Win+Shift+S and Cmd+Shift+3/4/5. It does not stop tools outside the browser or a photo taken with a phone.', 'scrapelock' ) ) );
+				self::blur_when( $s );
 				self::blur_scope( $s );
 				?>
 			</td>
@@ -1021,7 +1072,8 @@ final class PNCP_Admin {
 			<td>
 				<?php echo PNCP_Admin_Fields::para( __( 'Screenshots cannot be stopped; these options trace copies back to an account.', 'scrapelock' ), __( 'No web page can stop a screenshot, a screen recording or a photo of the screen. These options make copies traceable instead, and stop accounts that are shared or used to copy everything. Staff who are exempt (“Who is excluded”) never see or trigger them.', 'scrapelock' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PNCP_Admin_Fields. ?>
 				<?php
-				self::checkbox( $s, 'user_mark', __( 'Show who is reading over protected pages', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'A faint user name and time over the page, visible on every screenshot.', 'scrapelock' ), __( 'A faint line repeated over the page with the account\'s user name and the date and time, so every screenshot, recording or photo shows whose account it came from. It never gets in the way of clicks, taps or selecting text, and appears again if it is removed.', 'scrapelock' ) ) );
+				self::checkbox( $s, 'user_mark', __( 'Show who is reading over protected pages', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'A faint line with the reader and the time, visible on every screenshot.', 'scrapelock' ), __( 'A faint line repeated over the page with the account\'s user name or code and the date and time, so every screenshot, recording or photo shows whose account it came from. It never gets in the way of clicks, taps or selecting text, and appears again if it is removed.', 'scrapelock' ) ) );
+				self::mark_show( $s );
 				self::checkbox( $s, 'user_mark_guests', __( 'Also for visitors who are not signed in (their IP address and the time)', 'scrapelock' ), __( 'Loaded by the page, so caching still works; search engines do not see it.', 'scrapelock' ) );
 				self::number( $s, 'user_mark_opacity', __( 'How visible (percent):', 'scrapelock' ), __( '10 is faint but readable on a screenshot.', 'scrapelock' ) );
 				self::checkbox( $s, 'text_trace', __( 'Hide an invisible trace of the account in the text', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Invisible characters per account; Log → “Find whose copy this is” reads them.', 'scrapelock' ), __( 'For signed-in accounts: invisible characters, different for each account, are placed in the text of protected pages. When the text turns up somewhere else, paste it under Log → “Find whose copy this is” to see the account and when. Visitors who are not signed in get the text without a trace.', 'scrapelock' ) ) );
@@ -2951,6 +3003,7 @@ final class PNCP_Admin {
 		echo '<div class="pncp-tools">';
 		PNCP_Tester_View::render( $s );
 		PNCP_Trace::render(); // 3.6: "Find whose copy this is".
+		PNCP_Mark_Code::render(); // 3.15.0: "Find whose screenshot this is".
 		PNCP_Copyfind_Admin::link(); // 3.14.0 copyfind: Tools → Find copies.
 		if ( current_user_can( 'manage_options' ) ) { // 3.14.0 hub: Settings → ScrapeLock Sites.
 			echo '<p class="description"><a href="' . esc_url( PNCP_Hub_Admin::url() ) . '">' . esc_html__( 'See all your ScrapeLock sites on one page (ScrapeLock Sites)', 'scrapelock' ) . '</a></p>';

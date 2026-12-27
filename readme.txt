@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.14.4
+Stable tag: 3.15.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -131,7 +131,7 @@ Yes. Turn on "Allow AI search engines and assistants" (Bots and limits). Trainin
 
 = Can it stop screenshots or screen recording? =
 
-No plugin can: the phone or computer takes the screenshot itself. ScrapeLock can blur the page on known screenshot keys, put the reader's user name and time over protected pages, and hide an invisible trace of the account in copied text (On the page → Members and readers).
+No plugin can: the phone or computer takes the screenshot itself. ScrapeLock can blur the page on known screenshot keys, put the reader's user name, or a code only you can read, and the time over protected pages, and hide an invisible trace of the account in copied text (On the page → Members and readers).
 
 = I can still right-click and copy. Is it working? =
 
@@ -189,6 +189,15 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 20. Site Health: ScrapeLock’s checks, e.g. password guessing and attacked points that are still open.
 
 == Changelog ==
+
+= 3.15.0 =
+What visitors may always copy, a code instead of the user name on the reader's mark, and a calmer screenshot blur. Existing sites keep their settings: the new options are off until you choose them.
+
+* Phones, emails and addresses can always be copied while the text stays protected (On the page), and any other part you name with a CSS selector. "Select all" then copies only these.
+* The reader's mark can show the site's name and a code instead of the user name, which on many sites is an email address. Log → "Find whose screenshot this is" (or wp scrapelock mark) gives the account and the quarter of an hour, also with one or two letters missing. The code can be read on light, dark and grey pages.
+* The screenshot blur can come only after a screenshot shortcut, so people who change window or tab never see it.
+* Fixed: with "Block copying" and text selection allowed, a selection from one part with the class pncp-allow to another also copied the protected text between them.
+* New installs start with contacts free to copy; the mark and the blur stay off until you turn them on.
 
 = 3.14.4 =
 Cleanup and less work per page. What ScrapeLock does, its settings and the server rules stay the same.
@@ -254,6 +263,9 @@ Only fixes, after a full review of the code. Settings kept.
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.15.0 =
+Phones, emails and addresses can stay free to copy, a code instead of the user name on the reader's mark, a calmer screenshot blur. Your settings stay as they are; see On the page.
 
 = 3.14.4 =
 Cleanup and fewer database queries on visitor pages. No setting or server rule changes, nothing to do after the update.
