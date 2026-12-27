@@ -197,7 +197,8 @@ Seven improvements for everyday use. Your settings stay the same.
 
 * "No copy protection on this page" in the block editor and the classic editor, for administrators. It is the same list as "Exceptions" in the settings. Bots stay blocked on the page.
 @@LOG@@
-@@SERVER@@
+* The Google and Bing addresses in the Nginx rules expire: you are told 14 and 3 days before. New command `wp scrapelock rules renew` for cron: it renews them, tests Nginx and puts the old files back if the test fails.
+* New option, off: security headers also on pages that come from a page cache (WP Rocket and others), through the Nginx and Apache rules, only where they are missing.
 * New in the built-in lists: `Dola-SearchBot` and `MyloJobsBot` are blocked with the bots, `fasthttp` with "Also block generic HTTP libraries". Your own list is not touched.
 * "Verify AI search bots" also checks DuckAssistBot and MistralAI-User by address, from the lists of DuckDuckGo and Mistral AI. Until now the name was enough.
 * `wp scrapelock check` says so when the address is the server's own: "This address is exempt. Try from another connection."

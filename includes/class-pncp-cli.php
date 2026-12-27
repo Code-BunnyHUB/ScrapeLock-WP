@@ -57,6 +57,9 @@ final class PNCP_Cli {
 		if ( $check_format && isset( $assoc['format'] ) && ! in_array( (string) $assoc['format'], array( 'table', 'text' ), true ) ) {
 			return;
 		}
+		if ( $check_format && array( 'scrapelock', 'rules', 'renew' ) === array_slice( (array) WP_CLI::get_runner()->arguments, 0, 3 ) ) {
+			return; // 3.18.0: for root's cron: it prints nothing when there is nothing to do.
+		}
 		$owner = self::site_owner();
 		if ( null === $owner || 0 === $owner['uid'] ) {
 			return;
@@ -1330,10 +1333,16 @@ final class PNCP_Cli {
 	 * Nginx files must end in .conf, Apache files be .htaccess or end in .conf, a symlink must point into its own
 	 * folder. An unchanged file is skipped. Only from WP-CLI; never while the site is locked.
 	 *
+	 * "renew" (3.18.0) is for cron. The Google and Bing addresses in the Nginx rules expire after about four weeks:
+	 * it downloads the lists, and when something changed or the end date is near it installs the rules into the files
+	 * named, in the same way. It asks nothing and prints nothing when there is nothing to do. When a list cannot be
+	 * downloaded, or the test or the reload fails, the old rules stay and it exits with an error. On a locked site it
+	 * renews only the addresses.
+	 *
 	 * ## OPTIONS
 	 *
 	 * [<action>]
-	 * : status (default), show or install.
+	 * : status (default), show, install or renew.
 	 *
 	 * [--part=<part>]
 	 * : For show: nginx-http, nginx-server, stealth-nginx, stealth-apache or apache.
@@ -1379,6 +1388,7 @@ final class PNCP_Cli {
 	 *     wp scrapelock rules install --nginx-http=/etc/nginx/conf.d/scrapelock.conf --nginx-server=/etc/nginx/snippets/scrapelock-site.conf --dry-run
 	 *     wp scrapelock rules install --nginx-http=/www/server/panel/vhost/nginx/0.scrapelock-example_com.conf --nginx-server=/www/server/panel/vhost/nginx/extension/example.com/scrapelock.conf --stealth=/www/server/panel/vhost/nginx/extension/example.com/z-scrapelock-stealth.conf --yes
 	 *     wp scrapelock rules install --apache=/var/www/html/.htaccess
+	 *     wp scrapelock rules renew --nginx-http=/etc/nginx/conf.d/scrapelock.conf --nginx-server=/etc/nginx/snippets/scrapelock-site.conf
 	 *
 	 * @param string[]              $args       Arguments.
 	 * @param array<string, string> $assoc_args Options.

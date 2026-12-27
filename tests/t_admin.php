@@ -290,7 +290,7 @@ foreach ( explode( "\n", $nginx ) as $line ) {
 $id = PNCP_Rules::nginx_id();
 t( 'Nginx: ονόματα με την κατάληξη του site (πολλά WordPress στον ίδιο Nginx)', '' !== $id && preg_match( '/^[a-z0-9_]+$/', $id ) && false !== strpos( $nginx, 'zone=pncp_pages_' . $id . ':' ) && false === strpos( $nginx, '$pncp_bad_bot ' ) );
 t( 'Nginx: limit_req_status στο server { }, όχι στο http { } (δεν επιτρέπεται δύο φορές)', false === strpos( PNCP_Rules::nginx_http(), 'limit_req_status' ) && false !== strpos( PNCP_Rules::nginx_server(), 'limit_req_status 429;' ) );
-t( 'Nginx: διεύθυνση ελέγχου και αποτυπώματα στα δύο μέρη', preg_match( '/map \$host \$pncp_rules_' . $id . ' \{ default "[0-9a-f]{12}"; \}/', PNCP_Rules::nginx_http() ) && preg_match( '#location = /\.well-known/scrapelock-nginx \{.*return 200 "\$pncp_rules_' . $id . ' [0-9a-f]{12}\\\\n";#s', PNCP_Rules::nginx_server() ) );
+t( 'Nginx: διεύθυνση ελέγχου και αποτυπώματα στα δύο μέρη', preg_match( '/map \$host \$pncp_rules_' . $id . ' \{ default "[0-9a-f]{12}(?:@\d{8})?"; \}/', PNCP_Rules::nginx_http() ) && preg_match( '#location = /\.well-known/scrapelock-nginx \{.*return 200 "\$pncp_rules_' . $id . ' [0-9a-f]{12}\\\\n";#s', PNCP_Rules::nginx_server() ) );
 $other = function ( $url, $path ) {
 	return 'https://shop.example.org/' . ltrim( $path, '/' );
 };
