@@ -7,6 +7,8 @@ run() { local n=$1 e; shift; "$@" > "$O/$n.txt" 2>&1; e=$?; [ $e = 0 ] || rc=1; 
 run upgrades ./matrix.sh
 restore s1; run upload ./browsers.sh upload
 run nginx ./nginx.sh
+# apache.sh needs a WordPress on SQLite (SL_SQLITE_SITE), so only where there is one.
+[ -z "$SL_SQLITE_SITE" ] || run apache ./apache.sh "$SL_SQLITE_SITE"
 run misc ./misc.sh
 run scheme ./scheme.sh
 ./install.sh work s1 s2 s3 s4

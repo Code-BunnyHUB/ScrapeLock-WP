@@ -527,6 +527,8 @@ final class PNCP_Precheck {
 			'cdn_cf'          => self::set( PNCP_Ip::list_of( 'cloudflare' ) ),
 			'cdn_bunny'       => self::set( PNCP_Ip::list_of( 'bunny' ) ),
 			'allow'           => self::set( PNCP_Options::parse_list( $s['allow_ips'] ) ),
+			// 3.18.0: the addresses allowed for a time, each with its end: the check itself stops at it.
+			'allow_time'      => self::allow_time(),
 			// 3.11: the server's own addresses (PNCP_Server_Ips): the site's requests to itself through the CDN.
 			// 3.16.0: sorted, because DNS gives several addresses in any order and the file then looked out of date.
 			'self_ips'        => self::set( self::sorted( PNCP_Server_Ips::ips() ) ),
@@ -911,6 +913,19 @@ final class PNCP_Precheck {
 			}
 		}
 		return array( $exact, array_values( array_unique( $cidrs ) ) );
+	}
+
+	/**
+	 * 3.18.0: the addresses allowed for a time (PNCP_Options::allowed_stored()), for the check: [end, set()].
+	 *
+	 * @return array<int, array{0: int, 1: array}>
+	 */
+	private static function allow_time() {
+		$out = array();
+		foreach ( PNCP_Options::allowed_stored() as $range => $row ) {
+			$out[] = array( $row['until'], self::set( array( (string) $range ) ) );
+		}
+		return $out;
 	}
 
 	/**

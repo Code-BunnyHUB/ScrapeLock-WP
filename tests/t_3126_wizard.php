@@ -359,7 +359,7 @@ t( 'P: Restore: back with "restored", shown again', 302 === $code && false !== s
 list( , $body ) = http( $panel, null, $cookies );
 $p   = panel_of( $body );
 $row = preg_match( '#<tr class="pncp-wizard-row[^"]*">(?:(?!</tr>).)*value="rate_limit"(?:(?!</tr>).)*</tr>#s', $p, $rm ) ? $rm[0] : '';
-t( 'P: the restored row says "you chose this" next to the value now', false !== strpos( $row, '<td>30 <span class="pncp-tag pncp-tag--default pncp-wizard-chosen">you chose this</span></td>' ), $row );
+t( 'P: the restored row says "you chose this" next to the value now', false !== strpos( $row, '">30 <span class="pncp-tag pncp-tag--default pncp-wizard-chosen">you chose this</span></td>' ), $row );
 t( 'P: … and it is not ticked', false !== strpos( $row, 'value="rate_limit" id="pncp-wizard-rate_limit">' ), $row );
 $elsewhere = new ReflectionProperty( 'PNCP_Lockdown', 'elsewhere' );
 $elsewhere->setAccessible( true );

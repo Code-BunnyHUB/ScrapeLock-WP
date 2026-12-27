@@ -33,7 +33,9 @@ final class PNCP_Rules_State {
 	/**
 	 * Option (not autoloaded): array{installed:string, format:string, current:string, time:int, seen:int,
 	 * dismissed:string, miss:int, gone:int}. 3.12.6: miss = when a fresh check first found no rules since they
-	 * were last seen, gone = when a second one confirmed it.
+	 * were last seen, gone = when a second one confirmed it. 3.18.0: until = the last day of the Google / Bing
+	 * addresses in the installed Nginx rules (20270124; 0 = none or not known), told = the notice sent for that day
+	 * (14 or 3 days before), hushed = the one dismissed.
 	 */
 	const STATE = 'pncp_rules_state';
 
@@ -75,6 +77,18 @@ final class PNCP_Rules_State {
 	const MISS_WINDOW = 600;
 
 	/**
+	 * 3.18.0: days before the Google / Bing addresses of the Nginx rules expire on which it is told.
+	 */
+	const TELL = array( 3, 14 );
+
+	/**
+	 * 3.18.0: the last day of the addresses that came with a fingerprint in this request (read()).
+	 *
+	 * @var array<string, int>
+	 */
+	private static $until = array();
+
+	/**
 	 * What this request already wrote (observe() is called for each answer of a run).
 	 *
 	 * @var string
@@ -94,7 +108,7 @@ final class PNCP_Rules_State {
 	/**
 	 * The stored state, cleaned.
 	 *
-	 * @return array{installed:string, format:string, current:string, time:int, seen:int, dismissed:string, miss:int, gone:int}
+	 * @return array{installed:string, format:string, current:string, time:int, seen:int, dismissed:string, miss:int, gone:int, until:int, told:int, hushed:int}
 	 */
 	public static function state() {
 		$raw = get_option( self::STATE, array() );
@@ -108,6 +122,9 @@ final class PNCP_Rules_State {
 			'dismissed' => '',
 			'miss'      => 0,
 			'gone'      => 0,
+			'until'     => 0,
+			'told'      => 0,
+			'hushed'    => 0,
 		);
 		foreach ( array( 'installed', 'current', 'dismissed' ) as $key ) {
 			$out[ $key ] = isset( $raw[ $key ] ) && is_string( $raw[ $key ] ) ? (string) preg_replace( '/[^0-9a-f |]/', '', $raw[ $key ] ) : '';
@@ -117,6 +134,9 @@ final class PNCP_Rules_State {
 		$out['seen']   = isset( $raw['seen'] ) ? (int) $raw['seen'] : 0;
 		$out['miss']   = isset( $raw['miss'] ) ? (int) $raw['miss'] : 0;
 		$out['gone']   = isset( $raw['gone'] ) ? (int) $raw['gone'] : 0;
+		foreach ( array( 'until', 'told', 'hushed' ) as $key ) {
+			$out[ $key ] = isset( $raw[ $key ] ) ? (int) $raw[ $key ] : 0;
+		}
 		return $out;
 	}
 
@@ -131,6 +151,152 @@ final class PNCP_Rules_State {
 		} else {
 			update_option( self::STATE, $state, false );
 		}
+	}
+
+	/**
+	 * 3.18.0: a fingerprint as the server reported it, without the last day of the Google / Bing addresses that the
+	 * Nginx rules put in it ("<http>@20270124 <server>"); the day is remembered for record().
+	 *
+	 * @param string $value What the server sent.
+	 * @return string
+	 */
+	public static function read( $value ) {
+		$value = trim( (string) $value );
+		$until = preg_match( '/^([0-9a-f]{12})@([0-9]{8})( [0-9a-f]{12})$/', $value, $m ) ? (int) $m[2] : 0;
+		$value = $until ? $m[1] . $m[3] : $value;
+		if ( 'nginx' === self::format_of( $value ) ) {
+			self::$until[ $value ] = $until;
+		}
+		return $value;
+	}
+
+	/**
+	 * 3.18.0: notes the last day of the addresses in the installed rules; a new day is told again.
+	 *
+	 * @param array<string, mixed> $state State.
+	 * @param int                  $until The day (20270124), 0 = not known.
+	 * @return array<string, mixed>
+	 */
+	private static function with_until( $state, $until ) {
+		if ( (int) $state['until'] !== $until ) {
+			$state['until']  = $until;
+			$state['told']   = 0;
+			$state['hushed'] = 0;
+		}
+		return $state;
+	}
+
+	/**
+	 * 3.18.0: "wp scrapelock rules renew" installed rules whose addresses are good until this day.
+	 *
+	 * @param int $until The day.
+	 */
+	public static function renewed( $until ) {
+		$state = self::with_until( self::state(), (int) $until );
+		self::save( $state );
+	}
+
+	/**
+	 * 3.18.0: days left until the Google / Bing addresses in the installed Nginx rules expire; null when that says
+	 * nothing: no such rules, their day not known, or the check for fake search engines off.
+	 *
+	 * @param int|null $now Time (tests).
+	 * @return int|null 0 = today is the last day, negative = expired.
+	 */
+	public static function days_left( $now = null ) {
+		$state = self::state();
+		$s     = PNCP_Options::get();
+		if ( 'nginx' !== $state['format'] || ! $state['seen'] || $state['gone'] || $state['until'] < 20000101 || empty( $s['enabled'] ) || empty( $s['block_fake_crawlers'] ) ) {
+			return null;
+		}
+		$now = null === $now ? time() : (int) $now;
+		return (int) round( ( self::until_time( $state['until'] ) - (int) strtotime( gmdate( 'Y-m-d', $now ) . ' UTC' ) ) / DAY_IN_SECONDS );
+	}
+
+	/**
+	 * The start of a day like 20270124 (UTC).
+	 *
+	 * @param int $until The day.
+	 * @return int
+	 */
+	private static function until_time( $until ) {
+		return (int) gmmktime( 0, 0, 0, intdiv( $until, 100 ) % 100, $until % 100, intdiv( $until, 10000 ) );
+	}
+
+	/**
+	 * 3.18.0: the day for people ('' = not known).
+	 *
+	 * @return string
+	 */
+	public static function until_text() {
+		$until = self::state()['until'];
+		return $until ? (string) wp_date( get_option( 'date_format' ), self::until_time( $until ), new DateTimeZone( 'UTC' ) ) : '';
+	}
+
+	/**
+	 * 3.18.0: which notice is due: 14 or 3 (also after the last day), 0 = none.
+	 *
+	 * @param int|null $now Time (tests).
+	 * @return int
+	 */
+	public static function expiry_step( $now = null ) {
+		$left = self::days_left( $now );
+		if ( null !== $left ) {
+			foreach ( self::TELL as $days ) {
+				if ( $left <= $days ) {
+					return $days;
+				}
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * 3.18.0: the notice about the expiry: what happens and what to do.
+	 *
+	 * @return string[] [ title, text, what to do ]
+	 */
+	public static function expiry_text() {
+		$left = self::days_left();
+		return array(
+			null !== $left && $left < 0
+				? __( 'The Google and Bing addresses in the Nginx rules have expired', 'scrapelock' )
+				: __( 'The Google and Bing addresses in the Nginx rules expire soon', 'scrapelock' ),
+			sprintf(
+				null !== $left && $left < 0
+					/* translators: %s: date */
+					? __( 'They were valid until %s. Nginx no longer stops fake Googlebots and Bingbots on cached pages. WordPress still checks the pages it serves itself.', 'scrapelock' )
+					/* translators: %s: date */
+					: __( 'They are valid until %s. After that, Nginx no longer stops fake Googlebots and Bingbots on cached pages. WordPress still checks the pages it serves itself.', 'scrapelock' ),
+				self::until_text()
+			),
+			__( 'Copy part 1 again from Server rules and reload Nginx, or run “wp scrapelock rules renew” on the server.', 'scrapelock' ),
+		);
+	}
+
+	/**
+	 * 3.18.0, hourly: sends the notice 14 and 3 days before the addresses expire, once each (ScrapeLock's alerts, where
+	 * a channel is on). The server is asked first: the rules may have been renewed by hand.
+	 *
+	 * @param int|null $now Time (tests).
+	 */
+	public static function expiry_check( $now = null ) {
+		$now  = is_int( $now ) ? $now : null; // The hook passes nothing useful.
+		$step = self::expiry_step( $now );
+		$told = self::state()['told'];
+		if ( ! $step || ( $told && $told <= $step ) ) {
+			return;
+		}
+		PNCP_Rules_Status::nginx( true );
+		$step = self::expiry_step( $now );
+		if ( ! $step ) {
+			return;
+		}
+		$state         = self::state();
+		$state['told'] = $step;
+		self::save( $state );
+		list( $title, $text, $do ) = self::expiry_text();
+		PNCP_Alerts::notify( 'lists', 'rules_expire', $title, array( $text, $do ) );
 	}
 
 	/**
@@ -170,7 +336,7 @@ final class PNCP_Rules_State {
 			return;
 		}
 		$headers = PNCP_Self_Check::headers_of( $response );
-		$value   = isset( $headers[ strtolower( PNCP_Rules::HASH_HEADER ) ] ) ? trim( $headers[ strtolower( PNCP_Rules::HASH_HEADER ) ] ) : '';
+		$value   = isset( $headers[ strtolower( PNCP_Rules::HASH_HEADER ) ] ) ? self::read( $headers[ strtolower( PNCP_Rules::HASH_HEADER ) ] ) : '';
 		self::record( $value );
 	}
 
@@ -200,7 +366,7 @@ final class PNCP_Rules_State {
 			$format = '' !== $state['format'] ? $state['format'] : self::guess_format();
 		}
 		$current = self::current( $format );
-		$key     = $value . '|' . $current;
+		$key     = $value . '|' . $current . '|' . ( isset( self::$until[ $value ] ) ? self::$until[ $value ] : '' );
 		if ( $key === self::$noted ) {
 			return; // Already written in this run.
 		}
@@ -209,6 +375,9 @@ final class PNCP_Rules_State {
 		$state['current'] = $current;
 		$state['time']    = time();
 		if ( '' !== $value ) {
+			if ( isset( self::$until[ $value ] ) ) {
+				$state = self::with_until( $state, self::$until[ $value ] );
+			}
 			$state['installed'] = $value;
 			$state['seen']      = time();
 			$state['miss']      = 0;
@@ -578,6 +747,35 @@ final class PNCP_Rules_State {
 			return;
 		}
 		self::notice_html();
+		self::expiry_notice();
+	}
+
+	/**
+	 * 3.18.0: the notice that the Google / Bing addresses of the Nginx rules expire, until dismissed (14 and 3 days
+	 * before, each on its own). Not while the rules are out of date: that notice asks for the same.
+	 */
+	private static function expiry_notice() {
+		$step   = self::expiry_step();
+		$hushed = self::state()['hushed'];
+		if ( ! $step || ( $hushed && $hushed <= $step ) || ! current_user_can( 'manage_options' ) || self::is_stale() ) {
+			return;
+		}
+		echo '<div class="notice notice-warning pncp-rules-expire"><p><strong>ScrapeLock:</strong> ' . esc_html( implode( ' ', array_slice( self::expiry_text(), 1 ) ) ) . '</p><p>';
+		printf( '<a class="button button-secondary" href="%s">%s</a> ', esc_url( PNCP_Status::settings_url( array( 'tab' => 'rules' ) ) . '#pncp-rules-nginx' ), esc_html__( 'Server rules', 'scrapelock' ) );
+		self::dismiss_form( 'expiry' );
+		echo '</p></div>';
+	}
+
+	/**
+	 * The "Dismiss" button.
+	 *
+	 * @param string $what '' (out of date) or "expiry".
+	 */
+	private static function dismiss_form( $what = '' ) {
+		printf( '<form method="post" action="%s" style="display:inline">', esc_url( admin_url( 'admin-post.php' ) ) );
+		printf( '<input type="hidden" name="action" value="%s"><input type="hidden" name="what" value="%s">', esc_attr( self::DISMISS ), esc_attr( $what ) );
+		wp_nonce_field( self::DISMISS );
+		echo '<button type="submit" class="button-link">' . esc_html__( 'Dismiss', 'scrapelock' ) . '</button></form>';
 	}
 
 	/**
@@ -593,10 +791,8 @@ final class PNCP_Rules_State {
 		}
 		echo '<div class="notice notice-warning pncp-rules-stale"><p><strong>ScrapeLock:</strong> ' . esc_html( self::message() ) . '</p><p>';
 		printf( '<a class="button button-secondary" href="%s">%s</a> ', esc_url( self::diff_url() ), esc_html__( 'See what changed', 'scrapelock' ) );
-		printf( '<form method="post" action="%s" style="display:inline">', esc_url( admin_url( 'admin-post.php' ) ) );
-		printf( '<input type="hidden" name="action" value="%s">', esc_attr( self::DISMISS ) );
-		wp_nonce_field( self::DISMISS );
-		echo '<button type="submit" class="button-link">' . esc_html__( 'Dismiss', 'scrapelock' ) . '</button></form></p></div>';
+		self::dismiss_form();
+		echo '</p></div>';
 	}
 
 	/**
@@ -617,8 +813,12 @@ final class PNCP_Rules_State {
 			wp_die( esc_html__( 'You are not allowed to do this.', 'scrapelock' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::DISMISS );
-		$state              = self::state();
-		$state['dismissed'] = self::pair( $state );
+		$state = self::state();
+		if ( isset( $_POST['what'] ) && 'expiry' === $_POST['what'] ) {
+			$state['hushed'] = self::expiry_step();
+		} else {
+			$state['dismissed'] = self::pair( $state );
+		}
 		self::save( $state );
 		$back = wp_get_referer();
 		wp_safe_redirect( $back ? $back : admin_url() );
@@ -657,11 +857,21 @@ final class PNCP_Rules_State {
 				'actions'     => current_user_can( 'manage_options' ) ? '<p><a class="button" href="' . esc_url( $again ) . '">' . esc_html__( 'Check again', 'scrapelock' ) . '</a></p>' : '',
 			);
 		}
+		if ( ! self::is_stale() && self::expiry_step() ) {
+			list( $title, $text, $do ) = self::expiry_text();
+			$base['badge']['color']    = 'orange';
+			return $base + array(
+				'label'       => $title,
+				'status'      => 'recommended',
+				'description' => '<p>' . esc_html( $text ) . '</p><p>' . esc_html( $do ) . '</p>',
+				'actions'     => current_user_can( 'manage_options' ) ? '<p><a class="button" href="' . esc_url( PNCP_Status::settings_url( array( 'tab' => 'rules' ) ) . '#pncp-rules-nginx' ) . '">' . esc_html__( 'Server rules', 'scrapelock' ) . '</a></p>' : '',
+			);
+		}
 		if ( ! self::is_stale() ) {
 			return $base + array(
 				'label'       => self::in_use() ? __( 'The ScrapeLock server rules are up to date', 'scrapelock' ) : __( 'No ScrapeLock server rules were seen on this server', 'scrapelock' ),
 				'status'      => 'good',
-				'description' => '<p>' . esc_html( self::in_use() ? __( 'The rules on the web server match the current settings.', 'scrapelock' ) : __( 'The server rules are optional: the plugin protects the pages without them.', 'scrapelock' ) ) . '</p>',
+				'description' => '<p>' . esc_html( self::in_use() ? __( 'The rules on the web server match the current settings.', 'scrapelock' ) : __( 'The server rules are optional: the plugin protects the pages without them.', 'scrapelock' ) ) . ( '' !== self::days_text() ? ' ' . esc_html( self::days_text() ) : '' ) . '</p>',
 				'actions'     => '',
 			);
 		}
@@ -672,6 +882,26 @@ final class PNCP_Rules_State {
 			'description' => '<p>' . esc_html( self::message() ) . '</p>' . ( null !== $nginx && PNCP_Rules_Status::worth_telling( $nginx ) ? '<p>' . esc_html( PNCP_Rules_Status::nginx_text( $nginx )['line'] ) . '</p>' : '' ),
 			'actions'     => current_user_can( 'manage_options' ) ? '<p><a class="button" href="' . esc_url( self::diff_url() ) . '">' . esc_html__( 'See what changed', 'scrapelock' ) . '</a></p>' : '',
 		);
+	}
+
+	/**
+	 * 3.18.0: until when the Google / Bing addresses in the installed Nginx rules are good, as a sentence ('' = the
+	 * rules have none).
+	 *
+	 * @return string
+	 */
+	public static function days_text() {
+		$state = self::state();
+		if ( 'nginx' !== $state['format'] || ! $state['seen'] || $state['gone'] ) {
+			return '';
+		}
+		if ( $state['until'] ) {
+			/* translators: %s: date */
+			return sprintf( __( 'The Google and Bing addresses in the Nginx rules are valid until %s.', 'scrapelock' ), self::until_text() );
+		}
+		return PNCP_Rules::until_of( PNCP_Rules::nginx_http() )
+			? __( 'The Google and Bing addresses in the installed Nginx rules have an end date that ScrapeLock cannot see. Copy part 1 again once, and you will get a notice before they expire.', 'scrapelock' )
+			: '';
 	}
 
 	/**

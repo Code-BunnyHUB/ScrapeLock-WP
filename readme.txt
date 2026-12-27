@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.17.0
+Stable tag: 3.18.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,8 @@ ScrapeLock downloads public lists of IP addresses, only for the features that us
 * **OpenAI** bot IP ranges (OAI-SearchBot, ChatGPT-User), to tell the real bots from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://openai.com/searchbot.json and https://openai.com/chatgpt-user.json. Provided by OpenAI: [Terms of use](https://openai.com/policies/terms-of-use/), [Privacy policy](https://openai.com/policies/privacy-policy/).
 * **Perplexity** bot IP ranges (PerplexityBot, Perplexity-User), to tell the real bots from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://www.perplexity.com/perplexitybot.json and https://www.perplexity.com/perplexity-user.json. Provided by Perplexity AI, Inc.: [Terms of service](https://www.perplexity.ai/hub/legal/terms-of-service), [Privacy policy](https://www.perplexity.ai/hub/legal/privacy-policy).
 * **Anthropic** bot IP ranges (Claude-SearchBot, Claude-User), to tell the real bots from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://claude.com/crawling/bots.json (3.10: plus Anthropic's published outbound range 160.79.104.0/21, built in, nothing downloaded). Provided by Anthropic PBC: [Terms of service](https://www.anthropic.com/legal/consumer-terms), [Privacy policy](https://www.anthropic.com/legal/privacy).
+* **DuckDuckGo** DuckAssistBot IP addresses (3.18.0), to tell the real bot from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://duckduckgo.com/duckassistbot.json. Provided by Duck Duck Go, Inc.: [Terms of service](https://duckduckgo.com/terms), [Privacy policy](https://duckduckgo.com/privacy).
+* **Mistral AI** bot IP ranges (MistralAI-User, 3.18.0), to tell the real bot from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://mistral.ai/mistralai-user-ips.json. Provided by Mistral AI: [Terms of service](https://mistral.ai/terms), [Privacy policy](https://mistral.ai/terms#privacy-policy).
 * **DB-IP Lite** country database, to apply the country rules. Downloaded once a month only when "Download the free country database" is on, from https://download.db-ip.com/free/dbip-country-lite-YYYY-MM.csv.gz (the current or the previous month). Lookups happen on your server. Licensed under CC BY 4.0 ("IP Geolocation by DB-IP"). Provided by db-ip.com: [Terms of service](https://db-ip.com/tos.php), [Privacy policy](https://db-ip.com/privacy.php), [License](https://creativecommons.org/licenses/by/4.0/).
 
 The five data center lists below are used only for the "Data center limit" (Bots and limits), a stricter page limit for visitors from cloud servers. Each is downloaded once a day only while protection is enabled and "Data center limit" is above 0 (0 turns the lists off).
@@ -190,6 +192,19 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.18.0 =
+Seven improvements for everyday use. Your settings stay the same.
+
+* "No copy protection on this page" in the block editor and the classic editor, for administrators. It is the same list as "Exceptions" in the settings. Bots stay blocked on the page.
+* "For my site" also reads your log of the last 7 days and suggests what to block, with the bots, the number of requests and the reason. Nothing is ticked for you.
+* New "Did I block a person?" in the Log tab: the blocked addresses in two groups, "Maybe a visitor" and "Surely a bot", with the reasons. "Allow them" lifts the block for 1 hour, 1, 7 or 30 days, and ends by itself.
+* The Google and Bing addresses in the Nginx rules expire: you are told 14 and 3 days before. New command `wp scrapelock rules renew` for cron: it renews them, tests Nginx and puts the old files back if the test fails.
+* New option, off: security headers also on pages that come from a page cache (WP Rocket and others), through the Nginx and Apache rules, only where they are missing.
+* New in the built-in lists: `Dola-SearchBot` and `MyloJobsBot` are blocked with the bots, `fasthttp` with "Also block generic HTTP libraries". Your own list is not touched.
+* "Verify AI search bots" also checks DuckAssistBot and MistralAI-User by address, from the lists of DuckDuckGo and Mistral AI. Until now the name was enough.
+* `wp scrapelock check` says so when the address is the server's own: "This address is exempt. Try from another connection."
+* The file check of Lockdown also watches `.pht` files, which some servers run as PHP.
+
 = 3.17.0 =
 You are told when protection is turned off, and it can be turned off for 1 hour only. Your settings stay the same.
 
@@ -283,6 +298,9 @@ Only fixes, after a full review of the code. Settings kept.
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.18.0 =
+A copy protection switch per page, suggestions from your own log, a list of blocked requests that may have been people, and safer server rules. Your settings stay as they are.
 
 = 3.17.0 =
 An email when someone turns protection off, a reminder after 24 hours, and a "Turn off for 1 hour" button. Your settings stay as they are.

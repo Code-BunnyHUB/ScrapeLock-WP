@@ -95,11 +95,12 @@ $now     = array_keys( PNCP_Options::defaults() );
 $missing = array_values( array_diff( $keys['defaults'], $now ) );
 // 3.12 adds the Traffic keys (PNCP_Options::new_in_3120()), 3.12.5 blur_on_capture_scope (new_in_3125()), 3.12.6
 // block_tech_profilers (new_in_3126()), 3.13.0 block_author_archives and hotlink_originals (new_in_31214()), 3.14.0 the challenge page's
-// three keys (off by default), 3.15.0 four (new_in_3150()); 3.11 itself added none.
-$added   = array_values( array_diff( $now, $keys['defaults'], array_keys( PNCP_Options::new_in_3120() ), array_keys( PNCP_Options::new_in_3125() ), array_keys( PNCP_Options::new_in_3126() ), array_keys( PNCP_Options::new_in_31214() ), array( 'challenge', 'challenge_level', 'challenge_exclude' ), array_keys( PNCP_Options::new_in_3150() ) ) );
+// three keys (off by default), 3.15.0 four (new_in_3150()), 3.18.0 cached_headers (off); 3.11 itself added none.
+$added   = array_values( array_diff( $now, $keys['defaults'], array_keys( PNCP_Options::new_in_3120() ), array_keys( PNCP_Options::new_in_3125() ), array_keys( PNCP_Options::new_in_3126() ), array_keys( PNCP_Options::new_in_31214() ), array( 'challenge', 'challenge_level', 'challenge_exclude' ), array_keys( PNCP_Options::new_in_3150() ), array( 'cached_headers' ) ) );
 t( 'every settings key of 3.10.1 is still in PNCP_Options::defaults() (' . count( $keys['defaults'] ) . ' keys)', ! $missing, implode( ',', $missing ) );
 t( '3.14.0: the challenge page is off by default', 0 === PNCP_Options::defaults()['challenge'] );
-t( 'no new settings key in 3.11, only the 3.12 Traffic keys, the 3.12.5 blur scope, the 3.12.6 profilers switch, the two 3.13.0 switches, the three 3.14.0 challenge keys and the four of 3.15.0 (' . count( $now ) . ' keys)', ! $added, implode( ',', $added ) );
+t( '3.18.0: the headers on cached pages are off by default', 0 === PNCP_Options::defaults()['cached_headers'] );
+t( 'no new settings key in 3.11, only the 3.12 Traffic keys, the 3.12.5 blur scope, the 3.12.6 profilers switch, the two 3.13.0 switches, the three 3.14.0 challenge keys, the four of 3.15.0 and the one of 3.18.0 (' . count( $now ) . ' keys)', ! $added, implode( ',', $added ) );
 $public  = PNCP_Settings_Io::public_keys();
 $missing = array_values( array_diff( array_keys( $export['settings'] ), $public ) );
 t( 'every exported setting of 3.10.1 can still be imported (public_keys())', ! $missing, implode( ',', $missing ) );

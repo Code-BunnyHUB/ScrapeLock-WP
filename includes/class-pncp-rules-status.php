@@ -310,7 +310,7 @@ final class PNCP_Rules_Status {
 		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
 			return '';
 		}
-		$body = trim( (string) wp_remote_retrieve_body( $response ) );
+		$body = PNCP_Rules_State::read( (string) wp_remote_retrieve_body( $response ) );
 		return 'nginx' === PNCP_Rules_State::format_of( $body ) ? $body : '';
 	}
 
@@ -430,7 +430,7 @@ final class PNCP_Rules_Status {
 			$headers = PNCP_Self_Check::headers_of( $result['response'] );
 			$name    = strtolower( PNCP_Rules::HASH_HEADER );
 			return array(
-				'value'   => isset( $headers[ $name ] ) ? trim( $headers[ $name ] ) : '',
+				'value'   => isset( $headers[ $name ] ) ? PNCP_Rules_State::read( $headers[ $name ] ) : '',
 				'via'     => (string) $last['via'],
 				'ip'      => (string) $last['ip'],
 				'reached' => true,

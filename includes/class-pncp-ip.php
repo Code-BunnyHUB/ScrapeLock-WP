@@ -134,6 +134,9 @@ final class PNCP_Ip {
 			'perplexity_user' => array( 'https://www.perplexity.com/perplexity-user.json' ),
 			// Anthropic (Claude-SearchBot, Claude-User), since 2.6.2.
 			'anthropic'       => array( 'https://claude.com/crawling/bots.json' ),
+			// 3.18.0: DuckAssistBot and MistralAI-User were recognized by their name alone.
+			'duckassist'      => array( 'https://duckduckgo.com/duckassistbot.json' ),
+			'mistral_user'    => array( 'https://mistral.ai/mistralai-user-ips.json' ),
 			// Data centers that publish their addresses (since 3.0), for the stricter page limit. AWS: only the
 			// servers (EC2), not CloudFront or the other services. Azure publishes its list at an address that
 			// changes every week, so it is not included.
@@ -509,6 +512,8 @@ final class PNCP_Ip {
 			'perplexity_bot'  => 'Perplexity',
 			'perplexity_user' => 'Perplexity',
 			'anthropic'       => 'Anthropic',
+			'duckassist'      => 'DuckDuckGo',
+			'mistral_user'    => 'Mistral AI',
 			'cloudflare'      => 'Cloudflare',
 		);
 		$owner  = '';

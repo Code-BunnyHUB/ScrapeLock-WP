@@ -1004,7 +1004,7 @@ final class PNCP_Asn {
 			PNCP_Options::parse_list( (string) $s['trusted_proxies'] ),
 			PNCP_Server_Ips::ips()
 		);
-		foreach ( array( 'google', 'bing', 'apple', 'duckduckgo', 'openai_search', 'openai_user', 'perplexity_bot', 'perplexity_user', 'anthropic', 'cloudflare', 'bunny' ) as $list ) {
+		foreach ( array( 'google', 'bing', 'apple', 'duckduckgo', 'openai_search', 'openai_user', 'perplexity_bot', 'perplexity_user', 'anthropic', 'duckassist', 'mistral_user', 'cloudflare', 'bunny' ) as $list ) {
 			$ranges = array_merge( $ranges, PNCP_Ip::list_of( $list ), PNCP_Ip::extra_ranges( $list ) );
 		}
 		$ranges = (array) apply_filters( 'pncp_asn_excluded_ranges', $ranges );

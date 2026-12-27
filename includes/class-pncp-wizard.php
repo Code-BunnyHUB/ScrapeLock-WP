@@ -313,6 +313,7 @@ final class PNCP_Wizard {
 			$add( 'edge_send_blocks', 1, sprintf( __( '%s is connected under “Blocking at the CDN”: temporary blocks could be sent to it, so blocked IPs stop at the CDN, also on cached pages.', 'scrapelock' ), $provider ), self::RISK_MORE, $provider );
 		}
 
+		self::from_log( $s, $add ); // 3.18.0: what the logs of the last 7 days show.
 		self::profilers( $s, $add ); // 3.12.6: technology profilers typed into the bot list.
 		self::sensible( $s, $env, $add ); // 3.12.1: values that suit (almost) every site.
 
@@ -387,6 +388,147 @@ final class PNCP_Wizard {
 			}
 		}
 		return $clean;
+	}
+
+	/**
+	 * 3.18.0: fewer requests than this in 7 days are not worth a proposal.
+	 */
+	const LOG_MIN = 20;
+
+	/**
+	 * 3.18.0: the User-Agents of the last 7 days with their requests: from the traffic statistics where they are on
+	 * (every request), otherwise from the block log (only the requests that were refused or would have been). Kept
+	 * for 5 minutes, at most 300 User-Agents.
+	 *
+	 * @return array{uas: array<string, int>, all: bool, days: int} all: every request was seen, not only the refused ones.
+	 */
+	public static function seen_agents() {
+		$s    = PNCP_Options::stored();
+		$days = min( 7, max( 1, (int) $s['log_retention'] ) );
+		$all  = PNCP_Traffic::enabled() && PNCP_Traffic::ready();
+		$uas  = (array) PNCP_Log::aggregate(
+			'wizard_uas' . ( $all ? '_all' : '' ),
+			$days * 24,
+			static function () use ( $all, $days ) {
+				$out = array();
+				if ( PNCP_Log::ready() ) {
+					global $wpdb;
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Cached by aggregate().
+					$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ua, SUM(hits) AS n FROM %i WHERE created >= %s AND ua <> '' GROUP BY ua ORDER BY n DESC LIMIT 300", PNCP_Log::table(), gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ), ARRAY_A );
+					foreach ( (array) $rows as $row ) {
+						$out[ (string) $row['ua'] ] = (int) $row['n'];
+					}
+				}
+				if ( $all ) {
+					$top = PNCP_Traffic_Query::top(
+						'ua',
+						array(
+							'from' => time() - 7 * DAY_IN_SECONDS,
+							'to'   => time(),
+						),
+						300
+					);
+					foreach ( $top['rows'] as $row ) {
+						$ua         = (string) $row['key'];
+						$out[ $ua ] = max( isset( $out[ $ua ] ) ? $out[ $ua ] : 0, (int) $row['hits'] );
+					}
+				}
+				return $out;
+			}
+		)['value'];
+		return array(
+			'uas'  => $uas,
+			'all'  => $all,
+			'days' => $all ? 7 : $days,
+		);
+	}
+
+	/**
+	 * 3.18.0: which names of a list the logs show, with their requests, most first. Not the ones the site always
+	 * allows, nor the ones it refuses already.
+	 *
+	 * @param array<string, int>   $uas   User-Agent => requests.
+	 * @param string[]             $names Names, matched as in the bot list.
+	 * @param array<string, mixed> $s     Settings.
+	 * @return array<string, int>
+	 */
+	private static function seen_names( $uas, $names, $s ) {
+		$allowed = array();
+		foreach ( PNCP_Options::parse_list( (string) $s['allow_list'] ) as $entry ) {
+			$allowed[] = PNCP_Options::split_allow_entry( $entry )['ua'];
+		}
+		$blocked = empty( $s['block_bots'] ) ? array() : PNCP_Options::blocked_agents( $s );
+		$out     = array();
+		foreach ( $uas as $ua => $hits ) {
+			$ua = strtolower( (string) $ua );
+			if ( PNCP_Bots::ua_in_list( $ua, $allowed ) || PNCP_Bots::ua_in_list( $ua, $blocked ) ) {
+				continue;
+			}
+			foreach ( $names as $name ) {
+				if ( PNCP_Bots::ua_in_list( $ua, array( (string) $name ) ) ) {
+					$label         = trim( ltrim( (string) $name, '=' ), '/ ' );
+					$out[ $label ] = ( isset( $out[ $label ] ) ? $out[ $label ] : 0 ) + (int) $hits;
+					break;
+				}
+			}
+		}
+		arsort( $out );
+		return $out;
+	}
+
+	/**
+	 * 3.18.0: proposals from the logs of the last 7 days: groups of bots that came and are not blocked. Each says which
+	 * ones and how many requests they made. They block more, so none is ticked.
+	 *
+	 * @param array<string, mixed> $s   Settings.
+	 * @param callable             $add The proposals()'s adder.
+	 */
+	private static function from_log( $s, $add ) {
+		$seen = self::seen_agents();
+		if ( ! $seen['uas'] ) {
+			return;
+		}
+		$for    = __( 'Your log', 'scrapelock' );
+		$groups = array(
+			'block_seo_crawlers'   => array( PNCP_Bots::seo_agents(), self::LOG_MIN, __( 'They collect data for SEO tools, which competitors can buy, and bring no visitors. Block them? Not if you use one of these tools for your own site.', 'scrapelock' ) ),
+			'block_tech_profilers' => array( PNCP_Bots::tech_profiler_agents(), self::LOG_MIN, __( 'They list the software your site runs and bring no visitors. Block them?', 'scrapelock' ) ),
+			'block_http_libs'      => array( PNCP_Options::http_library_agents(), 5 * self::LOG_MIN, __( 'These are programs, not browsers. Block them? Not if an app or a service of yours reads the site this way.', 'scrapelock' ) ),
+		);
+		if ( empty( $s['block_bots'] ) ) {
+			// The groups work only together with "Block bots": that one first.
+			$groups = array( 'block_bots' => array( PNCP_Options::blocked_agents( $s ), self::LOG_MIN, __( 'They are AI crawlers, copying tools and other bots of the built-in list. Block them?', 'scrapelock' ) ) );
+		}
+		foreach ( $groups as $key => $group ) {
+			if ( ! empty( $s[ $key ] ) ) {
+				continue;
+			}
+			$names = self::seen_names( $seen['uas'], $group[0], $s );
+			$total = array_sum( $names );
+			if ( $total < $group[1] ) {
+				continue;
+			}
+			$list = array();
+			foreach ( array_slice( $names, 0, 4, true ) as $name => $hits ) {
+				$list[] = $name . ' (' . number_format_i18n( $hits ) . ')';
+			}
+			if ( count( $names ) > 4 ) {
+				/* translators: %s: number of further bots */
+				$list[] = sprintf( __( '%s more', 'scrapelock' ), number_format_i18n( count( $names ) - 4 ) );
+			}
+			$add(
+				$key,
+				1,
+				sprintf(
+					/* translators: 1: number of requests, 2: number of days, 3: bots with their requests, e.g. "SemrushBot (180), MJ12bot (40)" */
+					_n( '%1$s request in the last %2$s day: %3$s.', '%1$s requests in the last %2$s days: %3$s.', $seen['days'], 'scrapelock' ),
+					number_format_i18n( $total ),
+					number_format_i18n( $seen['days'] ),
+					implode( ', ', $list )
+				) . ' ' . $group[2],
+				self::RISK_MORE,
+				$for
+			);
+		}
 	}
 
 	/**
@@ -616,6 +758,15 @@ final class PNCP_Wizard {
 				/* translators: %s: plugin name */
 				$note( $name, sprintf( __( 'You stopped allowing the service bot of %s: its requests are checked like any other bot. Allow it again under “Bots and limits” if the plugin needs it.', 'scrapelock' ), $name ), $bots, $bots_link );
 			}
+		}
+		// 3.18.0: blocked addresses that may be people (counted from the log, at most every 5 minutes), and what the log cannot show.
+		$people = PNCP_People::count();
+		if ( $people > 0 ) {
+			/* translators: %s: number of addresses */
+			$note( __( 'Your log', 'scrapelock' ), sprintf( _n( '%s blocked address may belong to a real visitor.', '%s blocked addresses may belong to real visitors.', $people, 'scrapelock' ), number_format_i18n( $people ) ), PNCP_People::url(), __( 'Did I block a person?', 'scrapelock' ) );
+		}
+		if ( ! PNCP_Traffic::enabled() ) {
+			$note( __( 'Your log', 'scrapelock' ), __( 'The block log holds only refused requests, so bots that were let through are not counted here. Turn on Traffic to see them too.', 'scrapelock' ), PNCP_Status::settings_url( array( 'tab' => 'traffic' ) ), __( 'Traffic', 'scrapelock' ) );
 		}
 		// The pre-cache check is on but not running: the reason the status badges give (PNCP_Status_State).
 		$precheck = PNCP_Status_State::precheck( $s );
@@ -1219,8 +1370,8 @@ final class PNCP_Wizard {
 										?>
 									</td>
 									<?php list( $now_text, $proposed_text ) = self::row_texts( $row ); ?>
-									<td><?php echo esc_html( $now_text ); ?><?php self::render_chosen( $key, $row, $state ); ?></td>
-									<td><?php echo esc_html( $proposed_text ); ?></td>
+									<td data-label="<?php esc_attr_e( 'Now', 'scrapelock' ); ?>"><?php echo esc_html( $now_text ); ?><?php self::render_chosen( $key, $row, $state ); ?></td>
+									<td data-label="<?php esc_attr_e( 'Proposed', 'scrapelock' ); ?>"><?php echo esc_html( $proposed_text ); ?></td>
 									<td><?php echo esc_html( $row['reason'] ); ?></td>
 									<td>
 										<?php
