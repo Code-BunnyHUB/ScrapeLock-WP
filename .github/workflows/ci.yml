@@ -96,7 +96,27 @@ jobs:
         run: |
           php -S 127.0.0.1:8099 -t "$WP_DIR" lib/router.php > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 2
+          # TEMPORARY: where the time of slow pages goes.
+          cat > "$WP_DIR/wp-content/mu-plugins/zz-time.php" <<'PHP'
+          <?php
+          $GLOBALS['zz'] = array(); $GLOBALS['zz0'] = $_SERVER['REQUEST_TIME_FLOAT'];
+          function zz( $n ) { $GLOBALS['zz'][] = $n . '=' . round( microtime( true ) - $GLOBALS['zz0'], 1 ); }
+          zz( 'mu' );
+          foreach ( array( 'plugins_loaded', 'init', 'wp_loaded', 'admin_init', 'current_screen', 'admin_enqueue_scripts', 'admin_notices', 'all_admin_notices', 'admin_footer', 'template_redirect', 'wp_footer' ) as $h ) {
+            add_action( $h, static function () use ( $h ) { zz( $h . '<' ); }, -PHP_INT_MAX );
+            add_action( $h, static function () use ( $h ) { zz( $h . '>' ); }, PHP_INT_MAX );
+          }
+          add_filter( 'pre_http_request', static function ( $p, $a, $u ) { zz( 'HTTP(' . ( false === $p ? 'net' : 'fake' ) . ')' . substr( $u, 0, 90 ) ); return $p; }, PHP_INT_MAX, 3 );
+          add_action( 'http_api_debug', static function () { zz( 'HTTPend' ); } );
+          register_shutdown_function( static function () {
+            $t = microtime( true ) - $GLOBALS['zz0'];
+            if ( $t > 2 ) { file_put_contents( getenv( 'RUNNER_TEMP' ) . '/slow.txt', gmdate( 'H:i:s' ) . ' ' . round( $t, 1 ) . 's ' . PHP_SAPI . ' ' . ( $_SERVER['REQUEST_METHOD'] ?? '' ) . ' ' . ( $_SERVER['REQUEST_URI'] ?? '' ) . ' ' . implode( ' ', array_slice( $GLOBALS['zz'], 0, 40 ) ) . "\n", FILE_APPEND ); }
+          } );
+          PHP
           WP_DIR="$WP_DIR" BASE=http://127.0.0.1:8099 WP_CLI="php $RUNNER_TEMP/wp/vendor/wp-cli/wp-cli/php/boot-fs.php --path=$WP_DIR --allow-root" PART=${{ matrix.part }}/4 ./run-all.sh
+      - name: Slow pages (TEMPORARY)
+        if: always()
+        run: cut -c1-1200 "$RUNNER_TEMP/slow.txt" | tail -120 || true
 
   package:
     name: Plugin zip
