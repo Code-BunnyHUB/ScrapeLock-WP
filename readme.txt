@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.17.0
+Stable tag: 3.18.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -192,6 +192,17 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.18.0 =
+Seven improvements for everyday use. Your settings stay the same.
+
+* "No copy protection on this page" in the block editor and the classic editor, for administrators. It is the same list as "Exceptions" in the settings. Bots stay blocked on the page.
+@@LOG@@
+@@SERVER@@
+* New in the built-in lists: `Dola-SearchBot` and `MyloJobsBot` are blocked with the bots, `fasthttp` with "Also block generic HTTP libraries". Your own list is not touched.
+* "Verify AI search bots" also checks DuckAssistBot and MistralAI-User by address, from the lists of DuckDuckGo and Mistral AI. Until now the name was enough.
+* `wp scrapelock check` says so when the address is the server's own: "This address is exempt. Try from another connection."
+* The file check of Lockdown also watches `.pht` files, which some servers run as PHP.
+
 = 3.17.0 =
 You are told when protection is turned off, and it can be turned off for 1 hour only. Your settings stay the same.
 
@@ -285,6 +296,9 @@ Only fixes, after a full review of the code. Settings kept.
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.18.0 =
+A copy protection switch per page, suggestions from your own log, a list of blocked requests that may have been people, and safer server rules. Your settings stay as they are.
 
 = 3.17.0 =
 An email when someone turns protection off, a reminder after 24 hours, and a "Turn off for 1 hour" button. Your settings stay as they are.
