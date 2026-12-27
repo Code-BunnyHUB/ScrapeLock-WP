@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.18.0
+Stable tag: 3.18.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,12 +46,15 @@ ScrapeLock downloads public lists of IP addresses, only for the features that us
 * **DuckDuckGo** crawler IP addresses (3.10), to recognize the real DuckDuckBot. Downloaded once a day while protection is enabled, from https://duckduckgo.com/duckduckbot.json. Provided by Duck Duck Go, Inc.: [Terms of service](https://duckduckgo.com/terms), [Privacy policy](https://duckduckgo.com/privacy).
 * **Cloudflare** IP ranges, to read the real visitor IP only from Cloudflare. Downloaded once a day only when "Real visitor IP" reads the CF-Connecting-IP or X-Forwarded-For header and "Trust Cloudflare addresses" is on, from https://api.cloudflare.com/client/v4/ips. Provided by Cloudflare, Inc.: [Terms of service](https://www.cloudflare.com/website-terms/), [Privacy policy](https://www.cloudflare.com/privacypolicy/).
 * **Bunny CDN** edge server addresses, to read the real visitor IP and country only from Bunny CDN. Downloaded once a day only when "Trust Bunny CDN addresses" is on and "Real visitor IP" reads the X-Real-IP or X-Forwarded-For header, or country rules are set (3.13.0: also, at most once an hour, when a request comes from a Bunny edge not in the list yet), from https://bunnycdn.com/api/system/edgeserverlist and https://bunnycdn.com/api/system/edgeserverlist/IPv6. Provided by BunnyWay d.o.o. (bunny.net): [Terms of service](https://bunny.net/tos/), [Privacy policy](https://bunny.net/privacy/).
-* **OpenAI** bot IP ranges (OAI-SearchBot, ChatGPT-User), to tell the real bots from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://openai.com/searchbot.json and https://openai.com/chatgpt-user.json. Provided by OpenAI: [Terms of use](https://openai.com/policies/terms-of-use/), [Privacy policy](https://openai.com/policies/privacy-policy/).
-* **Perplexity** bot IP ranges (PerplexityBot, Perplexity-User), to tell the real bots from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://www.perplexity.com/perplexitybot.json and https://www.perplexity.com/perplexity-user.json. Provided by Perplexity AI, Inc.: [Terms of service](https://www.perplexity.ai/hub/legal/terms-of-service), [Privacy policy](https://www.perplexity.ai/hub/legal/privacy-policy).
-* **Anthropic** bot IP ranges (Claude-SearchBot, Claude-User), to tell the real bots from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://claude.com/crawling/bots.json (3.10: plus Anthropic's published outbound range 160.79.104.0/21, built in, nothing downloaded). Provided by Anthropic PBC: [Terms of service](https://www.anthropic.com/legal/consumer-terms), [Privacy policy](https://www.anthropic.com/legal/privacy).
-* **DuckDuckGo** DuckAssistBot IP addresses (3.18.0), to tell the real bot from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://duckduckgo.com/duckassistbot.json. Provided by Duck Duck Go, Inc.: [Terms of service](https://duckduckgo.com/terms), [Privacy policy](https://duckduckgo.com/privacy).
-* **Mistral AI** bot IP ranges (MistralAI-User, 3.18.0), to tell the real bot from fakes. Downloaded once a day only when "Allow AI search engines and assistants" and "Verify AI search bots" are on, from https://mistral.ai/mistralai-user-ips.json. Provided by Mistral AI: [Terms of service](https://mistral.ai/terms), [Privacy policy](https://mistral.ai/terms#privacy-policy).
 * **DB-IP Lite** country database, to apply the country rules. Downloaded once a month only when "Download the free country database" is on, from https://download.db-ip.com/free/dbip-country-lite-YYYY-MM.csv.gz (the current or the previous month). Lookups happen on your server. Licensed under CC BY 4.0 ("IP Geolocation by DB-IP"). Provided by db-ip.com: [Terms of service](https://db-ip.com/tos.php), [Privacy policy](https://db-ip.com/privacy.php), [License](https://creativecommons.org/licenses/by/4.0/).
+
+The lists of AI search bots below are downloaded once a day, only when "Allow AI search engines and assistants" and "Verify AI search bots" are on. They tell the real bots from fakes.
+
+* **OpenAI** bot IP ranges (OAI-SearchBot, ChatGPT-User), from https://openai.com/searchbot.json and https://openai.com/chatgpt-user.json. Provided by OpenAI: [Terms of use](https://openai.com/policies/terms-of-use/), [Privacy policy](https://openai.com/policies/privacy-policy/).
+* **Perplexity** bot IP ranges (PerplexityBot, Perplexity-User), from https://www.perplexity.com/perplexitybot.json and https://www.perplexity.com/perplexity-user.json. Provided by Perplexity AI, Inc.: [Terms of service](https://www.perplexity.ai/hub/legal/terms-of-service), [Privacy policy](https://www.perplexity.ai/hub/legal/privacy-policy).
+* **Anthropic** bot IP ranges (Claude-SearchBot, Claude-User), from https://claude.com/crawling/bots.json (3.10: plus Anthropic's published outbound range 160.79.104.0/21, built in, nothing downloaded). Provided by Anthropic PBC: [Terms of service](https://www.anthropic.com/legal/consumer-terms), [Privacy policy](https://www.anthropic.com/legal/privacy).
+* **DuckDuckGo** DuckAssistBot IP addresses, from https://duckduckgo.com/duckassistbot.json. Provided by Duck Duck Go, Inc.: [Terms of service](https://duckduckgo.com/terms), [Privacy policy](https://duckduckgo.com/privacy).
+* **Mistral AI** bot IP ranges (MistralAI-User), from https://mistral.ai/mistralai-user-ips.json. Provided by Mistral AI: [Terms of service](https://mistral.ai/terms), [Privacy policy](https://mistral.ai/terms#privacy-policy).
 
 The five data center lists below are used only for the "Data center limit" (Bots and limits), a stricter page limit for visitors from cloud servers. Each is downloaded once a day only while protection is enabled and "Data center limit" is above 0 (0 turns the lists off).
 
@@ -192,6 +195,12 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.18.1 =
+The plugin page and one code check. Your settings stay the same.
+
+* The "External services" part of the plugin page is shorter, so that WordPress.org shows it to the end. Every service is still listed.
+* A database query of "Did I block a person?" is marked for Plugin Check. It was safe and works as before.
+
 = 3.18.0 =
 Seven improvements for everyday use. Your settings stay the same.
 
@@ -298,6 +307,9 @@ Only fixes, after a full review of the code. Settings kept.
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.18.1 =
+The plugin page shows all external services to the end. Nothing changes in how the plugin works. Your settings stay as they are.
 
 = 3.18.0 =
 A copy protection switch per page, suggestions from your own log, a list of blocked requests that may have been people, and safer server rules. Your settings stay as they are.

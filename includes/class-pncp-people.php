@@ -260,7 +260,7 @@ final class PNCP_People {
 		list( $min, $max ) = PNCP_Log::codes( 'blocked' );
 		$sure              = implode( ', ', array_fill( 0, count( self::SURE ), '%s' ) );
 		$account           = PNCP_Log::account_column() ? 'MAX(account)' : "''";
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Admin screen, cached by aggregate(); $sure and $in hold only %s placeholders, $account a column.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin screen, cached by aggregate(); $sure and $in hold only %s placeholders, $account a column.
 		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT ip, ua, reason, $account AS account, SUM(hits) AS n, MAX(created) AS last FROM %i WHERE created >= %s AND code >= %d AND code <= %d AND ip <> '' AND ua LIKE %s AND reason NOT IN ($sure) GROUP BY ip, ua, reason ORDER BY last DESC LIMIT 1000", array_merge( array( $table, $since, $min, $max, 'Mozilla/5.0 (%' ), self::SURE ) ), ARRAY_A );
 		foreach ( $rows as $row ) {
 			$key = PNCP_Ip::limit_key( (string) $row['ip'] );
