@@ -1630,14 +1630,27 @@ $pncp_peek = static function ( $minute ) {
 		return self::peek( 'surge', 'site', $minute );
 	} )->bindTo( null, 'PNCP_Bots' )( $minute );
 };
+// A clean start: no count left in this minute by the checks above, and the count not suspended because an earlier
+// write to the database was slow (PNCP_Breaker, 10 minutes: seen on a busy CI machine, where it read 0).
+$pncp_zero = static function ( $minute ) {
+	PNCP_Breaker::reset( 'surge' );
+	$key = ( function ( $minute ) {
+		return self::counter_key( 'surge', 'site', $minute );
+	} )->bindTo( null, 'PNCP_Bots' )( $minute );
+	PNCP_Log::kv_delete( $key );
+	delete_transient( $key );
+	wp_cache_flush();
+};
 settings( array( 'auto_emergency' => 0, 'rate_limit' => 0 ) );
 same_minute();
 $pncp_min = (int) floor( time() / 60 );
+$pncp_zero( $pncp_min );
 req( $url, browser( '192.0.2.230' ) );
 t( 'αυτόματο Emergency κλειστό: καμία μέτρηση (κανένα επιπλέον γράψιμο)', 0 === $pncp_peek( $pncp_min ) );
 settings( array( 'auto_emergency' => 1, 'auto_emergency_min' => 100000 ) );
 same_minute();
 $pncp_min = (int) floor( time() / 60 );
+$pncp_zero( $pncp_min );
 foreach ( array( '192.0.2.231', '192.0.2.232', '192.0.2.233' ) as $pncp_ip ) {
 	req( $url, browser( $pncp_ip, array( 'X-Test-Surge-Exact' => '1' ) ) );
 }

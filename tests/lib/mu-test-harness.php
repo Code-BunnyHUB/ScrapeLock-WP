@@ -25,6 +25,15 @@ if ( isset( $_SERVER['HTTP_X_TEST_SURGE_EXACT'] ) ) {
 			return 1;
 		}
 	);
+	// The count is not suspended when one write is slow (t_3129_breaker checks that part).
+	add_filter(
+		'pncp_breaker_ms',
+		static function ( $ms, $name ) {
+			return 'surge' === $name ? 60000 : $ms;
+		},
+		10,
+		2
+	);
 }
 add_filter(
 	'pncp_reverse_dns',
