@@ -264,7 +264,7 @@ Whatever a visitor sees has already reached their device, so nothing stops a det
 
 ### Check, test and tune
 
-* **Check a request (Log tab):** pick GPTBot, a fake Googlebot, curl, a real browser or your own IP, User-Agent and address, and see whether ScrapeLock would allow, block or limit it, and why. Nothing is counted, logged or blocked; copy-ready curl lines test it for real.
+* **Check a request (Log tab):** pick GPTBot, a fake Googlebot, curl, a real browser or your own IP, User-Agent and address, and see whether ScrapeLock would allow, block or limit it, and why. Nothing is counted, logged or blocked; copy-ready curl lines test it for real. The server's own address and private addresses are exempt from every check, so a test from the server itself always passes: try from another connection (`wp scrapelock check` says so).
 * Staff are exempt while logged in (by default), so the admin bar reminds you: test in a private window.
 * **Site Health** warns about settings that do not work as intended: robots.txt lines that crawlers do not get, private folders readable from the web, text still open through the REST API, feeds or WPGraphQL, another plugin doing the same job. These tests only fetch your own site.
 * Settings that explain themselves: rejected lines are named, unsaved changes flagged, defaults labelled, options that may affect visitors or SEO tagged.
@@ -449,6 +449,20 @@ Inside the site's server { }, at its top level and above the WordPress rewrite: 
 ### How do I check what visitors get with Stealth?
 
 Run `wp scrapelock stealth check` (or `wp scrapelock stealth check <page of the site>`, 3.12.8). It asks for the page as a visitor gets it, through the page cache and the CDN, and prints how many wp-content and wp-includes are left, WP Rocket's minified addresses, the codes of the inner words, the cache headers and up to five addresses that still show a folder name. "words not used" means the server rules have words the pages are not rewritten with yet: run `wp scrapelock stealth test` ("Test again"). "rules" says whether the Stealth rules on the server are current, and "next" what to do: when they are out of date (as after an update that changes them), copy them again or run `wp scrapelock rules install --stealth=<file>`, then `wp scrapelock stealth test`. `wp scrapelock stealth status` shows the same, and whether the address map is in use or waiting for its rules. ScrapeLock now also tests a new address map by itself and uses it as soon as the server serves its rules. For a closer look add define( 'SCRAPELOCK_STEALTH_DEBUG', true ); to wp-config.php (or a number of hours, 1 to 72; the default is 24). Each page then writes one line per stage (Stealth's buffer, the optimization plugin's filter before and after) with counts only: no IP, User-Agent or query string, at most 256 KB, in uploads/scrapelock/ under a name that cannot be guessed. It stops by itself after those hours; `wp scrapelock stealth debug` prints the last lines and `--clear` deletes the log. Remove the line when done.
+
+### The Google and Bing addresses in the Nginx rules expire. Can they renew themselves?
+
+Yes (3.18.0). The Nginx rules carry the official addresses of Google and Bing, to stop fake Googlebots and Bingbots on cached pages, and use them for about four weeks. After that Nginx lets such requests through and WordPress checks the ones that reach it. ScrapeLock tells you 14 and 3 days before: in wp-admin, in Site Health and through your alert channels (Alerts, "Download of … IP lists"). It can tell only for rules copied or installed with 3.18.0 or later.
+
+To renew them automatically, add one line to root's crontab (`crontab -e` as root), with your own paths. This one runs every night at 04:17:
+
+`17 4 * * * /usr/local/bin/wp --allow-root --path=/var/www/html scrapelock rules renew --nginx-http=/etc/nginx/conf.d/scrapelock.conf --nginx-server=/etc/nginx/snippets/scrapelock-site.conf`
+
+It downloads the lists and writes the files only when something changed or fewer than 21 days are left, runs `nginx -t` and reloads Nginx. If the test or the reload fails, every file is put back. If a list cannot be downloaded, the old rules stay. In both cases it prints why and exits with an error, so cron can email you. When there is nothing to do it prints nothing. It also installs what your settings have changed in these files since. While Lockdown keeps the site locked, it renews only the addresses. It runs only from the command line: ScrapeLock never needs root from the web. Name the same files that `rules install` wrote; with `--dry-run` it only shows the difference.
+
+### Do cached pages get the security headers?
+
+Pages from a cache that runs without WordPress (WP Rocket and others) come without the headers of "Security headers" (Vulnerable points). Turn on "Security headers also on pages from a page cache" (Feeds and API tab), then copy or install the Nginx or Apache rules again (3.18.0). The rules add each header only to pages that do not have it. In Nginx, a location with `add_header` lines of its own ignores those of the server { }, so copy the header lines of part 2 into it too. LiteSpeed is not covered. The headers against framing (X-Frame-Options) are not added there, because the server cannot tell the checkout and embed pages that must stay without them.
 
 ### Can WP-CLI install the server rules for me (aaPanel)?
 

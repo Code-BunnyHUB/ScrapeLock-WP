@@ -453,7 +453,7 @@ final class PNCP_Rules {
 	 * @return string
 	 */
 	public static function nginx_fingerprint() {
-		preg_match( '/\$' . preg_quote( self::nv( 'rules' ), '/' ) . ' \{ default "([0-9a-f]+)"; \}/', self::nginx_http(), $http );
+		preg_match( '/\$' . preg_quote( self::nv( 'rules' ), '/' ) . ' \{ default "([0-9a-f]+)(?:@[0-9]{8})?"; \}/', self::nginx_http(), $http );
 		preg_match( '/ ([0-9a-f]+)\\\\n";/', self::nginx_server(), $server );
 		return ( $http[1] ?? '' ) . ' ' . ( $server[1] ?? '' );
 	}
@@ -884,8 +884,9 @@ final class PNCP_Rules {
 		if ( $geo ) {
 			$lines[]                     = '# The official addresses of Google (g) and Bing (b), as ScrapeLock has them today: a Googlebot or Bingbot';
 			$volatile[ count( $lines ) ] = true; // The date.
-			$lines[]                     = '# from another address is refused (only when no proxy passed the request on), until ' . gmdate( 'Y-m-d', time() + ( self::CRAWLER_DAYS - 2 ) * DAY_IN_SECONDS ) . '.';
+			$lines[]                     = '# from another address is refused (only when no proxy passed the request on), until ' . gmdate( 'Y-m-d', self::crawlers_until() ) . '.';
 			$lines[]                     = '# Copy these rules again before then: afterwards they stop refusing, and WordPress decides as before.';
+			$lines[]                     = '# Or let cron do it: wp scrapelock rules renew (see the user guide).';
 			foreach ( $geo as $line ) {
 				$volatile[ count( $lines ) ] = true;
 				$lines[]                     = $line;
@@ -925,9 +926,90 @@ final class PNCP_Rules {
 			$key     = '$' . self::nv( 'limit_key' );
 		}
 		$lines[] = 'limit_req_zone ' . $key . ' zone=' . self::nv( 'pages' ) . ':10m rate=' . $rate . 'r/m;';
-		// Lets the plugin see that this part is installed and matches the current settings.
-		$lines[] = 'map $host $' . self::nv( 'rules' ) . ' { default "' . self::nginx_hash( array_diff_key( $lines, $volatile ) ) . '"; }';
+		$lines = array_merge( $lines, self::nginx_header_maps() ); // 3.18.0.
+		// Lets the plugin see that this part is installed and matches the current settings. 3.18.0: with the last day
+		// of the Google / Bing addresses above ("@20270124"), so the plugin can tell before they expire.
+		$lines[] = 'map $host $' . self::nv( 'rules' ) . ' { default "' . self::nginx_hash( array_diff_key( $lines, $volatile ) ) . ( $geo ? '@' . gmdate( 'Ymd', self::crawlers_until() ) : '' ) . '"; }';
 		return implode( "\n", $lines ) . "\n";
+	}
+
+	/**
+	 * 3.18.0: the last day on which the Google / Bing addresses of the Nginx rules generated now are used.
+	 *
+	 * @return int Time.
+	 */
+	private static function crawlers_until() {
+		return time() + ( self::CRAWLER_DAYS - 2 ) * DAY_IN_SECONDS;
+	}
+
+	/**
+	 * 3.18.0: Nginx rules without what changes by itself (the dates of the Google / Bing addresses), to tell whether
+	 * two texts differ in anything else.
+	 *
+	 * @param string $text      Rules.
+	 * @param bool   $addresses Leave out the addresses too.
+	 * @return string
+	 */
+	public static function without_dates( $text, $addresses = false ) {
+		$text = (string) preg_replace(
+			array(
+				'/^map \$time_iso8601 \$pncp_crawlers_on_.*\R?/m',
+				'/^# from another address is refused \(.*\R?/m',
+				'/^(map \$host \$pncp_rules_\w+ \{ default "[0-9a-f]+)@[0-9]{8}/m',
+			),
+			array( '', '', '$1' ),
+			(string) $text
+		);
+		return $addresses ? (string) preg_replace( '/^geo \$pncp_crawler_ip_\w+ \{\R(?:[ \t].*\R)*\}\R?/m', '', $text ) : $text;
+	}
+
+	/**
+	 * 3.18.0: the last day of the Google / Bing addresses in installed rules.
+	 *
+	 * @param string $text Rules (Nginx part 1).
+	 * @return int The date as a number (20270124), 0 = no such addresses, or rules of before 3.18.0.
+	 */
+	public static function until_of( $text ) {
+		return preg_match( '/^map \$host \$pncp_rules_\w+ \{ default "[0-9a-f]+@([0-9]{8})"/m', (string) $text, $m ) ? (int) $m[1] : 0;
+	}
+
+	/**
+	 * 3.18.0: the headers the server rules add to pages that do not have them ("Security headers also on pages from a
+	 * page cache"): those of the "Security headers" point, while that is on. A value that a configuration file cannot
+	 * hold is left out.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function cached_headers() {
+		$s = PNCP_Options::get();
+		if ( empty( $s['enabled'] ) || empty( $s['cached_headers'] ) || ! PNCP_Hardening::is_applied( 'headers' ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( PNCP_Hardening::header_values() as $name => $value ) {
+			if ( preg_match( '/^[A-Za-z0-9-]+$/', (string) $name ) && preg_match( '/^[\x20-\x7e]+$/', $value ) && ! preg_match( '/[$%"\\\\]/', $value ) ) {
+				$out[ $name ] = $value;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 3.18.0: part 1 of cached_headers(): one map per header, empty (Nginx then sends nothing) when the answer already
+	 * has the header or is not a page.
+	 *
+	 * @return string[]
+	 */
+	private static function nginx_header_maps() {
+		$lines = array();
+		foreach ( self::cached_headers() as $name => $value ) {
+			$var     = str_replace( '-', '_', strtolower( $name ) );
+			$lines[] = 'map "$sent_http_content_type|$sent_http_' . $var . '" $' . self::nv( 'h_' . $var ) . ' { default ""; "~*^text/html[^|]*\|$" "' . $value . '"; }';
+		}
+		if ( $lines ) {
+			array_unshift( $lines, '# The security headers, for pages that come without them (a page cache): used in part 2.' );
+		}
+		return $lines;
 	}
 
 	/**
@@ -1252,6 +1334,16 @@ final class PNCP_Rules {
 		$lines[] = 'if ($http_x_scrapelock_sig) { set $' . self::nv( 'rules_hdr' ) . ' "$' . self::nv( 'rules' ) . ' ' . self::HASH_SLOT . '"; }';
 		$lines[] = 'add_header ' . self::HASH_HEADER . ' $' . self::nv( 'rules_hdr' ) . ' always;';
 		$lines[] = '';
+		$headers = array_keys( self::cached_headers() );
+		if ( $headers ) {
+			$lines[] = '# The security headers on pages from a page cache, only when the answer does not have them yet. A location with';
+			$lines[] = '# add_header lines of its own (often the one for .php files) needs these lines too. If your own configuration';
+			$lines[] = '# adds one of these headers here, below this file, remove one of the two lines: Nginx would send both.';
+			foreach ( $headers as $name ) {
+				$lines[] = 'add_header ' . $name . ' $' . self::nv( 'h_' . str_replace( '-', '_', strtolower( $name ) ) ) . ' always;';
+			}
+			$lines[] = '';
+		}
 		// 3.12.4: the check address answered at server level too. Panels (aaPanel, BT Panel, CloudPanel) often put the
 		// WordPress rewrite at server level (if (!-e $request_filename) { rewrite ... /index.php last; }): it runs
 		// before any location is chosen, and the location = below never sees the request. These lines come first.
@@ -1661,6 +1753,21 @@ final class PNCP_Rules {
 		$lines[] = '# Authorization: Bearer reaches PHP with PHP-FPM / CGI too.';
 		$lines[] = 'RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]';
 		$lines[] = '</IfModule>';
+		$headers = self::cached_headers();
+		if ( $headers ) {
+			// 3.18.0: Apache keeps two sets of headers, "always" and "onsuccess"; PHP's are in either, by how it runs. The
+			// first is noted (setifempty alone looks only in its own set, and the header would go out twice).
+			$lines[] = '# The security headers on pages from a page cache, only when the answer does not have them yet.';
+			$lines[] = '<IfModule mod_headers.c>';
+			$lines[] = '<IfModule !LiteSpeed>';
+			foreach ( $headers as $name => $value ) {
+				$note    = 'pncp_h_' . str_replace( '-', '_', strtolower( $name ) );
+				$lines[] = 'Header always note ' . $name . ' ' . $note;
+				$lines[] = 'Header onsuccess setifempty ' . $name . ' "' . $value . '" "expr=-z %{note:' . $note . '} && %{CONTENT_TYPE} =~ m#^text/html#i"';
+			}
+			$lines[] = '</IfModule>';
+			$lines[] = '</IfModule>';
+		}
 		// 3.12.3: the fingerprint of these rules, only in the answers to the site's own signed requests (mod_headers).
 		$hashed  = array_diff_key( $lines, $volatile );
 		$lines[] = '# The fingerprint of these rules, sent only to ScrapeLock\'s own requests: the plugin sees which rules are installed.';

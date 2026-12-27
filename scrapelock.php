@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       ScrapeLock – Content & AI Bot Protection
  * Description:       Protects your content: makes copying text and images harder, hides the text in the REST API, GraphQL and RSS, blocks scrapers, AI bots and fake Googlebots, temporarily blocks persistent IPs, protects XML feeds with a token and adds an optional watermark. Lockdown freezes every change to the site until it is unlocked with an authenticator app. Forms, cart, checkout and search engines are not affected.
- * Version:           3.17.0
+ * Version:           3.18.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            CodeBunny
@@ -19,7 +19,7 @@ if ( defined( 'PNCP_VERSION' ) ) {
 	return;
 }
 
-define( 'PNCP_VERSION', '3.17.0' );
+define( 'PNCP_VERSION', '3.18.0' );
 define( 'PNCP_FILE', __FILE__ );
 define( 'PNCP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PNCP_URL', plugin_dir_url( __FILE__ ) );
@@ -91,6 +91,7 @@ if ( $pncp_backend ) {
 	PNCP_Breaker_Status::init(); // 3.12.9: the circuit breaker's notice, "Resume counting" and hourly tidy-up.
 	PNCP_Report::init(); // 3.14.0 report: the weekly or monthly report (email, Report tab), never on a visitor's request.
 	PNCP_Review::init(); // 3.14.0 review: the review request on ScrapeLock's page (admin only), hourly tracking.
+	PNCP_People::init(); // 3.18.0: "Did I block a person?" (Log tab), its background lookups.
 	PNCP_Hub::init(); // 3.14.0 hub: ScrapeLock Sites (its page, its 15-minute refresh, wp scrapelock hub).
 	PNCP_Compat_Wordfence::init(); // 3.14.0 wordfence: the "Wordfence detected" card, its Site Health test, the sign-in limits handed over.
 } else {
@@ -114,7 +115,7 @@ add_action( 'rest_api_init', array( 'PNCP_Hub', 'rest' ) );
 add_filter(
 	'pncp_lockdown_protected_options',
 	static function ( $names ) {
-		return array_merge( (array) $names, array( 'pncp_hub_site', 'pncp_hub_sites', 'pncp_paycrawl', 'pncp_paycrawl_tokens', 'pncp_webbotauth', 'pncp_alerts', 'pncp_alerts_secrets', 'pncp_dc_asn_settings', 'pncp_report', 'pncp_copyfind', 'pncp_copyfind_key', 'pncp_wordfence', 'pncp_bunny_shield' ) );
+		return array_merge( (array) $names, array( 'pncp_hub_site', 'pncp_hub_sites', 'pncp_paycrawl', 'pncp_paycrawl_tokens', 'pncp_webbotauth', 'pncp_alerts', 'pncp_alerts_secrets', 'pncp_dc_asn_settings', 'pncp_report', 'pncp_copyfind', 'pncp_copyfind_key', 'pncp_wordfence', 'pncp_bunny_shield', 'pncp_allowed' ) ); // 3.18.0: pncp_allowed.
 	}
 );
 if ( function_exists( 'wp_register_ability' ) ) {
@@ -161,6 +162,10 @@ PNCP_Webbotauth::init(); // 3.14.0 webbotauth: signed AI agents (Web Bot Auth), 
 add_action( 'save_post', array( 'PNCP_Copyfind', 'on_save' ), 20, 2 );
 add_action( 'pncp_copyfind_scan', array( 'PNCP_Copyfind', 'cron' ) );
 $pncp_backend ? PNCP_Alerts::init() : PNCP_Lazy::alerts(); // 3.14.0 alerts: email, Telegram, Slack and webhook alerts (off until a channel is turned on).
+add_action( 'rest_api_init', array( 'PNCP_Editor', 'register_field' ) ); // 3.18.0: "No copy protection on this page" in the editor.
+if ( is_admin() ) {
+	PNCP_Editor::init();
+}
 PNCP_Asn::init(); // 3.14.0 asn: hosting providers' networks (ASN lists) as data centers (off until turned on).
 unset( $pncp_backend );
 // 3.11: the translations shipped in languages/ (Greek). WordPress 6.7+ finds them through "Domain Path" on its own
@@ -285,6 +290,8 @@ function pncp_deactivate_site() {
 	wp_unschedule_hook( 'pncp_copyfind_scan' ); // 3.14.0 copyfind: the weekly search.
 	wp_unschedule_hook( PNCP_Asn::CRON ); // 3.14.0 asn: the weekly download of the providers' networks.
 	// 3.14.0 review fix: the alerts' events here too: PNCP_Alerts::on_deactivate() returns early while locked.
+	wp_unschedule_hook( 'pncp_people_dns' ); // 3.18.0: "Did I block a person?".
+	wp_unschedule_hook( 'pncp_people_expire' );
 	wp_unschedule_hook( 'pncp_off_tick' ); // 3.17.0: the reminder and the end of "off for 1 hour".
 	wp_unschedule_hook( 'pncp_alerts_tick' );
 	wp_unschedule_hook( 'pncp_alerts_send' );
@@ -1076,6 +1083,10 @@ add_action( 'update_option_' . PNCP_OPTION, array( 'PNCP_Rules', 'settings_saved
 add_action( 'update_option_' . PNCP_OPTION, array( 'PNCP_Rules_State', 'settings_changed' ), 20 );
 // The first-week "Monitor only" of a new install ends on its own: hourly, and on the next wp-admin page load.
 add_action( PNCP_Log::CRON, array( 'PNCP_Options', 'end_monitor_trial' ) );
+// 3.18.0: the Google / Bing addresses in the Nginx rules expire; the "Security headers" point is part of the rules.
+add_action( PNCP_Log::CRON, array( 'PNCP_Rules_State', 'expiry_check' ), 10, 0 );
+add_action( 'update_option_pncp_hardening', array( 'PNCP_Rules_State', 'settings_changed' ), 20, 0 );
+add_action( 'add_option_pncp_hardening', array( 'PNCP_Rules_State', 'settings_changed' ), 20, 0 );
 add_action( 'admin_init', array( 'PNCP_Options', 'end_monitor_trial' ) );
 // Settings are first read before the translations load: they are read again afterwards.
 add_action( 'after_setup_theme', array( 'PNCP_Options', 'flush' ), 0 );

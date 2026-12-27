@@ -57,6 +57,9 @@ final class PNCP_Cli {
 		if ( $check_format && isset( $assoc['format'] ) && ! in_array( (string) $assoc['format'], array( 'table', 'text' ), true ) ) {
 			return;
 		}
+		if ( $check_format && array( 'scrapelock', 'rules', 'renew' ) === array_slice( (array) WP_CLI::get_runner()->arguments, 0, 3 ) ) {
+			return; // 3.18.0: for root's cron: it prints nothing when there is nothing to do.
+		}
 		$owner = self::site_owner();
 		if ( null === $owner || 0 === $owner['uid'] ) {
 			return;
@@ -511,6 +514,7 @@ final class PNCP_Cli {
 	 *
 	 * ## EXAMPLES
 	 *
+	 *     # The server's own address and private addresses are exempt: use the address of another connection.
 	 *     wp scrapelock check --ip=203.0.113.5 --ua="python-requests/2.31"
 	 *     wp scrapelock check --ip=66.249.66.1 --ua="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 	 *     wp scrapelock check --ip=198.51.100.7 --ua="Mozilla/5.0 (Windows NT 10.0) Firefox/128.0" --browser --address=/feed/
@@ -569,6 +573,10 @@ final class PNCP_Cli {
 				__( 'Allowed: %s', 'scrapelock' ),
 				isset( $why[ $result['pass'] ] ) ? $why[ $result['pass'] ] : __( 'another rule lets it through', 'scrapelock' )
 			);
+			// 3.18.0: an address nobody is refused from says nothing about a visitor: read as "the bot is not blocked".
+			if ( 'local' === $result['pass'] ) {
+				$verdict .= '. ' . __( 'This address is exempt. Try from another connection.', 'scrapelock' );
+			}
 		}
 		$items = array(
 			array( __( 'IP', 'scrapelock' ), $ip ),
@@ -620,6 +628,7 @@ final class PNCP_Cli {
 			'private_url'   => __( 'a private URL with a valid token', 'scrapelock' ),
 			'local'         => __( 'the server itself or a private network address', 'scrapelock' ),
 			'allow_ip'      => __( 'in “Always allowed IPs”', 'scrapelock' ),
+			'allow_time'    => __( 'allowed for a time under “Did I block a person?”', 'scrapelock' ), // 3.18.0.
 			'filter'        => __( 'let through by the pncp_skip_guard filter', 'scrapelock' ),
 			'search_engine' => __( 'a verified search engine (never blocked or limited)', 'scrapelock' ),
 			'ai_search'     => __( 'a verified AI search bot (never blocked or limited)', 'scrapelock' ),
@@ -1325,10 +1334,16 @@ final class PNCP_Cli {
 	 * Nginx files must end in .conf, Apache files be .htaccess or end in .conf, a symlink must point into its own
 	 * folder. An unchanged file is skipped. Only from WP-CLI; never while the site is locked.
 	 *
+	 * "renew" (3.18.0) is for cron. The Google and Bing addresses in the Nginx rules expire after about four weeks:
+	 * it downloads the lists, and when something changed or the end date is near it installs the rules into the files
+	 * named, in the same way. It asks nothing and prints nothing when there is nothing to do. When a list cannot be
+	 * downloaded, or the test or the reload fails, the old rules stay and it exits with an error. On a locked site it
+	 * renews only the addresses.
+	 *
 	 * ## OPTIONS
 	 *
 	 * [<action>]
-	 * : status (default), show or install.
+	 * : status (default), show, install or renew.
 	 *
 	 * [--part=<part>]
 	 * : For show: nginx-http, nginx-server, stealth-nginx, stealth-apache or apache.
@@ -1374,6 +1389,7 @@ final class PNCP_Cli {
 	 *     wp scrapelock rules install --nginx-http=/etc/nginx/conf.d/scrapelock.conf --nginx-server=/etc/nginx/snippets/scrapelock-site.conf --dry-run
 	 *     wp scrapelock rules install --nginx-http=/www/server/panel/vhost/nginx/0.scrapelock-example_com.conf --nginx-server=/www/server/panel/vhost/nginx/extension/example.com/scrapelock.conf --stealth=/www/server/panel/vhost/nginx/extension/example.com/z-scrapelock-stealth.conf --yes
 	 *     wp scrapelock rules install --apache=/var/www/html/.htaccess
+	 *     wp scrapelock rules renew --nginx-http=/etc/nginx/conf.d/scrapelock.conf --nginx-server=/etc/nginx/snippets/scrapelock-site.conf
 	 *
 	 * @param string[]              $args       Arguments.
 	 * @param array<string, string> $assoc_args Options.

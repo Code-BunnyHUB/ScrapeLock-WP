@@ -17,6 +17,9 @@ second argument: only the settings that start with these names). `M=settings-ui 
 "On the page". `./cli.sh s4 < commands.txt` runs WP-CLI commands and prints their exit codes. `settings-helper.php` goes into the
 test site's mu-plugins only.
 
+`nginx.sh [version] new`: only the 3.18.0 part (headers on cached pages, `rules renew`). `apache.sh <folder>`: the same headers in a
+real Apache with mod_php and with PHP-FPM; the folder is a WordPress on SQLite with the plugin active (it is copied).
+
 `off.sh [s1]`: protection off for 1 hour, in a browser, and what a bot gets before, during and after the hour.
 
 `trap.sh [s1] [people|programs]`: the bot trap on https, in three browsers and with 15 crawlers. It needs `$SL_WORK/crawl` with a Python venv `v` (scrapy, beautifulsoup4, requests, lxml), `npm i linkinator instant.page flying-pages`, and `httrack` on the host.

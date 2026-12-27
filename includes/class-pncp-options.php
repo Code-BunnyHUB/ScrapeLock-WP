@@ -141,6 +141,7 @@ final class PNCP_Options {
 			'block_user_enum',
 			'block_author_archives', // 3.13.0.
 			'hotlink_originals', // 3.13.0.
+			'cached_headers', // 3.18.0.
 			'early_mode',
 			'feed_source_link',
 			'content_signal',
@@ -274,7 +275,7 @@ final class PNCP_Options {
 		return array(
 			'general' => array( 'enabled', 'scope_posts', 'scope_pages', 'scope_home', 'scope_products', 'skip_woo_pages', 'excluded_ids', 'block_selection', 'block_context_menu', 'block_shortcuts', 'block_devtools', 'block_image_drag', 'block_text_drag', 'copy_contacts', 'copy_selectors', 'blur_on_capture', 'blur_on_capture_when', 'blur_on_capture_scope', 'copy_mode', 'attribution_min_chars', 'print_mode', 'exempt_cap', 'show_message', 'message', 'block_framing', 'tdm_reservation', 'tdm_policy_url', 'user_mark', 'user_mark_show', 'user_mark_guests', 'user_mark_opacity', 'text_trace', 'rate_limit_account', 'shared_alert', 'shared_ips', 'shared_logout' ),
 			'bots'    => array( 'monitor_mode', 'block_bots', 'block_empty_ua', 'block_fake_crawlers', 'require_browser_headers', 'block_headless', 'trap_enabled', 'probe_ban', 'block_http_libs', 'block_archivers', 'block_seo_crawlers', 'block_tech_profilers', 'block_ip_host', 'ipv6_wide', 'bot_list', 'allow_list', 'allow_ips', 'allow_ai_search', 'verify_ai_bots', 'robots_ai_block', 'content_signal', 'block_ips', 'block_referrers', 'block_user_enum', 'block_author_archives', 'rate_limit', 'rate_limit_search', 'rate_limit_rest', 'rate_limit_404', 'rate_limit_sitemap', 'human_check', 'rate_limit_unverified', 'challenge', 'challenge_level', 'challenge_exclude', 'geo_db', 'countries_block', 'countries_strict', 'rate_limit_country', 'rate_limit_datacenter', 'rate_limit_cart', 'rate_limit_coupon', 'reputation', 'rate_limit_lowrep', 'rate_limit_apionly', 'crowdsec_mode', 'crowdsec_url', 'crowdsec_key', 'crowdsec_action', 'rate_limit_crowdsec', 'ban_strikes', 'ban_minutes', 'syslog_bans', 'auto_emergency', 'auto_emergency_mode', 'auto_emergency_min', 'early_mode', 'precheck', 'ip_header', 'trust_cloudflare', 'trust_bunny', 'trust_any_proxy', 'trusted_proxies', 'cdn_secret', 'cdn_only', 'login_limit', 'login_max', 'login_window', 'login_ban_minutes', 'login_user_max', 'login_user_minutes', 'login_user_email', 'login_generic_errors', 'login_slug', 'bunny_import', 'bunny_all_lines', 'bunny_flood_4xx', 'bunny_strikes', 'bunny_rate', 'bunny_login_allow' ),
-			'content' => array( 'rest_hide_content', 'hide_rest_discovery', 'graphql_hide_content', 'feed_mode', 'feed_source_link', 'list_excerpts', 'private_paths', 'private_ips', 'disable_pingback', 'hide_versions', 'hide_fingerprint', 'block_upload_php', 'hotlink_originals' ),
+			'content' => array( 'rest_hide_content', 'hide_rest_discovery', 'graphql_hide_content', 'feed_mode', 'feed_source_link', 'list_excerpts', 'private_paths', 'private_ips', 'disable_pingback', 'hide_versions', 'hide_fingerprint', 'block_upload_php', 'hotlink_originals', 'cached_headers' ),
 			'images'  => array( 'watermark_enabled', 'watermark_full', 'watermark_products', 'watermark_image_id', 'watermark_opacity', 'watermark_size', 'watermark_position', 'watermark_min_width' ),
 			// Log tab: how long the log is kept, and the addresses that count as "Pages" in it (until 3.3 on the
 			// Bots and limits tab, same keys).
@@ -381,7 +382,7 @@ final class PNCP_Options {
 	public static function http_library_agents() {
 		return (array) apply_filters(
 			'pncp_http_library_agents',
-			array( 'curl/', 'Wget/', 'python-requests', 'python-urllib', 'aiohttp', 'httpx', 'Go-http-client', 'node-fetch', 'axios/', '=node', 'undici', 'okhttp', 'Dart/', 'Java/', 'Java-http-client', 'Apache-HttpClient', 'GuzzleHttp', 'libwww-perl', 'HTTP-Tiny', '=Ruby', 'Faraday v', 'Bun/', 'Deno/', 'PowerShell/' )
+			array( 'curl/', 'Wget/', 'python-requests', 'python-urllib', 'aiohttp', 'httpx', 'Go-http-client', 'fasthttp', 'node-fetch', 'axios/', '=node', 'undici', 'okhttp', 'Dart/', 'Java/', 'Java-http-client', 'Apache-HttpClient', 'GuzzleHttp', 'libwww-perl', 'HTTP-Tiny', '=Ruby', 'Faraday v', 'Bun/', 'Deno/', 'PowerShell/' )
 		);
 	}
 
@@ -802,6 +803,9 @@ final class PNCP_Options {
 			// 3.13.0: the hotlink rules also refuse a full-size original (no -300x200 size in its name) requested
 			// without a Referer (Nginx, Apache). Off: a person who opens an image link from an app sends none.
 			'hotlink_originals'       => 0,
+			// 3.18.0: the server rules add the headers of the "Security headers" point to pages WordPress did not serve
+			// (a page cache). Off, so rules that are already installed stay current.
+			'cached_headers'          => 0,
 			// Starts Emergency Mode on its own during an attack (PNCP_Surge). Existing sites: off.
 			'auto_emergency'          => 1,
 			'auto_emergency_min'      => 300,
@@ -1292,6 +1296,50 @@ final class PNCP_Options {
 	}
 
 	/**
+	 * 3.18.0: the option with the addresses allowed for a time ("Did I block a person?", PNCP_People): address or IPv6
+	 * network => array{until: int, at: int}. Autoloaded.
+	 */
+	const ALLOWED = 'pncp_allowed';
+
+	/**
+	 * 3.18.0: the addresses allowed for a time, as stored. Read from the autoloaded options, so that a site that
+	 * never allowed one makes no query for it.
+	 *
+	 * @return array<string, array{until: int, at: int}>
+	 */
+	public static function allowed_stored() {
+		$all = wp_load_alloptions();
+		$raw = isset( $all[ self::ALLOWED ] ) ? maybe_unserialize( $all[ self::ALLOWED ] ) : array();
+		$out = array();
+		foreach ( is_array( $raw ) ? $raw : array() as $range => $row ) {
+			if ( is_array( $row ) && isset( $row['until'] ) ) {
+				$out[ (string) $range ] = array(
+					'until' => (int) $row['until'],
+					'at'    => isset( $row['at'] ) ? (int) $row['at'] : 0,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 3.18.0: is the address allowed for a time, now? (An entry whose time is up counts for nothing, also before it is
+	 * deleted.)
+	 *
+	 * @param string $ip IP.
+	 * @return bool
+	 */
+	public static function allowed_for_now( $ip ) {
+		$now = time();
+		foreach ( self::allowed_stored() as $range => $row ) {
+			if ( $row['until'] > $now && PNCP_Ip::in_any( $ip, array( (string) $range ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * 3.14.3: an IPv6 network written as PNCP_Ip::limit_key() writes it (2001:db8:1:2::/64), which is how a
 	 * temporary block of an IPv6 address is stored and listed; '' for anything else.
 	 *
@@ -1339,7 +1387,7 @@ final class PNCP_Options {
 		if ( '' !== PNCP_Ip::official_owner( $base ) || self::crawler_fallback_ip( $base ) ) {
 			return 'official';
 		}
-		foreach ( array( 'google', 'bing', 'apple', 'duckduckgo', 'openai_search', 'openai_user', 'perplexity_bot', 'perplexity_user', 'anthropic', 'cloudflare', 'bunny' ) as $list ) {
+		foreach ( array( 'google', 'bing', 'apple', 'duckduckgo', 'openai_search', 'openai_user', 'perplexity_bot', 'perplexity_user', 'anthropic', 'duckassist', 'mistral_user', 'cloudflare', 'bunny' ) as $list ) {
 			if ( $touches( PNCP_Ip::list_of( $list ) ) ) {
 				return 'official';
 			}

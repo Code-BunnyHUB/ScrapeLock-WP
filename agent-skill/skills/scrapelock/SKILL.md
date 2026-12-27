@@ -56,7 +56,7 @@ wp scrapelock settings set allow_ai_search 1   # after the user's yes
 wp scrapelock settings get verify_ai_bots      # 1 = AI search bots are checked against their official IP lists
 ```
 
-With both `allow_ai_search` and `verify_ai_bots` on, the plugin downloads the public IP lists of OpenAI, Perplexity and Anthropic once a day. Say so when asking.
+With both `allow_ai_search` and `verify_ai_bots` on, the plugin downloads the public IP lists of OpenAI, Perplexity, Anthropic, DuckDuckGo and Mistral once a day. Say so when asking.
 
 **"Is it working?"** `check` tells what ScrapeLock would answer, without counting, logging or blocking anything:
 
@@ -67,7 +67,7 @@ wp scrapelock check --ip=66.249.66.1 --ua="Mozilla/5.0 (compatible; Googlebot/2.
 wp scrapelock check --ip=198.51.100.7 --ua="Mozilla/5.0 (Windows NT 10.0) Firefox/128.0" --browser
 ```
 
-Expected: the AI training bot and the fake Googlebot are refused; the real Googlebot address and the normal visitor are allowed. Report each result in plain words.
+Expected: the AI training bot and the fake Googlebot are refused; the real Googlebot address and the normal visitor are allowed. Report each result in plain words. If the verdict says "This address is exempt. Try from another connection.", the IP is the server's own or a private one: it says nothing about a visitor, so use another address.
 
 **"What has it blocked?"**
 

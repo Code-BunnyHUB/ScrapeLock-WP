@@ -676,6 +676,12 @@ final class PNCP_Precheck_Runtime {
 		if ( $reliable && self::in_any( $ip, $c['allow'] ) ) {
 			return null;
 		}
+		// 3.18.0: allowed for a time ("Did I block a person?"), until its end.
+		foreach ( $reliable && ! empty( $c['allow_time'] ) ? (array) $c['allow_time'] : array() as $entry ) {
+			if ( (int) $entry[0] > $now && self::in_any( $ip, (array) $entry[1] ) ) {
+				return null;
+			}
+		}
 		// A CDN address means "Real visitor IP" is not set: then one decision would hit many visitors at once.
 		// 3.4: not without the CDN shared secret, when one is set: such a request came through someone else's
 		// account at the CDN, and is limited like any other address.
