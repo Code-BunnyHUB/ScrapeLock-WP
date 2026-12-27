@@ -1370,8 +1370,8 @@ final class PNCP_Wizard {
 										?>
 									</td>
 									<?php list( $now_text, $proposed_text ) = self::row_texts( $row ); ?>
-									<td><?php echo esc_html( $now_text ); ?><?php self::render_chosen( $key, $row, $state ); ?></td>
-									<td><?php echo esc_html( $proposed_text ); ?></td>
+									<td data-label="<?php esc_attr_e( 'Now', 'scrapelock' ); ?>"><?php echo esc_html( $now_text ); ?><?php self::render_chosen( $key, $row, $state ); ?></td>
+									<td data-label="<?php esc_attr_e( 'Proposed', 'scrapelock' ); ?>"><?php echo esc_html( $proposed_text ); ?></td>
 									<td><?php echo esc_html( $row['reason'] ); ?></td>
 									<td>
 										<?php

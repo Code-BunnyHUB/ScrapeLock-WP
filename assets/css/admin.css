@@ -3024,6 +3024,11 @@ fieldset + .pncp-field {
 		border-bottom: 0;
 	}
 
+	.pncp-admin .pncp-wizard-table td[data-label]::before {
+		content: attr(data-label) ": ";
+		font-weight: 600;
+	}
+
 	.pncp-people-table tr,
 	.pncp-admin .pncp-wizard-table tr {
 		padding: 8px 0;
