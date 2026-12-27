@@ -1076,6 +1076,10 @@ add_action( 'update_option_' . PNCP_OPTION, array( 'PNCP_Rules', 'settings_saved
 add_action( 'update_option_' . PNCP_OPTION, array( 'PNCP_Rules_State', 'settings_changed' ), 20 );
 // The first-week "Monitor only" of a new install ends on its own: hourly, and on the next wp-admin page load.
 add_action( PNCP_Log::CRON, array( 'PNCP_Options', 'end_monitor_trial' ) );
+// 3.18.0: the Google / Bing addresses in the Nginx rules expire; the "Security headers" point is part of the rules.
+add_action( PNCP_Log::CRON, array( 'PNCP_Rules_State', 'expiry_check' ), 10, 0 );
+add_action( 'update_option_pncp_hardening', array( 'PNCP_Rules_State', 'settings_changed' ), 20, 0 );
+add_action( 'add_option_pncp_hardening', array( 'PNCP_Rules_State', 'settings_changed' ), 20, 0 );
 add_action( 'admin_init', array( 'PNCP_Options', 'end_monitor_trial' ) );
 // Settings are first read before the translations load: they are read again afterwards.
 add_action( 'after_setup_theme', array( 'PNCP_Options', 'flush' ), 0 );

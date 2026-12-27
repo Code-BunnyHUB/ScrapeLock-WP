@@ -2290,6 +2290,15 @@ final class PNCP_Admin {
 				<?php self::checkbox( $s, 'hotlink_originals', __( 'Image hotlinking: refuse full-size originals requested without a Referer', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Nginx and Apache rules only. Image sizes (-300x200) still load without one.', 'scrapelock' ), __( 'The hotlink rules (“Server rules” tab) let an image through when the request has no Referer, because a person who opens an image link from an app or an email sends none. Scrapers that download the full-size originals send none either. With this on, a full-size original (an image in uploads without a size such as -300x200 in its name) needs a Referer of your site or of an allowed platform; the smaller sizes WordPress makes still load without one. Pages of your site send a Referer, so they are not affected, but a direct link to an original in an email or a chat will get a 403. Nginx and Apache only (not the Cloudflare rule); copy the updated rules after changing it.', 'scrapelock' ) ) ); ?>
 			</td>
 		</tr>
+		<tr>
+			<th scope="row"><?php esc_html_e( 'Security headers', 'scrapelock' ); ?></th>
+			<td>
+				<?php self::checkbox( $s, 'cached_headers', __( 'Security headers also on pages from a page cache', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Nginx and Apache rules only. Added only where they are missing.', 'scrapelock' ), __( 'When a page comes from a cache (WP Rocket and others), WordPress does not run, so the headers of “Security headers” (Vulnerable points tab) are missing. With this on, the rules of the “Server rules” tab add the same headers to pages that do not have them. After you turn it on, copy the rules to your server again.', 'scrapelock' ) ) ); ?>
+				<?php if ( ! empty( $s['cached_headers'] ) && ! PNCP_Hardening::is_applied( 'headers' ) ) : ?>
+					<p class="pncp-inline-warning"><?php esc_html_e( 'This does nothing yet: turn on “Security headers” in the Vulnerable points tab too.', 'scrapelock' ); ?></p>
+				<?php endif; ?>
+			</td>
+		</tr>
 		<?php
 		self::form_close();
 		self::render_public_routes();

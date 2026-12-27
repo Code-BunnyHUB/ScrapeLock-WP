@@ -7,7 +7,7 @@
  * configuration.
  *
  * Only from WP-CLI (cli_only()). The stored credentials (Bunny API key, Cloudflare token) are used, never printed.
- * "rules install" writes only the files named on the command line: <file>.new, a diff, <file>.old while the new
+ * "rules install" (3.18.0: and "rules renew", the same for cron) writes only the files named on the command line: <file>.new, a diff, <file>.old while the new
  * one is tested, the test command (nginx -t), the reload, and every file back from its .old when the test or the
  * reload fails. This is the only class that runs commands of the system: the defaults are built here from the
  * program's full path with escapeshellarg(); the only command text from outside are --test-cmd and --reload-cmd,
@@ -98,7 +98,11 @@ final class PNCP_Cli_Server {
 			self::install( $assoc_args );
 			return;
 		}
-		WP_CLI::error( __( 'Unknown action. Use: show, status or install.', 'scrapelock' ) );
+		if ( 'renew' === $action ) {
+			self::renew( $assoc_args );
+			return;
+		}
+		WP_CLI::error( __( 'Unknown action. Use: show, status, install or renew.', 'scrapelock' ) );
 	}
 
 	/**
@@ -155,14 +159,14 @@ final class PNCP_Cli_Server {
 			sleep( PNCP_Rules_State::RECHECK_GAP + 1 );
 			$st = $check();
 		}
-		$names  = array(
+		$names = array(
 			'current' => 'current',
 			'stale'   => 'out_of_date',
 			'missing' => 'not_found',
 			'error'   => 'error',
 		);
-		$state  = PNCP_Rules_State::state();
-		$via    = $st['via'];
+		$state = PNCP_Rules_State::state();
+		$via   = $st['via'];
 		if ( 'origin' === $via && '' !== $st['ip'] ) {
 			$via .= ' ' . $st['ip'];
 		}
@@ -180,6 +184,10 @@ final class PNCP_Cli_Server {
 			'current'   => PNCP_Rules_State::current( $server ),
 			'message'   => trim( $text['line'] . ' ' . $text['more'] ),
 		);
+		// 3.18.0: the last day of the Google / Bing addresses in the installed Nginx rules, when it is known.
+		if ( 'nginx' === $server && $state['until'] ) {
+			$out['addresses_until'] = (string) preg_replace( '/^(\d{4})(\d\d)(\d\d)$/', '$1-$2-$3', (string) $state['until'] );
+		}
 		// 3.12.6: the Stealth rules' own status (PNCP_Stealth_Status, a fresh check), while Stealth is turned on:
 		// state (current, stale, unmarked, missing, error), the installed and the current fingerprint.
 		if ( ! empty( PNCP_Stealth::settings()['stealth_enabled'] ) ) {
@@ -396,10 +404,10 @@ final class PNCP_Cli_Server {
 				$flat[] = array( '+', $line, $x, $y++ );
 			}
 		}
-		$out  = '--- ' . $label . "\n+++ " . $label . ".new\n";
-		$n    = count( $flat );
-		$i    = 0;
-		$ctx  = 3;
+		$out = '--- ' . $label . "\n+++ " . $label . ".new\n";
+		$n   = count( $flat );
+		$i   = 0;
+		$ctx = 3;
 		while ( $i < $n ) {
 			if ( ' ' === $flat[ $i ][0] ) {
 				++$i;
@@ -578,7 +586,7 @@ final class PNCP_Cli_Server {
 	 * @return array{0:int, 1:string}
 	 */
 	private static function http_test() {
-		$r = wp_remote_get(
+		$r    = wp_remote_get(
 			add_query_arg( 'pncp_rules', time(), home_url( '/' ) ),
 			array(
 				'timeout'     => 10,
@@ -614,12 +622,70 @@ final class PNCP_Cli_Server {
 	}
 
 	/**
-	 * Wp scrapelock rules install.
+	 * 3.18.0: days left on the Google / Bing addresses below which "rules renew" writes them again although they are
+	 * the same. More than a week above the first notice (PNCP_Rules_State::TELL), so a weekly cron is enough.
+	 */
+	const RENEW_DAYS = 21;
+
+	/**
+	 * 3.18.0: wp scrapelock rules renew: for cron. Downloads the lists of Google and Bing, then installs the rules into
+	 * the files named, as "rules install" does (test, reload, every file back on failure), only when something in them
+	 * changed or their end date is near. Prints nothing when there is nothing to do.
 	 *
 	 * @param array<string, string> $assoc_args Options.
 	 */
-	private static function install( $assoc_args ) {
-		if ( PNCP_Lockdown::is_locked() ) {
+	private static function renew( $assoc_args ) {
+		if ( ! isset( $assoc_args['nginx-http'] ) || isset( $assoc_args['apache'] ) || isset( $assoc_args['stealth-apache'] ) ) {
+			WP_CLI::error( __( 'Name the file of Nginx part 1: --nginx-http=<file> [--nginx-server=<file>] [--stealth=<file>]. The Apache rules have no addresses that expire.', 'scrapelock' ) );
+		}
+		$s = PNCP_Options::get();
+		if ( ! empty( $s['enabled'] ) && ! empty( $s['block_fake_crawlers'] ) ) {
+			$got    = PNCP_Ip::refresh_lists( array( 'google', 'bing' ) );
+			$failed = array_keys(
+				array_filter(
+					array(
+						'Google' => empty( $got['google'] ),
+						'Bing'   => empty( $got['bing'] ),
+					)
+				)
+			);
+			if ( $failed ) {
+				/* translators: %s: Google, Bing */
+				WP_CLI::error( sprintf( __( 'The addresses of %s could not be downloaded. The installed rules stay as they are; run this again later.', 'scrapelock' ), implode( ', ', $failed ) ) );
+			}
+		}
+		self::install( $assoc_args, true );
+	}
+
+	/**
+	 * 3.18.0: is a file due for "rules renew"?
+	 *
+	 * @param string   $old The installed file.
+	 * @param string   $new The file as it would be.
+	 * @param int|null $now Time (tests).
+	 * @return bool
+	 */
+	public static function renew_due( $old, $new, $now = null ) {
+		if ( PNCP_Rules::without_dates( $old ) !== PNCP_Rules::without_dates( $new ) ) {
+			return true;
+		}
+		if ( ! PNCP_Rules::until_of( $new ) ) {
+			return false;
+		}
+		$until = PNCP_Rules::until_of( $old );
+		$now   = null === $now ? time() : (int) $now;
+		return $until < (int) gmdate( 'Ymd', $now + self::RENEW_DAYS * DAY_IN_SECONDS );
+	}
+
+	/**
+	 * Wp scrapelock rules install (3.18.0: and renew).
+	 *
+	 * @param array<string, string> $assoc_args Options.
+	 * @param bool                  $renew      For cron: only what is due, no question, one line at the end.
+	 */
+	private static function install( $assoc_args, $renew = false ) {
+		$locked = PNCP_Lockdown::is_locked();
+		if ( $locked && ! $renew ) {
 			WP_CLI::error( __( 'The site is locked: nothing is installed until it is unlocked (with the authenticator app).', 'scrapelock' ) );
 		}
 		$dry   = ! empty( $assoc_args['dry-run'] );
@@ -683,6 +749,14 @@ final class PNCP_Cli_Server {
 				}
 				$new = $f['htaccess'] || 1 < count( $f['parts'] ) ? self::file_text( $part, $text, $new, $f['htaccess'] ) : $text;
 			}
+			if ( $renew && ! self::renew_due( $old, $new ) ) {
+				continue;
+			}
+			if ( $locked && PNCP_Rules::without_dates( $old, true ) !== PNCP_Rules::without_dates( $new, true ) ) {
+				// 3.18.0: a locked site keeps its rules, but the addresses in them would expire: only those are renewed.
+				/* translators: %s: path */
+				WP_CLI::error( sprintf( __( 'The site is locked, and more than the Google and Bing addresses would change in %s: nothing was changed. Unlock the site and run this again.', 'scrapelock' ), $f['path'] ) );
+			}
 			if ( $new === $old ) {
 				/* translators: %s: path */
 				WP_CLI::log( sprintf( __( 'Unchanged, skipped: %s', 'scrapelock' ), $f['path'] ) );
@@ -699,11 +773,16 @@ final class PNCP_Cli_Server {
 					return strlen( $text ) >= 6;
 				}
 			);
-			WP_CLI::log( str_replace( $hide, '[secret]', $diff ) );
+			if ( ! $renew || $dry ) {
+				WP_CLI::log( str_replace( $hide, '[secret]', $diff ) );
+			}
 			$f['new']     = $new;
 			$f['holds']   = '' !== $secret && ( false !== strpos( $new, $secret ) || false !== strpos( $new, $in_map ) );
 			$f['existed'] = is_file( $real );
 			$changed[]    = $f;
+		}
+		if ( ! $changed && $renew ) {
+			return; // Cron: nothing to say.
 		}
 		if ( ! $changed ) {
 			WP_CLI::success( __( 'The installed files are already the current rules: nothing to do.', 'scrapelock' ) );
@@ -714,7 +793,7 @@ final class PNCP_Cli_Server {
 			WP_CLI::success( __( 'Dry run: nothing was changed.', 'scrapelock' ) );
 			return;
 		}
-		if ( empty( $assoc_args['yes'] ) ) {
+		if ( ! $renew && empty( $assoc_args['yes'] ) ) {
 			/* translators: %d: number of files */
 			WP_CLI::confirm( sprintf( _n( 'Install this %d file, test the configuration and reload?', 'Install these %d files, test the configuration and reload?', count( $changed ), 'scrapelock' ), count( $changed ) ) );
 		}
@@ -808,7 +887,7 @@ final class PNCP_Cli_Server {
 			/* translators: %s: what failed */
 			WP_CLI::error( sprintf( __( '%s failed: every file was put back as it was.', 'scrapelock' ), $what ) );
 		};
-		$reloads = array();
+		$reloads  = array();
 		foreach ( $servers as $server => $htaccess ) {
 			// 3.12.8: a configuration read only at a reload needs a test and a reload command (install_commands()).
 			$plan = self::install_commands( $server, $htaccess, $assoc_args, self::commands( $server, $htaccess ) );
@@ -820,6 +899,10 @@ final class PNCP_Cli_Server {
 			if ( 0 !== $rc ) {
 				/* translators: %s: command */
 				$fail( sprintf( __( 'The test (%s)', 'scrapelock' ), '' === $test ? 'HTTP' : $test ), $output );
+			}
+			if ( $renew ) {
+				$reloads[ $server ] = $plan;
+				continue;
 			}
 			/* translators: %s: command */
 			WP_CLI::log( sprintf( __( 'Test passed: %s', 'scrapelock' ), '' === $test ? 'HTTP' : $test ) );
@@ -840,13 +923,30 @@ final class PNCP_Cli_Server {
 				$fail( sprintf( __( 'The reload (%s)', 'scrapelock' ), $reload ), $output );
 			}
 			$reloaded[] = $reload;
-			/* translators: %s: command */
-			WP_CLI::log( sprintf( __( 'Reloaded: %s', 'scrapelock' ), $reload ) );
+			if ( ! $renew ) {
+				/* translators: %s: command */
+				WP_CLI::log( sprintf( __( 'Reloaded: %s', 'scrapelock' ), $reload ) );
+			}
 		}
 		foreach ( $done as $f ) {
 			if ( $f['existed'] ) {
 				wp_delete_file( $f['real'] . '.old' );
 			}
+		}
+		$until = 0;
+		foreach ( $done as $f ) {
+			$until = max( $until, in_array( 'nginx-http', $f['parts'], true ) ? PNCP_Rules::until_of( $f['new'] ) : 0 );
+		}
+		if ( $until ) {
+			PNCP_Rules_State::renewed( $until );
+		}
+		if ( $renew ) {
+			$text = $until ? ' ' . PNCP_Rules_State::days_text() : '';
+			/* translators: %d: number of files */
+			WP_CLI::success( sprintf( _n( '%d file renewed.', '%d files renewed.', count( $done ), 'scrapelock' ), count( $done ) ) . $text );
+			sleep( 1 ); // The workers of the reloaded server.
+			self::status( 'nginx' ); // Notes what the server has now.
+			return;
 		}
 		/* translators: %d: number of files */
 		WP_CLI::success( sprintf( _n( '%d file installed.', '%d files installed.', count( $done ), 'scrapelock' ), count( $done ) ) );
@@ -1168,9 +1268,9 @@ final class PNCP_Cli_Server {
 				$out['notes'][] = __( 'nginx was not found on PATH: give --nginx-conf=<file> or --cache-dir=<dir>, or set SCRAPELOCK_FASTCGI_CACHE_PATH.', 'scrapelock' );
 				return $out;
 			}
-			$source        = 'nginx -T';
+			$source         = 'nginx -T';
 			list( , $dump ) = self::run( escapeshellarg( $bin ) . ' -T' );
-			$files         = PNCP_Fastcgi_Cache::dump_files( $dump );
+			$files          = PNCP_Fastcgi_Cache::dump_files( $dump );
 			if ( 1 === count( $files ) && isset( $files[''] ) ) {
 				/* translators: %s: output of nginx -T */
 				$out['notes'][] = sprintf( __( 'nginx -T printed no configuration (run WP-CLI as root?): %s', 'scrapelock' ), substr( trim( $dump ), 0, 300 ) );
@@ -1336,7 +1436,7 @@ final class PNCP_Cli_Server {
 			sort( $out );
 			return $out;
 		};
-		$a = $norm( explode( ',', $value ) );
+		$a    = $norm( explode( ',', $value ) );
 		return array() !== $a && $norm( wp_list_pluck( $found, 'path' ) ) === $a;
 	}
 

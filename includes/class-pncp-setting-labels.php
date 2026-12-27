@@ -65,6 +65,7 @@ final class PNCP_Setting_Labels {
 			'block_user_enum'         => __( 'Hide usernames from visitors', 'scrapelock' ),
 			'block_author_archives'   => __( 'Hide the author archives too (/author/name/)', 'scrapelock' ),
 			'hotlink_originals'       => __( 'Image hotlinking: refuse full-size originals requested without a Referer', 'scrapelock' ),
+			'cached_headers'          => __( 'Security headers also on pages from a page cache', 'scrapelock' ),
 			'blur_on_capture'         => __( 'Blur the page when Print Screen or a screenshot shortcut is pressed', 'scrapelock' ),
 			'blur_on_capture_when'    => __( 'When the blur comes', 'scrapelock' ),
 			'copy_contacts'           => __( 'Phones, emails and addresses can always be copied', 'scrapelock' ),
