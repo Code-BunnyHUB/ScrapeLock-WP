@@ -414,7 +414,7 @@ req( array( 'REMOTE_ADDR' => '185.93.1.10', 'HTTP_X_REAL_IP' => '203.0.113.20', 
 t( '5: a listed edge without the secret: X-Real-IP read, unreliable (as since 3.4.3)', '203.0.113.20' === PNCP_Ip::client_ip() && ! PNCP_Ip::reliable() );
 req( array( 'REMOTE_ADDR' => '45.159.10.20', 'HTTP_X_REAL_IP' => '203.0.113.20', 'HTTP_VIA' => '1.1 BunnyCDN-DE1-777', 'HTTP_CDN_SERVERID' => '777' ) );
 $ip = PNCP_Ip::client_ip();
-t( '5: an edge not in the list yet: its own address, unreliable, seen as an unlisted edge', '45.159.10.20' === $ip && ! PNCP_Ip::reliable() && PNCP_Ip::from_unlisted_edge() );
+t( '5: an edge not in the list yet: its own address, unreliable', '45.159.10.20' === $ip && ! PNCP_Ip::reliable() );
 t( '5: …so no strike and no trust for the forged X-Real-IP', false === PNCP_Log::strike( $ip, 'rate' ) && ! PNCP_Ip::is_trusted_proxy( '45.159.10.20', PNCP_Options::get(), 'x_real_ip' ) );
 settings( array( 'allow_ips' => "45.159.10.20\n203.0.113.20" ) );
 req( array( 'REMOTE_ADDR' => '45.159.10.20', 'HTTP_X_REAL_IP' => '203.0.113.20', 'HTTP_VIA' => '1.1 BunnyCDN' ) );
@@ -422,9 +422,9 @@ $allowed = PNCP_Ip::reliable() && PNCP_Ip::in_any( PNCP_Ip::client_ip(), PNCP_Op
 t( '5: a forged mark from an address on the always-allowed list does not unlock it (unreliable)', ! $allowed );
 settings( array( 'allow_ips' => '' ) );
 req( array( 'REMOTE_ADDR' => '45.159.10.20', 'HTTP_X_REAL_IP' => '203.0.113.20' ) );
-t( '5: the same address without the marks: a normal visitor (reliable, the header not read)', '45.159.10.20' === PNCP_Ip::client_ip() && PNCP_Ip::reliable() && ! PNCP_Ip::from_unlisted_edge() );
+t( '5: the same address without the marks: a normal visitor (reliable, the header not read)', '45.159.10.20' === PNCP_Ip::client_ip() && PNCP_Ip::reliable() );
 req( array( 'REMOTE_ADDR' => '203.0.113.20', 'HTTP_X_REAL_IP' => '203.0.113.20', 'HTTP_X_FORWARDED_FOR' => '203.0.113.20, 185.93.1.10', 'HTTP_VIA' => '1.1 BunnyCDN' ) );
-t( '5: a server that put the visitor in REMOTE_ADDR itself (Nginx real_ip): Bunny\'s marks change nothing, reliable', '203.0.113.20' === PNCP_Ip::client_ip() && PNCP_Ip::reliable() && ! PNCP_Ip::from_unlisted_edge() );
+t( '5: a server that put the visitor in REMOTE_ADDR itself (Nginx real_ip): Bunny\'s marks change nothing, reliable', '203.0.113.20' === PNCP_Ip::client_ip() && PNCP_Ip::reliable() );
 wp_clear_scheduled_hook( PNCP_Ip::BUNNY_REFRESH );
 PNCP_Log::cache_delete( 'pncp_bunny_edges_try' );
 $first  = PNCP_Ip::schedule_bunny_refresh();

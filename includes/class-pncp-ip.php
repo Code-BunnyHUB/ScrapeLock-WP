@@ -66,14 +66,6 @@ final class PNCP_Ip {
 	private static $no_visitor_ip = false;
 
 	/**
-	 * 3.13.0: REMOTE_ADDR carries Bunny's marks (CDN-ServerId, Via: BunnyCDN) but is not in the edge list (a new
-	 * edge server, before the daily download): see unlisted_bunny_edge().
-	 *
-	 * @var bool
-	 */
-	private static $unlisted_edge = false;
-
-	/**
 	 * Per-request cache of the lists.
 	 *
 	 * @var array<string, string[]>
@@ -1010,17 +1002,6 @@ final class PNCP_Ip {
 	}
 
 	/**
-	 * 3.13.0: did this request come from an address with Bunny's marks that is not in the edge list (see
-	 * client_ip())?
-	 *
-	 * @return bool
-	 */
-	public static function from_unlisted_edge() {
-		self::client_ip();
-		return self::$unlisted_edge;
-	}
-
-	/**
 	 * 3.13.0: asks for Bunny's edge list to be downloaded again, at most once an hour, at the end of the request.
 	 */
 	private static function queue_bunny_refresh() {
@@ -1265,10 +1246,8 @@ final class PNCP_Ip {
 		// is unreliable: still counted for the limits, but it earns no violation, no ban and no block at the CDN, and
 		// unlocks nothing (the always-allowed or private URL IPs). The marks alone never make an address trusted.
 		// The edge list is downloaded again soon (at most once an hour).
-		self::$unlisted_edge = false;
 		if ( self::$reliable && $ip === $remote && self::unlisted_bunny_edge( $remote, $s ) ) {
 			self::$reliable      = false;
-			self::$unlisted_edge = true;
 			self::queue_bunny_refresh();
 		}
 
@@ -1417,7 +1396,6 @@ final class PNCP_Ip {
 		self::$reliable      = true;
 		self::$hops          = array();
 		self::$no_visitor_ip = false;
-		self::$unlisted_edge = false;
 		self::$lists         = array();
 		self::$bunny         = null;
 		self::$owners        = array();

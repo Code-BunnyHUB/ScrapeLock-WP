@@ -1299,27 +1299,6 @@ final class PNCP_Seal {
 	}
 
 	/**
-	 * A value as PHP code, on one line: text, numbers, true/false and lists of them.
-	 *
-	 * @param mixed $value Value.
-	 * @return string
-	 */
-	public static function php_value( $value ) {
-		if ( ! is_array( $value ) ) {
-			return var_export( is_scalar( $value ) ? $value : null, true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- Writes a value as PHP code (quotes escaped).
-		}
-		if ( ! $value ) {
-			return 'array()';
-		}
-		$list  = array_keys( $value ) === range( 0, count( $value ) - 1 );
-		$items = array();
-		foreach ( $value as $key => $item ) {
-			$items[] = ( $list ? '' : self::php_value( $key ) . ' => ' ) . self::php_value( $item );
-		}
-		return 'array( ' . implode( ', ', $items ) . ' )';
-	}
-
-	/**
 	 * The values the guard keeps (active plugins, theme), from the genuine snapshot of this lock. Empty without
 	 * one (missing, changed, or from an older lock), and on multisite, where the guard keeps the values per site
 	 * instead (guard_payload()).
@@ -2807,15 +2786,6 @@ final class PNCP_Seal {
 	 */
 	public static function config_off() {
 		self::$config_off = true;
-	}
-
-	/**
-	 * Is SCRAPELOCK_LOCKED defined in wp-config.php at all (valid or not)?
-	 *
-	 * @return bool
-	 */
-	public static function config_defined() {
-		return defined( self::CONFIG );
 	}
 
 	/**

@@ -31,11 +31,6 @@ final class PNCP_Traffic_Alerts {
 	const OPTION = 'pncp_traffic_alerts';
 
 	/**
-	 * The kinds of alert.
-	 */
-	const TYPES = array( '5xx', '404', 'ua', 'stopped' );
-
-	/**
 	 * Cache key of the dashboard widget's line.
 	 */
 	const WIDGET_CACHE = 'pncp_tr_widget';
