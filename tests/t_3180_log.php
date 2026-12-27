@@ -221,7 +221,7 @@ $asked = 0;
 ob_start();
 PNCP_People::render();
 $html = ob_get_clean();
-t( 'the screen asks no DNS server: it schedules the lookups', 0 === $asked && wp_next_scheduled( PNCP_People::DNS_CRON ) && false !== strpos( $html, 'being looked up in the background' ) );
+t( 'the screen asks no DNS server: it schedules the lookups', 0 === $asked && wp_next_scheduled( PNCP_People::DNS_CRON ) && false !== strpos( $html, 'still being looked up' ) );
 t( 'a masked address cannot be allowed, and the screen says so', false !== strpos( $html, 'Only part of this address is stored' ) && false === strpos( $html, 'name="ip" value="198.51.100.0"' ) );
 $names = array( '198.51.100.20' => 'ppp-20.dsl.example.gr', '198.51.100.24' => 'vps-24.cloud<b>.example.net' );
 do_action( PNCP_People::DNS_CRON );

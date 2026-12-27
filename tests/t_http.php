@@ -1656,7 +1656,7 @@ foreach ( array( '192.0.2.231', '192.0.2.232', '192.0.2.233' ) as $pncp_ip ) {
 }
 req( $url, browser( '192.0.2.234', array( 'Cookie' => login_cookie( test_user( 'pncp_editor', 'editor' ) ), 'X-Test-Surge-Exact' => '1' ) ) );
 wp_cache_flush();
-t( 'αυτόματο Emergency: 3 σελίδες από 3 IP μετρώνται για όλο το site, όχι το προσωπικό', 3 === $pncp_peek( $pncp_min ), (string) $pncp_peek( $pncp_min ) );
+t( 'αυτόματο Emergency: 3 σελίδες από 3 IP μετρώνται για όλο το site, όχι το προσωπικό', 3 === $pncp_peek( $pncp_min ), 'count ' . $pncp_peek( $pncp_min ) . ', next minute ' . $pncp_peek( $pncp_min + 1 ) . ', now ' . gmdate( 'H:i:s' ) . ', suspended ' . wp_json_encode( PNCP_Breaker::states() ) );
 settings( array( 'auto_emergency' => 0 ) );
 t( 'αυτόματο Emergency: νέα εγκατάσταση ανοιχτό, υπάρχον site κλειστό', 1 === PNCP_Options::defaults()['auto_emergency'] && 0 === PNCP_Options::new_in_300()['auto_emergency'] );
 
