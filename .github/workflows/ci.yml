@@ -94,7 +94,8 @@ jobs:
       - name: Basic tests (run-all.sh)
         working-directory: tests
         run: |
-          php -S 127.0.0.1:8099 -t "$WP_DIR" lib/router.php > "$RUNNER_TEMP/server.log" 2>&1 &
+          # Four workers: with one, WP-Cron asking the site itself waits for its own request to time out, and so does the test.
+          PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8099 -t "$WP_DIR" lib/router.php > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 2
           # TEMPORARY: where the time of slow pages goes.
           cat > "$WP_DIR/wp-content/mu-plugins/zz-time.php" <<'PHP'

@@ -401,7 +401,7 @@ foreach ( array( 'apcu', 'redis', 'files' ) as $mode ) {
 	$php_log = (string) @file_get_contents( "$tmp/logs/php-$mode.log" );
 	// Not the ones of the SQLite drop-in (wp-content/db.php): two first requests that add the same new row at once.
 	$php_log = implode( "\n", preg_grep( '#PHP .*/wp-content/db\.php on line#', explode( "\n", $php_log ), PREG_GREP_INVERT ) );
-	t( "$mode: no PHP warning, notice or error", ! preg_match( '/PHP (Warning|Notice|Deprecated|Fatal)/', $php_log ), substr( $php_log, 0, 400 ) );
+	t( "$mode: no PHP warning, notice or error", ! preg_match( '/PHP (Warning|Notice|Deprecated|Fatal).*/', $php_log, $m ), $m ? substr( $m[0], 0, 600 ) : '' );
 	stop_stack( $stack );
 	$procs = array();
 }
