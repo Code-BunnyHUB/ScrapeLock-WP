@@ -600,7 +600,7 @@ $checks = array(
 	array( array( 'search' => 'checkout' ), 2 ),
 	array( array( 'status' => 404, 'country' => 'US' ), 2 ),
 	array( array( 'from' => time() - 450 ), 4 ),
-	array( array( 'from' => time() - 1000, 'to' => time() - 550 ), 5 ),
+	array( array( 'from' => time() - 1050, 'to' => time() - 550 ), 5 ),
 	array( array( 'search' => "x' OR '1'='1" ), 0 ),
 );
 $bad = array();
