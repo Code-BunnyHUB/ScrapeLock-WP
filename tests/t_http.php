@@ -149,7 +149,7 @@ t( 'browser: το script της προστασίας είναι το πρώτο 
 t( 'browser: data-cfasync=false (Rocket Loader) και στα δύο inline scripts (3.4.0)', (bool) preg_match( '/<script[^>]*data-cfasync="false"[^>]*id="pncp-protect-js-before"/', $head ) && (bool) preg_match( '/<script[^>]*data-cfasync="false"[^>]*id="pncp-protect-js-after"/', $head ) );
 t( 'browser: παγίδα στη σελίδα με aria-hidden', false !== strpos( $body, PNCP_Bots::trap_path() ) && false !== strpos( $body, 'aria-hidden="true"' ) );
 // 3.14.1: και inline, γιατί οι βελτιστοποιητές που αφαιρούν «αχρησιμοποίητο» CSS μπορεί να σβήσουν τον κανόνα του <head>.
-t( 'browser: η παγίδα κρύβεται με CSS στο <head> και με inline style (3.14.1)', false !== strpos( $head, '.pncp-hp{position:absolute' ) && (bool) preg_match( '/<a [^>]*style="position:absolute!important;left:-10000px!important;[^"]*"[^>]*class="pncp-hp"/', $body ) );
+t( 'browser: η παγίδα κρύβεται με CSS στο <head>, με hidden και με inline style (3.16.0)', false !== strpos( $head, '.pncp-hp{display:none!important}' ) && (bool) preg_match( '/<div class="pncp-hp" hidden [^>]*style="display:none!important"/', $body ) );
 t( 'browser: τίποτα στο αρχείο', array() === log_reasons(), implode( ',', log_reasons() ) );
 
 /* ---------- Bots ---------- */
@@ -387,13 +387,13 @@ t( 'παγίδα από prefetch: χωρίς αποκλεισμό', ! PNCP_Log::
 list( $code ) = req( $trap, browser( '203.0.113.31', array( 'Sec-Fetch-Site' => 'same-origin', 'Sec-Fetch-Dest' => 'document' ) ) );
 wp_cache_flush(); PNCP_Log::reset_cache(); // Οι αποκλεισμοί είναι option με autoload: το CLI κρατά ό,τι διάβασε.
 t( 'παγίδα από headless browser στο site: αποκλεισμός', PNCP_Log::is_banned( '203.0.113.31' ) );
-list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome' ) );
+list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome', 'Accept' => 'text/html', 'Accept-Language' => 'el' ) );
 wp_cache_flush(); PNCP_Log::reset_cache();
 t( 'παγίδα από «browser» χωρίς Sec-Fetch (παλιό Safari;): όχι αποκλεισμός την πρώτη φορά', ! PNCP_Log::is_banned( '203.0.113.32' ) );
-list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome' ) );
+list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome', 'Accept' => 'text/html', 'Accept-Language' => 'el' ) );
 wp_cache_flush(); PNCP_Log::reset_cache();
 t( '… ούτε τη δεύτερη φορά', ! PNCP_Log::is_banned( '203.0.113.32' ) );
-list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome' ) );
+list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome', 'Accept' => 'text/html', 'Accept-Language' => 'el' ) );
 list( $code2 ) = req( $url, browser( '203.0.113.32' ) );
 wp_cache_flush(); PNCP_Log::reset_cache();
 t( '… αποκλεισμός την τρίτη φορά και 403 μετά', PNCP_Log::is_banned( '203.0.113.32' ) && 403 === $code2, (string) $code2 );

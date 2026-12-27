@@ -216,7 +216,7 @@ final class PNCP_Bots {
 	 * Registers the hooks.
 	 */
 	public static function init() {
-		add_action( 'init', array( __CLASS__, 'trap_guard' ), 0 );
+		PNCP_Trap::init(); // 3.16.0: the bot trap.
 		add_action( 'init', array( __CLASS__, 'sitemap_guard' ), 1 );
 		add_action( 'template_redirect', array( __CLASS__, 'probe_guard' ), 11 ); // 3.5: after WordPress's redirects (priority 10).
 		add_filter( 'redirect_canonical', array( __CLASS__, 'probe_no_canonical' ), 99 ); // 3.5: see there.
@@ -224,9 +224,6 @@ final class PNCP_Bots {
 		// Before WooCommerce handles the classic cart forms (wp_loaded, 20) and wc-ajax (template_redirect).
 		add_action( 'wp_loaded', array( __CLASS__, 'cart_guard' ), 0 );
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'rest_guard' ), 0, 3 );
-		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'trap_style' ) );
-		add_action( 'wp_footer', array( __CLASS__, 'trap_link' ), 99 );
-		add_filter( 'wp_speculation_rules_href_exclude_paths', array( __CLASS__, 'speculation_exclude' ) );
 		add_filter( 'robots_txt', array( __CLASS__, 'robots_txt' ), 99, 2 );
 		// Blocked User-Agents do not get pages from WP Rocket's cache, so that they reach this point.
 		add_filter( 'rocket_cache_reject_ua', array( __CLASS__, 'rocket_reject_ua' ) );
@@ -3230,108 +3227,12 @@ final class PNCP_Bots {
 	/* ---------- Bot trap ---------- */
 
 	/**
-	 * The trap path: fixed for the site, different on every site.
+	 * The address of the trap on the pages now (PNCP_Trap).
 	 *
 	 * @return string e.g. /cp-a1b2c3d4e5/
 	 */
 	public static function trap_path() {
-		static $path = null; // 3.6.1: worked out once per request (read on every request by trap_guard()).
-		if ( null === $path ) {
-			$path = '/cp-' . substr( hash_hmac( 'sha256', 'pncp-trap', wp_salt( 'nonce' ) ), 0, 10 ) . '/';
-		}
-		return $path;
-	}
-
-	/**
-	 * Whether the trap link is printed on this page.
-	 *
-	 * @return bool
-	 */
-	private static function trap_shown() {
-		$s = PNCP_Options::get();
-		return ! empty( $s['enabled'] ) && ! empty( $s['trap_enabled'] ) && ! PNCP_Options::user_is_exempt( $s );
-	}
-
-	/**
-	 * Hides the trap link with CSS through wp_add_inline_style() (no extra file). The link also has the same rules inline: optimizers that remove unused CSS can drop this one.
-	 */
-	public static function trap_style() {
-		if ( ! self::trap_shown() ) {
-			return;
-		}
-		wp_register_style( 'pncp-trap', false, array(), PNCP_VERSION );
-		wp_enqueue_style( 'pncp-trap' );
-		wp_add_inline_style( 'pncp-trap', '.pncp-hp{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}' );
-	}
-
-	/**
-	 * Invisible link at the end of every page: humans do not see it (CSS of trap_style()), screen readers
-	 * ignore it (aria-hidden, tabindex=-1), search engines ignore it (robots.txt, nofollow).
-	 */
-	public static function trap_link() {
-		if ( ! self::trap_shown() ) {
-			return;
-		}
-		printf(
-			'<a href="%s" rel="nofollow noindex" tabindex="-1" aria-hidden="true" style="position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important" class="pncp-hp">%s</a>',
-			esc_url( home_url( self::trap_path() ) ),
-			esc_html__( 'Archive', 'scrapelock' )
-		);
-	}
-
-	/**
-	 * WordPress's speculative loading never preloads the trap.
-	 *
-	 * @param string[] $paths Paths.
-	 * @return string[]
-	 */
-	public static function speculation_exclude( $paths ) {
-		$paths   = (array) $paths;
-		$paths[] = self::trap_path() . '*';
-		return $paths;
-	}
-
-	/**
-	 * Whoever opens the trap gets blocked (3.4.3: 10 minutes the first time, the full ban the second time
-	 * within 24 hours, see trap_ban_minutes()).
-	 *
-	 * A third-party site cannot get your visitors blocked (e.g. with <img src="…trap">):
-	 * browsers send Sec-Fetch-Site/Sec-Fetch-Dest, and blocking happens only for navigation
-	 * from the site itself or for requests without these headers (bots). Prefetch does not count.
-	 */
-	public static function trap_guard() {
-		$s = PNCP_Options::get();
-		if ( empty( $s['enabled'] ) || empty( $s['trap_enabled'] ) ) {
-			return;
-		}
-		$path = PNCP_Private_Urls::relative_path( self::request_path() );
-		if ( 0 !== stripos( trailingslashit( $path ), self::trap_path() ) ) {
-			return;
-		}
-
-		self::no_cache();
-		header( 'X-Robots-Tag: noindex, nofollow' );
-
-		$ip = PNCP_Ip::client_ip();
-		// "Monitor only": logged as "would block", no ban, and the request goes on (to the "page not found" page).
-		if ( PNCP_Options::monitoring( $s ) ) {
-			if ( self::trap_should_ban( $ip ) ) {
-				PNCP_Log::add( 'trap', PNCP_Log::MONITOR_CODE, $ip );
-			}
-			return;
-		}
-		if ( self::trap_should_ban( $ip ) ) {
-			PNCP_Log::add( 'trap', 403, $ip );
-			// "Block after 0 violations" = never block: log only.
-			if ( (int) $s['ban_strikes'] > 0 ) {
-				PNCP_Log::ban( $ip, self::trap_ban_minutes( $ip, (int) $s['ban_minutes'] ), 'trap' );
-			}
-		}
-
-		status_header( 403 );
-		header( 'Content-Type: text/plain; charset=utf-8' );
-		echo 'Forbidden';
-		exit;
+		return PNCP_Trap::path();
 	}
 
 	/**
@@ -3344,7 +3245,7 @@ final class PNCP_Bots {
 	 * @param int    $minutes The configured ban, in minutes.
 	 * @return int Minutes.
 	 */
-	private static function trap_ban_minutes( $ip, $minutes ) {
+	public static function trap_ban_minutes( $ip, $minutes ) {
 		$minutes = max( 1, (int) $minutes );
 		$key     = 'pncp_tk_' . md5( PNCP_Ip::limit_key( $ip ) );
 		if ( ! self::first_ban_claim( $key ) ) {
@@ -3587,11 +3488,36 @@ final class PNCP_Bots {
 	 * that are not navigation, and human clicks (Sec-Fetch-User, e.g. a link in a comment).
 	 * Browser without Sec-Fetch (old Safari / Firefox): blocked only on the second hit within 10 minutes.
 	 *
+	 * @param string $ip      IP.
+	 * @param bool   $program 3.16.0: surely a program that only names a browser: no waiting for the third visit.
+	 * @return bool
+	 */
+	public static function trap_should_ban( $ip, $program = false ) {
+		return self::should_ban_on_sight( $ip, 'pncp_tr_', $program );
+	}
+
+	/**
+	 * 3.16.0: counts one visit of a browser that may be a person's: is it the third within 10 minutes?
+	 *
 	 * @param string $ip IP.
 	 * @return bool
 	 */
-	private static function trap_should_ban( $ip ) {
-		return self::should_ban_on_sight( $ip, 'pncp_tr_' );
+	public static function trap_seen_often( $ip ) {
+		return self::seen_often( $ip, 'pncp_tr_' );
+	}
+
+	/**
+	 * Counts a hit of an address: true from the third within 10 minutes.
+	 *
+	 * @param string $ip     IP.
+	 * @param string $prefix Cache-key prefix.
+	 * @return bool
+	 */
+	private static function seen_often( $ip, $prefix ) {
+		$key  = $prefix . md5( PNCP_Ip::limit_key( $ip ) );
+		$seen = (int) PNCP_Log::cache_get( $key );
+		PNCP_Log::cache_set( $key, $seen + 1, 10 * MINUTE_IN_SECONDS );
+		return $seen >= 2;
 	}
 
 	/**
@@ -3601,9 +3527,10 @@ final class PNCP_Bots {
 	 *
 	 * @param string $ip   IP.
 	 * @param string $seen Cache-key prefix of the "old browser" counter ('pncp_tr_' for the trap).
+	 * @param bool   $program 3.16.0: not an old browser, whatever its User-Agent says (the trap only).
 	 * @return bool
 	 */
-	private static function should_ban_on_sight( $ip, $seen ) {
+	private static function should_ban_on_sight( $ip, $seen, $program = false ) {
 		$s = PNCP_Options::get();
 		if ( '' === $ip || PNCP_Options::user_is_exempt( $s ) || PNCP_Ip::is_local( $ip ) || ! PNCP_Ip::reliable() || self::is_official_crawler_ip( $ip ) || PNCP_Server_Ips::is_request() ) {
 			return false;
@@ -3654,7 +3581,7 @@ final class PNCP_Bots {
 		if ( '?1' === $header( 'HTTP_SEC_FETCH_USER' ) ) {
 			return false; // Human click on a link (e.g. someone posted the address in a comment).
 		}
-		if ( '' === $site && 0 === strpos( $ua, 'Mozilla/' ) ) {
+		if ( '' === $site && ! $program && 0 === strpos( $ua, 'Mozilla/' ) ) {
 			// 3.13.0: a browser without Sec-Fetch (Safari before 16.4, old Firefox) loading an <img> or a <script>
 			// asks for anything but HTML; a page elsewhere with three <img src="…/.env"> would otherwise get its
 			// visitor's own address banned. Not counted when it looks like a browser's (Accept-Language too, which
@@ -3668,10 +3595,7 @@ final class PNCP_Bots {
 			// Browser without Sec-Fetch: perhaps an old browser that loaded another site's <img>. Only after
 			// repeated hits (3rd within 10 minutes) is it treated as a bot, so a one-off cross-site <img> on
 			// someone else's page does not get an old-browser visitor banned.
-			$key  = $seen . md5( PNCP_Ip::limit_key( $ip ) );
-			$seen = (int) PNCP_Log::cache_get( $key );
-			PNCP_Log::cache_set( $key, $seen + 1, 10 * MINUTE_IN_SECONDS );
-			return $seen >= 2;
+			return self::seen_often( $ip, $seen );
 		}
 		return true;
 	}
@@ -4058,7 +3982,9 @@ final class PNCP_Bots {
 		$star = array();
 		if ( ! empty( $s['trap_enabled'] ) ) {
 			$star[] = '# ScrapeLock';
-			$star[] = 'Disallow: ' . wp_parse_url( home_url( self::trap_path() ), PHP_URL_PATH );
+			foreach ( PNCP_Trap::robots_paths() as $path ) {
+				$star[] = 'Disallow: ' . wp_parse_url( home_url( $path ), PHP_URL_PATH );
+			}
 		}
 		if ( ! empty( $s['content_signal'] ) ) {
 			// contentsignals.org: what the content may be used for, after it is fetched. Does not block anything.

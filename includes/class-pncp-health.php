@@ -101,6 +101,13 @@ final class PNCP_Health {
 			'has_rest'          => false,
 			'async_direct_test' => array( __CLASS__, 'test_selfrequest' ),
 		);
+		// 3.16.0: is the bot trap hidden on the page visitors get?
+		$tests['async']['scrapelock_trap'] = array(
+			'label'             => __( 'ScrapeLock bot trap', 'scrapelock' ),
+			'test'              => 'scrapelock_trap',
+			'has_rest'          => false,
+			'async_direct_test' => array( 'PNCP_Trap', 'health_test' ),
+		);
 
 		// 3.7.
 		$tests['direct']['scrapelock_crowdsec'] = array(
@@ -159,7 +166,7 @@ final class PNCP_Health {
 	 * @param string $details     3.5: more description, already escaped HTML (lists, lines to copy), after the text.
 	 * @return array<string, mixed>
 	 */
-	private static function result( $key, $status, $label, $description, $tab = '', $anchor = '', $extra = '', $details = '' ) {
+	public static function result( $key, $status, $label, $description, $tab = '', $anchor = '', $extra = '', $details = '' ) {
 		$link = '';
 		if ( '' !== $tab ) {
 			$url  = PNCP_Status::settings_url( array( 'tab' => $tab ) ) . ( '' !== $anchor ? '#' . $anchor : '' );
@@ -706,7 +713,7 @@ final class PNCP_Health {
 	 *         and not a web page), not_served (404 / 410, or a web page), error (anything else). reason: a code
 	 *         for reason_text(): redirect, http:<code>, or msg:<transport error>.
 	 */
-	private static function fetch( $url, $limit, $mode = 'self' ) {
+	public static function fetch( $url, $limit, $mode = 'self' ) {
 		$out  = array(
 			'outcome' => 'error',
 			'code'    => 0,

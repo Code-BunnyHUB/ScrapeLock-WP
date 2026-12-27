@@ -6,10 +6,10 @@ msgstr ""
 "Language-Team: Greek\n"
 "Last-Translator: George Tsoukakis\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-27T07:58:58+00:00\n"
+"PO-Revision-Date: 2026-12-27T09:07:40+00:00\n"
 "POT-Creation-Date: 2026-12-07T19:37:22+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"Project-Id-Version: ScrapeLock – Content & AI Bot Protection 3.15.0\n"
+"Project-Id-Version: ScrapeLock – Content & AI Bot Protection 3.16.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/scrapelock\n"
 "X-Domain: scrapelock\n"
 "X-Generator: WP-CLI 2.12.0\n"
@@ -186,7 +186,7 @@ msgstr "Δήλωση εξαίρεσης από την εκπαίδευση AI κ
 
 #: includes/class-pncp-admin-fields.php:89
 #: includes/class-pncp-admin.php:2260
-#: includes/class-pncp-health.php:1898
+#: includes/class-pncp-health.php:1905
 msgid "Full text"
 msgstr "Πλήρες κείμενο"
 
@@ -373,7 +373,7 @@ msgstr "Bots & όρια"
 #: includes/class-pncp-bunny.php:5589
 #: includes/class-pncp-compat-wordfence.php:1026
 #: includes/class-pncp-hardening.php:2819
-#: includes/class-pncp-health.php:172
+#: includes/class-pncp-health.php:179
 #: includes/class-pncp-login.php:1831
 #: includes/class-pncp-rules-state.php:636
 #: includes/class-pncp-site-files.php:615
@@ -1687,7 +1687,7 @@ msgstr "Αναφορά"
 #: includes/class-pncp-admin.php:164
 #: includes/class-pncp-admin.php:2799
 #: includes/class-pncp-hardening.php:2534
-#: includes/class-pncp-health.php:120
+#: includes/class-pncp-health.php:127
 #: includes/class-pncp-self-check.php:1252
 msgid "Vulnerable points"
 msgstr "Ευάλωτα σημεία"
@@ -1695,7 +1695,7 @@ msgstr "Ευάλωτα σημεία"
 #: includes/class-pncp-admin.php:165
 #: includes/class-pncp-admin.php:935
 #: includes/class-pncp-cli.php:455
-#: includes/class-pncp-health.php:1998
+#: includes/class-pncp-health.php:2005
 #: includes/class-pncp-hub-admin.php:473
 #: includes/class-pncp-integrity.php:2127
 #: includes/class-pncp-lockdown.php:4363
@@ -1817,7 +1817,7 @@ msgstr "Κατάσταση προστασίας"
 #: includes/class-pncp-admin.php:910
 #: includes/class-pncp-admin.php:1384
 #: includes/class-pncp-cli.php:590
-#: includes/class-pncp-health.php:1951
+#: includes/class-pncp-health.php:1958
 #: includes/class-pncp-hub-admin.php:473
 #: includes/class-pncp-report-html.php:276
 msgid "Emergency Mode"
@@ -1832,19 +1832,19 @@ msgid "Off:"
 msgstr "Ανενεργό:"
 
 #: includes/class-pncp-admin.php:634
-#: includes/class-pncp-health.php:1949
+#: includes/class-pncp-health.php:1956
 #: includes/class-pncp-hub-admin.php:473
 msgid "Protection"
 msgstr "Προστασία"
 
 #: includes/class-pncp-admin.php:635
-#: includes/class-pncp-health.php:1968
+#: includes/class-pncp-health.php:1975
 #: includes/class-pncp-status.php:474
 msgid "Early check"
 msgstr "Πρώιμος έλεγχος"
 
 #: includes/class-pncp-admin.php:637
-#: includes/class-pncp-health.php:1969
+#: includes/class-pncp-health.php:1976
 #: includes/class-pncp-status.php:477
 #: includes/class-pncp-wizard.php:623
 msgid "Pre-cache check"
@@ -1853,7 +1853,7 @@ msgstr "Έλεγχος πριν από την cache"
 #: includes/class-pncp-admin.php:638
 #: includes/class-pncp-admin.php:1500
 #: includes/class-pncp-admin.php:1647
-#: includes/class-pncp-health.php:1955
+#: includes/class-pncp-health.php:1962
 #: includes/class-pncp-tester.php:818
 msgid "Human check"
 msgstr "Έλεγχος ανθρώπου"
@@ -1867,7 +1867,7 @@ msgid "Headless browsers"
 msgstr "Headless browsers"
 
 #: includes/class-pncp-admin.php:645
-#: includes/class-pncp-health.php:1996
+#: includes/class-pncp-health.php:2003
 #: includes/class-pncp-status.php:480
 msgid "Only through the CDN"
 msgstr "Μόνο μέσω του CDN"
@@ -2305,28 +2305,28 @@ msgid "Not allowed"
 msgstr "Να μην επιτρέπεται"
 
 #: includes/class-pncp-admin.php:1131
-#: includes/class-pncp-health.php:1962
+#: includes/class-pncp-health.php:1969
 #: includes/class-pncp-setting-labels.php:101
 msgid "Who is excluded"
 msgstr "Ποιοι εξαιρούνται"
 
 #: includes/class-pncp-admin.php:1138
-#: includes/class-pncp-health.php:1891
+#: includes/class-pncp-health.php:1898
 msgid "Logged-in contributors, authors, editors, shop managers and administrators (anyone who can write posts)"
 msgstr "Συνδεδεμένοι συνεργάτες, συντάκτες, επιμελητές, διαχειριστές καταστήματος και διαχειριστές (όποιος μπορεί να γράφει άρθρα)"
 
 #: includes/class-pncp-admin.php:1139
-#: includes/class-pncp-health.php:1892
+#: includes/class-pncp-health.php:1899
 msgid "Logged-in editors and administrators"
 msgstr "Συνδεδεμένοι επιμελητές και διαχειριστές"
 
 #: includes/class-pncp-admin.php:1140
-#: includes/class-pncp-health.php:1893
+#: includes/class-pncp-health.php:1900
 msgid "Administrators only"
 msgstr "Μόνο οι διαχειριστές"
 
 #: includes/class-pncp-admin.php:1141
-#: includes/class-pncp-health.php:1894
+#: includes/class-pncp-health.php:1901
 msgid "Nobody (for testing the protection)"
 msgstr "Κανείς (για δοκιμή της προστασίας)"
 
@@ -2672,7 +2672,7 @@ msgid "Network and CDN"
 msgstr "Δίκτυο και CDN"
 
 #: includes/class-pncp-admin.php:1507
-#: includes/class-pncp-health.php:1995
+#: includes/class-pncp-health.php:2002
 msgid "Blocking at the CDN"
 msgstr "Αποκλεισμός στο CDN"
 
@@ -2763,12 +2763,12 @@ msgid "Bot trap"
 msgstr "Παγίδα για bots"
 
 #: includes/class-pncp-admin.php:1544
-msgid "A hidden link, disallowed in robots.txt; whoever opens it is blocked."
-msgstr "Ένας κρυφός σύνδεσμος, απαγορευμένος στο robots.txt· όποιος τον ανοίξει μπλοκάρεται."
+msgid "A link that people cannot see; a program that opens it is blocked."
+msgstr "Ένας σύνδεσμος που οι άνθρωποι δεν βλέπουν· όποιο πρόγραμμα τον ανοίξει μπλοκάρεται."
 
 #: includes/class-pncp-admin.php:1544
-msgid "Invisible link on every page, disallowed in robots.txt. Whoever opens it is blocked temporarily, even if it pretends to be a browser. Visitors do not see it, and another site cannot trap them."
-msgstr "Αόρατος σύνδεσμος σε κάθε σελίδα, απαγορευμένος στο robots.txt. Όποιος τον ανοίξει μπλοκάρεται προσωρινά, ακόμη κι αν προσποιείται ότι είναι browser. Οι επισκέπτες δεν τον βλέπουν και άλλος ιστότοπος δεν μπορεί να τους παγιδέψει."
+msgid "The link has no text and is hidden from screens, screen readers, the keyboard and print. robots.txt asks every crawler to leave it alone, so only programs that ignore robots.txt open it: 10 minutes of blocking the first time, the full time after that. Signed-in users, people who passed the human check and real search engines are never blocked. Its address changes every 30 days, and ScrapeLock checks once a day that it is still hidden."
+msgstr "Ο σύνδεσμος δεν έχει κείμενο και είναι κρυμμένος από την οθόνη, τους αναγνώστες οθόνης, το πληκτρολόγιο και την εκτύπωση. Το robots.txt ζητά από κάθε crawler να μην τον ανοίξει, άρα τον ανοίγουν μόνο προγράμματα που αγνοούν το robots.txt: 10 λεπτά αποκλεισμός την πρώτη φορά, ολόκληρος μετά. Συνδεδεμένοι χρήστες, όσοι πέρασαν τον έλεγχο ανθρώπου και οι πραγματικές μηχανές αναζήτησης δεν μπλοκάρονται ποτέ. Η διεύθυνσή του αλλάζει κάθε 30 ημέρες, και το ScrapeLock ελέγχει μία φορά την ημέρα ότι παραμένει κρυμμένος."
 
 #: includes/class-pncp-admin.php:1546
 #: includes/class-pncp-setting-labels.php:129
@@ -3281,7 +3281,7 @@ msgstr "Σελίδες ανά λεπτό για αυτές τις χώρες (0 
 
 #: includes/class-pncp-admin.php:1688
 #: includes/class-pncp-admin.php:2082
-#: includes/class-pncp-health.php:1984
+#: includes/class-pncp-health.php:1991
 msgid "CrowdSec blocklist"
 msgstr "Blocklist του CrowdSec"
 
@@ -3295,8 +3295,8 @@ msgstr "Χρήση της blocklist του CrowdSec:"
 #: includes/class-pncp-admin.php:1895
 #: includes/class-pncp-asn-admin.php:84
 #: includes/class-pncp-edge.php:2704
-#: includes/class-pncp-health.php:1917
-#: includes/class-pncp-health.php:1937
+#: includes/class-pncp-health.php:1924
+#: includes/class-pncp-health.php:1944
 #: includes/class-pncp-hub-admin.php:359
 #: includes/class-pncp-hub-admin.php:370
 #: includes/class-pncp-lockdown-panel.php:148
@@ -3427,7 +3427,7 @@ msgid "Most sites never need to change these."
 msgstr "Οι περισσότεροι ιστότοποι δεν χρειάζεται ποτέ να τα αλλάξουν."
 
 #: includes/class-pncp-admin.php:1749
-#: includes/class-pncp-health.php:1965
+#: includes/class-pncp-health.php:1972
 #: includes/class-pncp-setting-labels.php:110
 #: includes/class-pncp-wizard.php:1105
 msgid "Real visitor IP"
@@ -3997,12 +3997,12 @@ msgid "RSS / Atom feeds"
 msgstr "Feeds RSS / Atom"
 
 #: includes/class-pncp-admin.php:2259
-#: includes/class-pncp-health.php:1897
+#: includes/class-pncp-health.php:1904
 msgid "Short excerpt only, with a link to the post (recommended)"
 msgstr "Μόνο σύντομο απόσπασμα, με σύνδεσμο προς το άρθρο (συνιστάται)"
 
 #: includes/class-pncp-admin.php:2261
-#: includes/class-pncp-health.php:1899
+#: includes/class-pncp-health.php:1906
 msgid "Disabled"
 msgstr "Απενεργοποιημένα"
 
@@ -4085,7 +4085,7 @@ msgid "Uploads"
 msgstr "Uploads"
 
 #: includes/class-pncp-admin.php:2286
-#: includes/class-pncp-health.php:1977
+#: includes/class-pncp-health.php:1984
 #: includes/class-pncp-setting-labels.php:64
 msgid "No PHP in the uploads folder"
 msgstr "Χωρίς PHP στον φάκελο uploads"
@@ -4395,7 +4395,7 @@ msgstr "Αφαίρεση υδατογραφήματος"
 #: includes/class-pncp-attacks.php:1393
 #: includes/class-pncp-breaker-status.php:346
 #: includes/class-pncp-compat-wordfence.php:796
-#: includes/class-pncp-health.php:609
+#: includes/class-pncp-health.php:616
 #: includes/class-pncp-hub-admin.php:128
 #: includes/class-pncp-report.php:463
 #: includes/class-pncp-report.php:540
@@ -4407,6 +4407,7 @@ msgstr "Αφαίρεση υδατογραφήματος"
 #: includes/class-pncp-stealth-status.php:633
 #: includes/class-pncp-tester.php:66
 #: includes/class-pncp-traffic-actions.php:67
+#: includes/class-pncp-trap.php:451
 #: includes/class-pncp-verify-files.php:544
 #: includes/class-pncp-webbotauth.php:1295
 msgid "You are not allowed to do this."
@@ -4694,7 +4695,7 @@ msgid "Sign-in protection"
 msgstr "Προστασία σύνδεσης"
 
 #: includes/class-pncp-admin.php:2801
-#: includes/class-pncp-health.php:1992
+#: includes/class-pncp-health.php:1999
 #: includes/class-pncp-stealth-status.php:736
 msgid "Stealth"
 msgstr "Stealth"
@@ -5139,8 +5140,8 @@ msgid "One count per day and page; no IP, User-Agent or cookie is stored."
 msgstr "Μία μέτρηση ανά ημέρα και σελίδα· δεν αποθηκεύεται IP, User-Agent ή cookie."
 
 #: includes/class-pncp-admin.php:3397
-#: includes/class-pncp-health.php:116
-#: includes/class-pncp-health.php:1988
+#: includes/class-pncp-health.php:123
+#: includes/class-pncp-health.php:1995
 msgid "Attack record"
 msgstr "Αρχείο επιθέσεων"
 
@@ -7142,37 +7143,33 @@ msgstr "Τα πάντα επιτρεπόμενα User-Agents έχουν ήδη 2
 msgid "Nothing was added: this User-Agent was not blocked by a generic HTTP library, is too generic, or the site is locked (unlock it on the Lockdown tab and try again)."
 msgstr "Δεν προστέθηκε τίποτα: αυτό το User-Agent δεν μπλοκαρίστηκε από γενική βιβλιοθήκη HTTP, είναι πολύ γενικό ή ο ιστότοπος είναι κλειδωμένος (ξεκλειδώστε τον στην καρτέλα Lockdown και δοκιμάστε ξανά)."
 
-#: includes/class-pncp-bots.php:436
+#: includes/class-pncp-bots.php:433
 msgid "Sorry, you are not allowed to list users."
 msgstr "Λυπούμαστε, δεν έχετε δικαίωμα να βλέπετε τη λίστα χρηστών."
 
-#: includes/class-pncp-bots.php:499
-#: includes/class-pncp-bots.php:705
-#: includes/class-pncp-bots.php:3223
+#: includes/class-pncp-bots.php:496
+#: includes/class-pncp-bots.php:702
+#: includes/class-pncp-bots.php:3220
 #: includes/class-pncp-graphql.php:68
 msgid "Too many requests. Please try again in a minute."
 msgstr "Πάρα πολλά αιτήματα. Δοκιμάστε ξανά σε ένα λεπτό."
 
-#: includes/class-pncp-bots.php:506
-#: includes/class-pncp-bots.php:705
-#: includes/class-pncp-bots.php:3225
+#: includes/class-pncp-bots.php:503
+#: includes/class-pncp-bots.php:702
+#: includes/class-pncp-bots.php:3222
 #: includes/class-pncp-graphql.php:76
 #: includes/class-pncp-login.php:1070
 #: includes/class-pncp-login.php:1375
 msgid "Access denied."
 msgstr "Δεν επιτρέπεται η πρόσβαση."
 
-#: includes/class-pncp-bots.php:738
+#: includes/class-pncp-bots.php:735
 msgid "Too many coupon attempts. Please try again in a minute."
 msgstr "Πάρα πολλές δοκιμές κουπονιών. Δοκιμάστε ξανά σε ένα λεπτό."
 
-#: includes/class-pncp-bots.php:739
+#: includes/class-pncp-bots.php:736
 msgid "Too many cart requests. Please try again in a minute."
 msgstr "Πάρα πολλά αιτήματα καλαθιού. Δοκιμάστε ξανά σε ένα λεπτό."
-
-#: includes/class-pncp-bots.php:3278
-msgid "Archive"
-msgstr "Αρχείο"
 
 #: includes/class-pncp-breaker-status.php:54
 msgid "Pre-cache check counters (files)"
@@ -8887,7 +8884,7 @@ msgid "Locked at Bunny"
 msgstr "Κλειδωμένο στο Bunny"
 
 #: includes/class-pncp-bunny.php:5568
-#: includes/class-pncp-health.php:1517
+#: includes/class-pncp-health.php:1524
 msgid "Lock at Bunny…"
 msgstr "Κλείδωμα στο Bunny…"
 
@@ -9732,7 +9729,7 @@ msgstr "Η Λειτουργία έκτακτης ανάγκης είναι αν�
 
 #: includes/class-pncp-cli.php:390
 #: includes/class-pncp-cli.php:436
-#: includes/class-pncp-health.php:1884
+#: includes/class-pncp-health.php:1891
 #: includes/class-pncp-traffic-alerts.php:1157
 msgid "No"
 msgstr "Όχι"
@@ -9758,17 +9755,17 @@ msgid "Use: wp scrapelock lockdown status. Lockdown is locked and unlocked on th
 msgstr "Χρήση: wp scrapelock lockdown status. Το Lockdown κλειδώνει και ξεκλειδώνει στη σελίδα του ScrapeLock, με την εφαρμογή επαλήθευσης ή έναν κωδικό ανάκτησης. Από τον server: το wp config set SCRAPELOCK_UNLOCK true --raw --type=constant απενεργοποιεί το κλείδωμα όσο υπάρχει η γραμμή· αφαιρέστε την εφαρμογή στη σελίδα Lockdown και συνδέστε νέα, μετά wp config delete SCRAPELOCK_UNLOCK."
 
 #: includes/class-pncp-cli.php:435
-#: includes/class-pncp-health.php:1883
+#: includes/class-pncp-health.php:1890
 msgid "Yes"
 msgstr "Ναι"
 
 #: includes/class-pncp-cli.php:440
-#: includes/class-pncp-health.php:1926
+#: includes/class-pncp-health.php:1933
 msgid "Off from the server (SCRAPELOCK_UNLOCK)"
 msgstr "Απενεργοποιημένο από τον διακομιστή (SCRAPELOCK_UNLOCK)"
 
 #: includes/class-pncp-cli.php:442
-#: includes/class-pncp-health.php:1928
+#: includes/class-pncp-health.php:1935
 #: includes/class-pncp-hub-admin.php:365
 msgid "Not set up"
 msgstr "Δεν έχει ρυθμιστεί"
@@ -9776,7 +9773,7 @@ msgstr "Δεν έχει ρυθμιστεί"
 #: includes/class-pncp-cli.php:444
 #: includes/class-pncp-hardening.php:513
 #: includes/class-pncp-hardening.php:2750
-#: includes/class-pncp-health.php:1930
+#: includes/class-pncp-health.php:1937
 #: includes/class-pncp-hub-admin.php:362
 #: includes/class-pncp-lockdown.php:2050
 #: includes/class-pncp-lockdown.php:5597
@@ -9788,14 +9785,14 @@ msgstr "Κλειδωμένο"
 #. translators: %s: date and time.
 #. translators: %s: time
 #: includes/class-pncp-cli.php:447
-#: includes/class-pncp-health.php:1933
+#: includes/class-pncp-health.php:1940
 #: includes/class-pncp-lockdown.php:5384
 #, php-format
 msgid "Unlocked until %s"
 msgstr "Ξεκλείδωτο έως %s"
 
 #: includes/class-pncp-cli.php:449
-#: includes/class-pncp-health.php:1935
+#: includes/class-pncp-health.php:1942
 msgid "Not locked"
 msgstr "Δεν είναι κλειδωμένο"
 
@@ -9824,17 +9821,17 @@ msgid "Lock line in wp-config.php"
 msgstr "Γραμμή κλειδώματος στο wp-config.php"
 
 #: includes/class-pncp-cli.php:460
-#: includes/class-pncp-health.php:1999
+#: includes/class-pncp-health.php:2006
 msgid "Roles frozen while locked"
 msgstr "Ρόλοι παγωμένοι όσο είναι κλειδωμένο"
 
 #: includes/class-pncp-cli.php:461
-#: includes/class-pncp-health.php:2000
+#: includes/class-pncp-health.php:2007
 msgid "Roles that keep their work while locked"
 msgstr "Ρόλοι που συνεχίζουν τη δουλειά τους όσο είναι κλειδωμένο"
 
 #: includes/class-pncp-cli.php:462
-#: includes/class-pncp-health.php:1997
+#: includes/class-pncp-health.php:2004
 msgid "File integrity fingerprint"
 msgstr "Αποτύπωμα ακεραιότητας αρχείων"
 
@@ -12644,1095 +12641,1099 @@ msgstr "Ιδιωτικοί φάκελοι του ScrapeLock"
 msgid "ScrapeLock self-request test"
 msgstr "Δοκιμή αιτήματος του ScrapeLock προς τον ίδιο τον ιστότοπο"
 
-#: includes/class-pncp-health.php:107
+#: includes/class-pncp-health.php:106
+msgid "ScrapeLock bot trap"
+msgstr "Παγίδα για bots του ScrapeLock"
+
+#: includes/class-pncp-health.php:114
 msgid "ScrapeLock CrowdSec blocklist"
 msgstr "Blocklist CrowdSec του ScrapeLock"
 
-#: includes/class-pncp-health.php:111
+#: includes/class-pncp-health.php:118
 msgid "ScrapeLock limit for IPs that never opened a page"
 msgstr "Όριο του ScrapeLock για IP που δεν άνοιξαν ποτέ σελίδα"
 
-#: includes/class-pncp-health.php:124
+#: includes/class-pncp-health.php:131
 msgid "ScrapeLock sign-in protection"
 msgstr "Προστασία σύνδεσης ScrapeLock"
 
-#: includes/class-pncp-health.php:129
+#: includes/class-pncp-health.php:136
 msgid "ScrapeLock server rules"
 msgstr "Κανόνες διακομιστή του ScrapeLock"
 
-#: includes/class-pncp-health.php:134
+#: includes/class-pncp-health.php:141
 msgid "ScrapeLock counting and storage speed"
 msgstr "Ταχύτητα μέτρησης και αποθήκευσης του ScrapeLock"
 
-#: includes/class-pncp-health.php:138
+#: includes/class-pncp-health.php:145
 msgid "ScrapeLock counters"
 msgstr "Μετρητές του ScrapeLock"
 
-#: includes/class-pncp-health.php:142
+#: includes/class-pncp-health.php:149
 msgid "ScrapeLock and Bunny CDN logs"
 msgstr "Το ScrapeLock και τα logs του Bunny CDN"
 
-#: includes/class-pncp-health.php:166
+#: includes/class-pncp-health.php:173
 msgid "Open the ScrapeLock settings"
 msgstr "Άνοιγμα των ρυθμίσεων του ScrapeLock"
 
-#: includes/class-pncp-health.php:190
+#: includes/class-pncp-health.php:197
 msgid "The ScrapeLock CrowdSec blocklist is off"
 msgstr "Η blocklist CrowdSec του ScrapeLock είναι ανενεργή"
 
-#: includes/class-pncp-health.php:190
+#: includes/class-pncp-health.php:197
 msgid "Nothing is downloaded from CrowdSec or another blocklist."
 msgstr "Δεν κατεβαίνει τίποτα από το CrowdSec ή άλλη blocklist."
 
-#: includes/class-pncp-health.php:196
+#: includes/class-pncp-health.php:203
 msgid "The ScrapeLock CrowdSec blocklist is being updated"
 msgstr "Η blocklist CrowdSec του ScrapeLock ενημερώνεται"
 
 #. translators: %s: error message
-#: includes/class-pncp-health.php:200
+#: includes/class-pncp-health.php:207
 msgid "The ScrapeLock CrowdSec blocklist cannot be updated"
 msgstr "Η blocklist CrowdSec του ScrapeLock δεν μπορεί να ενημερωθεί"
 
-#: includes/class-pncp-health.php:200
+#: includes/class-pncp-health.php:207
 #, php-format
 msgid "The last attempt failed: %s. Until it works again, the addresses already in the list expire one by one."
 msgstr "Η τελευταία προσπάθεια απέτυχε: %s. Μέχρι να λειτουργήσει ξανά, οι διευθύνσεις που είναι ήδη στη λίστα λήγουν μία μία."
 
-#: includes/class-pncp-health.php:205
+#: includes/class-pncp-health.php:212
 msgid "The ScrapeLock CrowdSec blocklist is not being updated"
 msgstr "Η blocklist CrowdSec του ScrapeLock δεν ενημερώνεται"
 
-#: includes/class-pncp-health.php:205
+#: includes/class-pncp-health.php:212
 msgid "Its scheduled task has not run for hours: check that the site's scheduled tasks (WP-Cron) run. Until then, the addresses already in the list expire one by one."
 msgstr "Η προγραμματισμένη εργασία της δεν έχει εκτελεστεί εδώ και ώρες: ελέγξτε ότι εκτελούνται οι προγραμματισμένες εργασίες του ιστότοπου (WP-Cron). Μέχρι τότε, οι διευθύνσεις που είναι ήδη στη λίστα λήγουν μία μία."
 
 #. translators: %s: number of addresses
-#: includes/class-pncp-health.php:208
+#: includes/class-pncp-health.php:215
 msgid "The ScrapeLock CrowdSec blocklist is up to date"
 msgstr "Η blocklist CrowdSec του ScrapeLock είναι ενημερωμένη"
 
-#: includes/class-pncp-health.php:208
+#: includes/class-pncp-health.php:215
 #, php-format
 msgid "%s addresses are in the list."
 msgstr "Η λίστα περιέχει %s διευθύνσεις."
 
-#: includes/class-pncp-health.php:220
+#: includes/class-pncp-health.php:227
 msgid "The ScrapeLock limit for IPs that never opened a page is off"
 msgstr "Το όριο του ScrapeLock για IP που δεν άνοιξαν ποτέ σελίδα είναι ανενεργό"
 
-#: includes/class-pncp-health.php:220
+#: includes/class-pncp-health.php:227
 msgid "The REST API, the feeds and the sitemaps have only their usual limits."
 msgstr "Το REST API, τα feeds και τα sitemaps έχουν μόνο τα συνηθισμένα τους όρια."
 
-#: includes/class-pncp-health.php:224
+#: includes/class-pncp-health.php:231
 msgid "A page cache hides page views from the ScrapeLock API-only limit"
 msgstr "Μια page cache κρύβει τις προβολές σελίδων από το όριο μόνο-API του ScrapeLock"
 
-#: includes/class-pncp-health.php:224
+#: includes/class-pncp-health.php:231
 msgid "A page cache plugin serves stored pages before WordPress loads, so ScrapeLock does not see that a visitor opened a page, and the visitor's own REST API reads (cart, search, forms that load data) count as if they came from a scraper. Turn on the pre-cache check or the human check, or raise the limit to 20 or more."
 msgstr "Ένα πρόσθετο page cache σερβίρει αποθηκευμένες σελίδες πριν φορτωθεί το WordPress, οπότε το ScrapeLock δεν βλέπει ότι ένας επισκέπτης άνοιξε σελίδα και οι αναγνώσεις REST API του ίδιου του επισκέπτη (καλάθι, αναζήτηση, φόρμες που φορτώνουν δεδομένα) μετρούν σαν να έρχονταν από scraper. Ενεργοποιήστε τον έλεγχο πριν από την cache ή τον έλεγχο ανθρώπου ή αυξήστε το όριο στο 20 ή παραπάνω."
 
-#: includes/class-pncp-health.php:226
+#: includes/class-pncp-health.php:233
 msgid "The ScrapeLock limit for IPs that never opened a page is on"
 msgstr "Το όριο του ScrapeLock για IP που δεν άνοιξαν ποτέ σελίδα είναι ενεργό"
 
-#: includes/class-pncp-health.php:226
+#: includes/class-pncp-health.php:233
 msgid "IPs that read only the REST API, GraphQL, the feeds or the sitemaps, without ever opening a page, get the stricter limit."
 msgstr "Οι IP που διαβάζουν μόνο το REST API, το GraphQL, τα feeds ή τα sitemaps, χωρίς να ανοίξουν ποτέ σελίδα, παίρνουν το αυστηρότερο όριο."
 
-#: includes/class-pncp-health.php:236
+#: includes/class-pncp-health.php:243
 msgid "ScrapeLock protection is on"
 msgstr "Η προστασία ScrapeLock είναι ενεργή"
 
-#: includes/class-pncp-health.php:236
+#: includes/class-pncp-health.php:243
 msgid "Content, feeds and the REST API are protected and bots are checked."
 msgstr "Το περιεχόμενο, τα feeds και το REST API προστατεύονται και τα bots ελέγχονται."
 
-#: includes/class-pncp-health.php:238
+#: includes/class-pncp-health.php:245
 msgid "ScrapeLock protection is off"
 msgstr "Η προστασία ScrapeLock είναι ανενεργή"
 
-#: includes/class-pncp-health.php:238
+#: includes/class-pncp-health.php:245
 msgid "The plugin is active but protects nothing: content can be copied and bots are not checked."
 msgstr "Το πρόσθετο είναι ενεργό αλλά δεν προστατεύει τίποτα: το περιεχόμενο μπορεί να αντιγραφεί και τα bots δεν ελέγχονται."
 
-#: includes/class-pncp-health.php:252
+#: includes/class-pncp-health.php:259
 msgid "ScrapeLock Emergency Mode is off"
 msgstr "Η Λειτουργία έκτακτης ανάγκης του ScrapeLock είναι ανενεργή"
 
-#: includes/class-pncp-health.php:252
+#: includes/class-pncp-health.php:259
 msgid "The normal settings apply. Emergency Mode is started by hand (or by the automatic Emergency Mode, if you let it) during a scraping attack, and ends by itself."
 msgstr "Ισχύουν οι κανονικές ρυθμίσεις. Η Λειτουργία έκτακτης ανάγκης ξεκινά χειροκίνητα (ή από την αυτόματη Λειτουργία έκτακτης ανάγκης, αν την αφήσετε) κατά τη διάρκεια επίθεσης scraping και λήγει μόνη της."
 
-#: includes/class-pncp-health.php:255
+#: includes/class-pncp-health.php:262
 msgid "Stop Emergency Mode now"
 msgstr "Διακοπή της Λειτουργίας έκτακτης ανάγκης τώρα"
 
 #. translators: %s: time left, e.g. "3 hours"
-#: includes/class-pncp-health.php:260
+#: includes/class-pncp-health.php:267
 #, php-format
 msgid "ScrapeLock Emergency Mode is on for another %s"
 msgstr "Η Λειτουργία έκτακτης ανάγκης του ScrapeLock είναι ενεργή για ακόμη %s"
 
 #. translators: %s: date and time
-#: includes/class-pncp-health.php:263
+#: includes/class-pncp-health.php:270
 #, php-format
 msgid "Until %s, stricter limits and checks apply to everyone except verified search engines and exempt staff, and lists of articles may show excerpts instead of the full text. Real visitors and some services (feeds, apps, monitoring from data centers) can notice it. Stop it as soon as the attack is over."
 msgstr "Έως %s, αυστηρότερα όρια και έλεγχοι ισχύουν για όλους εκτός από τις επαληθευμένες μηχανές αναζήτησης και το προσωπικό που εξαιρείται, ενώ οι λίστες άρθρων μπορεί να δείχνουν αποσπάσματα αντί για πλήρες κείμενο. Πραγματικοί επισκέπτες και ορισμένες υπηρεσίες (feeds, εφαρμογές, παρακολούθηση από data centers) μπορεί να το καταλάβουν. Σταματήστε την μόλις τελειώσει η επίθεση."
 
-#: includes/class-pncp-health.php:280
+#: includes/class-pncp-health.php:287
 msgid "ScrapeLock blocks what its settings say"
 msgstr "Το ScrapeLock μπλοκάρει ό,τι λένε οι ρυθμίσεις του"
 
-#: includes/class-pncp-health.php:280
+#: includes/class-pncp-health.php:287
 msgid "“Monitor only” is off: requests that the settings refuse are blocked."
 msgstr "Το «Μόνο παρακολούθηση» είναι ανενεργό: τα αιτήματα που απορρίπτουν οι ρυθμίσεις μπλοκάρονται."
 
-#: includes/class-pncp-health.php:282
+#: includes/class-pncp-health.php:289
 msgid "Every check runs, but a request the settings would refuse is let through and only logged as “Would block”. Scrapers are not stopped. Check the “Would block” entries in the Log, add the services you rely on to “Always allowed”, then turn “Monitor only” off."
 msgstr "Όλοι οι έλεγχοι εκτελούνται, αλλά ένα αίτημα που θα απέρριπταν οι ρυθμίσεις περνά και απλώς καταγράφεται ως «Θα μπλοκαριζόταν». Οι scrapers δεν σταματούν. Ελέγξτε τις καταχωρίσεις «Θα μπλοκαριζόταν» στην Καταγραφή, προσθέστε τις υπηρεσίες στις οποίες βασίζεστε στα «Πάντα επιτρεπόμενα» και μετά απενεργοποιήστε το «Μόνο παρακολούθηση»."
 
 #. translators: %s: date and time
-#: includes/class-pncp-health.php:286
+#: includes/class-pncp-health.php:293
 #, php-format
 msgid "This is the first week of a new install: ScrapeLock starts blocking on its own on %s."
 msgstr "Αυτή είναι η πρώτη εβδομάδα μιας νέας εγκατάστασης: το ScrapeLock αρχίζει να μπλοκάρει μόνο του στις %s."
 
-#: includes/class-pncp-health.php:290
+#: includes/class-pncp-health.php:297
 msgid "See what would have been blocked"
 msgstr "Δείτε τι θα είχε μπλοκαριστεί"
 
-#: includes/class-pncp-health.php:291
+#: includes/class-pncp-health.php:298
 msgid "ScrapeLock is in “Monitor only” mode: nothing is blocked"
 msgstr "Το ScrapeLock είναι σε λειτουργία «Μόνο παρακολούθηση»: τίποτα δεν μπλοκάρεται"
 
-#: includes/class-pncp-health.php:325
+#: includes/class-pncp-health.php:332
 msgid "The official IP lists are up to date"
 msgstr "Οι επίσημες λίστες IP είναι ενημερωμένες"
 
-#: includes/class-pncp-health.php:325
+#: includes/class-pncp-health.php:332
 msgid "The lists of Google, Bing, Apple, DuckDuckGo and (when used) Cloudflare are refreshed every day."
 msgstr "Οι λίστες των Google, Bing, Apple, DuckDuckGo και (όταν χρησιμοποιείται) Cloudflare ανανεώνονται κάθε μέρα."
 
 #. translators: %s: list names, e.g. "Google, Bing"
-#: includes/class-pncp-health.php:330
+#: includes/class-pncp-health.php:337
 #, php-format
 msgid "Never downloaded: %s."
 msgstr "Δεν έχουν κατέβει ποτέ: %s."
 
 #. translators: %s: list names, e.g. "Google, Bing"
-#: includes/class-pncp-health.php:334
+#: includes/class-pncp-health.php:341
 #, php-format
 msgid "Not refreshed for more than 3 days: %s."
 msgstr "Δεν έχουν ανανεωθεί για πάνω από 3 ημέρες: %s."
 
-#: includes/class-pncp-health.php:336
+#: includes/class-pncp-health.php:343
 msgid "Until they are, real search engines are verified with slower DNS lookups only, and the Cloudflare addresses come from the list built into the plugin. The lists are refreshed once a day through WordPress's scheduled tasks (cron): check that cron runs and that the server can reach the websites of Google, Bing, Apple, DuckDuckGo and Cloudflare, or use “Refresh lists now”."
 msgstr "Μέχρι να ανανεωθούν, οι πραγματικές μηχανές αναζήτησης επαληθεύονται μόνο με πιο αργές αναζητήσεις DNS και οι διευθύνσεις του Cloudflare προέρχονται από τη λίστα που είναι ενσωματωμένη στο πρόσθετο. Οι λίστες ανανεώνονται μία φορά την ημέρα μέσω των προγραμματισμένων εργασιών του WordPress (cron): ελέγξτε ότι το cron εκτελείται και ότι ο διακομιστής μπορεί να φτάσει στους ιστότοπους των Google, Bing, Apple, DuckDuckGo και Cloudflare ή χρησιμοποιήστε το «Ανανέωση λιστών τώρα»."
 
-#: includes/class-pncp-health.php:337
+#: includes/class-pncp-health.php:344
 msgid "ScrapeLock official IP lists are missing or out of date"
 msgstr "Οι επίσημες λίστες IP του ScrapeLock λείπουν ή είναι παρωχημένες"
 
-#: includes/class-pncp-health.php:348
+#: includes/class-pncp-health.php:355
 msgid "All visitors appear with a Cloudflare address"
 msgstr "Όλοι οι επισκέπτες εμφανίζονται με διεύθυνση του Cloudflare"
 
-#: includes/class-pncp-health.php:348
+#: includes/class-pncp-health.php:355
 msgid "The site is behind Cloudflare, but ScrapeLock sees Cloudflare's address instead of the visitor's. Limits and blocks then hit Cloudflare itself, i.e. many visitors at once. Use CF-Connecting-IP (one click on the Bots tab)."
 msgstr "Ο ιστότοπος είναι πίσω από Cloudflare, αλλά το ScrapeLock βλέπει τη διεύθυνση του Cloudflare αντί για του επισκέπτη. Τα όρια και οι αποκλεισμοί χτυπούν τότε το ίδιο το Cloudflare, δηλαδή πολλούς επισκέπτες μαζί. Χρησιμοποιήστε το CF-Connecting-IP (ένα κλικ στην καρτέλα Bots)."
 
-#: includes/class-pncp-health.php:351
+#: includes/class-pncp-health.php:358
 msgid "All visitors appear with a Bunny CDN address"
 msgstr "Όλοι οι επισκέπτες εμφανίζονται με διεύθυνση του Bunny CDN"
 
-#: includes/class-pncp-health.php:351
+#: includes/class-pncp-health.php:358
 msgid "The site is behind Bunny CDN, but ScrapeLock sees Bunny's address instead of the visitor's. Limits and blocks then hit Bunny itself, i.e. many visitors at once. Use X-Real-IP from Bunny (one click on the Bots tab)."
 msgstr "Ο ιστότοπος είναι πίσω από Bunny CDN, αλλά το ScrapeLock βλέπει τη διεύθυνση του Bunny αντί για του επισκέπτη. Τα όρια και οι αποκλεισμοί χτυπούν τότε το ίδιο το Bunny, δηλαδή πολλούς επισκέπτες μαζί. Χρησιμοποιήστε το X-Real-IP από το Bunny (ένα κλικ στην καρτέλα Bots)."
 
-#: includes/class-pncp-health.php:356
+#: includes/class-pncp-health.php:363
 msgid "ScrapeLock sees a proxy's address for every visitor"
 msgstr "Το ScrapeLock βλέπει τη διεύθυνση ενός proxy για κάθε επισκέπτη"
 
 #. translators: %s: the IP ranges
-#: includes/class-pncp-health.php:376
+#: includes/class-pncp-health.php:383
 msgid "ScrapeLock allowed or private IPs include ranges that are too wide"
 msgstr "Οι επιτρεπόμενες ή ιδιωτικές IP του ScrapeLock περιέχουν πολύ ευρέα εύρη"
 
-#: includes/class-pncp-health.php:376
+#: includes/class-pncp-health.php:383
 #, php-format
 msgid "These ranges in \"Always allowed IPs\" or the private URL IPs cover a large part of the internet: %s. Every visitor in them skips the protection. Remove them and list only your own addresses."
 msgstr "Αυτά τα εύρη στις «Πάντα επιτρεπόμενες IP» ή στις IP των ιδιωτικών URL καλύπτουν μεγάλο μέρος του internet: %s. Κάθε επισκέπτης μέσα σε αυτά παρακάμπτει την προστασία. Αφαιρέστε τα και καταχωρίστε μόνο τις δικές σας διευθύνσεις."
 
 #. translators: %s: the IP ranges
-#: includes/class-pncp-health.php:381
+#: includes/class-pncp-health.php:388
 msgid "ScrapeLock trusted proxies include ranges that are too wide"
 msgstr "Τα έμπιστα proxies του ScrapeLock περιέχουν πολύ ευρέα εύρη"
 
-#: includes/class-pncp-health.php:381
+#: includes/class-pncp-health.php:388
 #, php-format
 msgid "These trusted proxy ranges cover a large part of the internet: %s. With them any visitor could choose its own IP with a header, so ScrapeLock ignores them. Remove them and list only the addresses of your own proxy or load balancer."
 msgstr "Αυτά τα εύρη έμπιστων proxies καλύπτουν μεγάλο μέρος του internet: %s. Με αυτά οποιοσδήποτε επισκέπτης θα μπορούσε να επιλέξει τη δική του IP με μια κεφαλίδα, οπότε το ScrapeLock τα αγνοεί. Αφαιρέστε τα και καταχωρίστε μόνο τις διευθύνσεις του δικού σας proxy ή load balancer."
 
-#: includes/class-pncp-health.php:390
+#: includes/class-pncp-health.php:397
 msgid "Set a CDN shared secret for ScrapeLock"
 msgstr "Ορίστε κοινό μυστικό CDN για το ScrapeLock"
 
-#: includes/class-pncp-health.php:390
+#: includes/class-pncp-health.php:397
 msgid "“Real visitor IP” is X-Forwarded-For with Cloudflare trusted, and no CDN shared secret is set. Anyone can send requests through Cloudflare (a Worker, a zone of their own) with any X-Forwarded-For, so ScrapeLock reads the visitor from CF-Connecting-IP and treats a request whose X-Forwarded-For does not match it as one whose IP may be forged: it is limited, but it earns no violations or bans and does not match the always-allowed or private IPs. Use CF-Connecting-IP as “Real visitor IP”, or have Cloudflare add the CDN shared secret to every request (a request header Transform Rule) and enter it on the Bots tab."
 msgstr "Η «Πραγματική IP επισκέπτη» είναι X-Forwarded-For με έμπιστο το Cloudflare και δεν έχει οριστεί κοινό μυστικό CDN. Οποιοσδήποτε μπορεί να στείλει αιτήματα μέσω του Cloudflare (ένα Worker, μια δική του ζώνη) με οποιοδήποτε X-Forwarded-For, οπότε το ScrapeLock διαβάζει τον επισκέπτη από το CF-Connecting-IP και αντιμετωπίζει ένα αίτημα του οποίου το X-Forwarded-For δεν ταιριάζει με αυτό ως αίτημα με πιθανώς πλαστή IP: περιορίζεται, αλλά δεν καταγράφει παραβάσεις ή αποκλεισμούς και δεν ταιριάζει με τις πάντα επιτρεπόμενες ή ιδιωτικές IP. Χρησιμοποιήστε το CF-Connecting-IP ως «Πραγματική IP επισκέπτη» ή βάλτε το Cloudflare να προσθέτει το κοινό μυστικό CDN σε κάθε αίτημα (ένα Transform Rule κεφαλίδας αιτήματος) και εισαγάγετέ το στην καρτέλα Bots."
 
-#: includes/class-pncp-health.php:390
+#: includes/class-pncp-health.php:397
 msgid "“Real visitor IP” trusts a CDN edge (Bunny CDN) for a header, and no CDN shared secret is set. Anyone can point a pull zone of their own at this server and make it send any visitor IP, so ScrapeLock treats these IPs as possibly forged: they are limited, but earn no violations or bans and do not match the always-allowed or private IPs. Have the CDN add the CDN shared secret to every request (an edge rule) and enter it on the Bots tab."
 msgstr "Η «Πραγματική IP επισκέπτη» εμπιστεύεται έναν edge κόμβο CDN (Bunny CDN) για μια κεφαλίδα και δεν έχει οριστεί κοινό μυστικό CDN. Οποιοσδήποτε μπορεί να στρέψει ένα δικό του pull zone σε αυτόν τον διακομιστή και να το κάνει να στέλνει οποιαδήποτε IP επισκέπτη, οπότε το ScrapeLock αντιμετωπίζει αυτές τις IP ως πιθανώς πλαστές: περιορίζονται, αλλά δεν καταγράφουν παραβάσεις ή αποκλεισμούς και δεν ταιριάζουν με τις πάντα επιτρεπόμενες ή ιδιωτικές IP. Βάλτε το CDN να προσθέτει το κοινό μυστικό CDN σε κάθε αίτημα (ένα edge rule) και εισαγάγετέ το στην καρτέλα Bots."
 
-#: includes/class-pncp-health.php:392
+#: includes/class-pncp-health.php:399
 msgid "ScrapeLock sees the real visitor IP"
 msgstr "Το ScrapeLock βλέπει την πραγματική IP του επισκέπτη"
 
-#: includes/class-pncp-health.php:392
+#: includes/class-pncp-health.php:399
 msgid "No CDN was found hiding the visitors' addresses on this request."
 msgstr "Δεν βρέθηκε CDN που να κρύβει τις διευθύνσεις των επισκεπτών σε αυτό το αίτημα."
 
-#: includes/class-pncp-health.php:405
-#: includes/class-pncp-health.php:411
+#: includes/class-pncp-health.php:412
+#: includes/class-pncp-health.php:418
 msgid "“Only through the CDN” does not protect this site yet"
 msgstr "Το «Μόνο μέσω του CDN» δεν προστατεύει ακόμη αυτόν τον ιστότοπο"
 
-#: includes/class-pncp-health.php:408
+#: includes/class-pncp-health.php:415
 msgid "ScrapeLock “Only through the CDN” is not in use"
 msgstr "Το «Μόνο μέσω του CDN» του ScrapeLock δεν χρησιμοποιείται"
 
-#: includes/class-pncp-health.php:408
+#: includes/class-pncp-health.php:415
 msgid "Requests that go around the CDN are not refused. Turn it on (Bots tab) once the CDN sends the shared secret."
 msgstr "Τα αιτήματα που παρακάμπτουν το CDN δεν απορρίπτονται. Ενεργοποιήστε το (καρτέλα Bots) μόλις το CDN στέλνει το κοινό μυστικό."
 
-#: includes/class-pncp-health.php:413
+#: includes/class-pncp-health.php:420
 msgid "ScrapeLock refuses requests that go around the CDN"
 msgstr "Το ScrapeLock απορρίπτει τα αιτήματα που παρακάμπτουν το CDN"
 
-#: includes/class-pncp-health.php:413
+#: includes/class-pncp-health.php:420
 msgid "Requests without the CDN shared secret get a 403."
 msgstr "Τα αιτήματα χωρίς το κοινό μυστικό CDN παίρνουν 403."
 
-#: includes/class-pncp-health.php:424
+#: includes/class-pncp-health.php:431
 msgid "The ScrapeLock early check is off"
 msgstr "Ο πρώιμος έλεγχος του ScrapeLock είναι ανενεργός"
 
-#: includes/class-pncp-health.php:424
+#: includes/class-pncp-health.php:431
 msgid "Bots are checked when the plugin loads, as usual."
 msgstr "Τα bots ελέγχονται όταν φορτώνει το πρόσθετο, όπως συνήθως."
 
-#: includes/class-pncp-health.php:427
+#: includes/class-pncp-health.php:434
 msgid "The ScrapeLock early check is running"
 msgstr "Ο πρώιμος έλεγχος του ScrapeLock λειτουργεί"
 
-#: includes/class-pncp-health.php:427
+#: includes/class-pncp-health.php:434
 msgid "Its file in wp-content/mu-plugins is in place: bots are stopped before other plugins load."
 msgstr "Το αρχείο του στο wp-content/mu-plugins είναι στη θέση του: τα bots σταματούν πριν φορτωθούν τα άλλα πρόσθετα."
 
-#: includes/class-pncp-health.php:429
+#: includes/class-pncp-health.php:436
 msgid "The ScrapeLock early check is on but not running"
 msgstr "Ο πρώιμος έλεγχος του ScrapeLock είναι ενεργός αλλά δεν λειτουργεί"
 
-#: includes/class-pncp-health.php:429
+#: includes/class-pncp-health.php:436
 msgid "Its file in wp-content/mu-plugins is missing or out of date (the server does not allow direct file writes). Bots are still checked, only later. Save the settings again, or turn the setting off."
 msgstr "Το αρχείο του στο wp-content/mu-plugins λείπει ή είναι παρωχημένο (ο διακομιστής δεν επιτρέπει απευθείας εγγραφή αρχείων). Τα bots εξακολουθούν να ελέγχονται, απλώς αργότερα. Αποθηκεύστε ξανά τις ρυθμίσεις ή απενεργοποιήστε τη ρύθμιση."
 
-#: includes/class-pncp-health.php:444
+#: includes/class-pncp-health.php:451
 msgid "A page cache answers before ScrapeLock"
 msgstr "Μια page cache απαντά πριν από το ScrapeLock"
 
-#: includes/class-pncp-health.php:444
+#: includes/class-pncp-health.php:451
 msgid "A page cache plugin serves stored pages before WordPress loads, so the bot list, the page limits and the blocks do not apply to them. Turn on the pre-cache check in the Bots tab."
 msgstr "Ένα πρόσθετο page cache σερβίρει αποθηκευμένες σελίδες πριν φορτωθεί το WordPress, οπότε η λίστα bots, τα όρια σελίδων και οι αποκλεισμοί δεν ισχύουν για αυτές. Ενεργοποιήστε τον έλεγχο πριν από την cache στην καρτέλα Bots."
 
-#: includes/class-pncp-health.php:446
+#: includes/class-pncp-health.php:453
 msgid "The ScrapeLock pre-cache check is off"
 msgstr "Ο έλεγχος πριν από την cache του ScrapeLock είναι ανενεργός"
 
-#: includes/class-pncp-health.php:446
+#: includes/class-pncp-health.php:453
 msgid "Pages served from the page cache are not checked first; the normal check works as usual."
 msgstr "Οι σελίδες που σερβίρονται από την page cache δεν ελέγχονται πρώτα· ο κανονικός έλεγχος λειτουργεί όπως συνήθως."
 
-#: includes/class-pncp-health.php:449
+#: includes/class-pncp-health.php:456
 msgid "The ScrapeLock pre-cache check is running"
 msgstr "Ο έλεγχος πριν από την cache του ScrapeLock λειτουργεί"
 
-#: includes/class-pncp-health.php:449
+#: includes/class-pncp-health.php:456
 msgid "wp-config.php loads the check before the page cache."
 msgstr "Το wp-config.php φορτώνει τον έλεγχο πριν από την page cache."
 
-#: includes/class-pncp-health.php:451
+#: includes/class-pncp-health.php:458
 msgid "The ScrapeLock pre-cache check is on but not running"
 msgstr "Ο έλεγχος πριν από την cache του ScrapeLock είναι ενεργός αλλά δεν λειτουργεί"
 
-#: includes/class-pncp-health.php:451
+#: includes/class-pncp-health.php:458
 msgid "wp-config.php does not load it (it could not be changed, or the folder uploads/scrapelock could not be created). The normal check works as before; the Bots tab shows the lines to add by hand."
 msgstr "Το wp-config.php δεν τον φορτώνει (δεν μπόρεσε να αλλάξει ή ο φάκελος uploads/scrapelock δεν μπόρεσε να δημιουργηθεί). Ο κανονικός έλεγχος λειτουργεί όπως πριν· η καρτέλα Bots δείχνει τις γραμμές για χειροκίνητη προσθήκη."
 
-#: includes/class-pncp-health.php:461
+#: includes/class-pncp-health.php:468
 msgid "ScrapeLock Lockdown is off from the server"
 msgstr "Το Lockdown του ScrapeLock είναι απενεργοποιημένο από τον διακομιστή"
 
-#: includes/class-pncp-health.php:461
+#: includes/class-pncp-health.php:468
 msgid "SCRAPELOCK_UNLOCK is set in wp-config.php, so the lock is not applied. Connect the authenticator app again, then remove that line."
 msgstr "Το SCRAPELOCK_UNLOCK είναι ορισμένο στο wp-config.php, οπότε το κλείδωμα δεν εφαρμόζεται. Συνδέστε ξανά την εφαρμογή επαλήθευσης και μετά αφαιρέστε εκείνη τη γραμμή."
 
-#: includes/class-pncp-health.php:464
+#: includes/class-pncp-health.php:471
 msgid "ScrapeLock Lockdown data was changed outside WordPress"
 msgstr "Τα δεδομένα του Lockdown του ScrapeLock άλλαξαν εκτός WordPress"
 
-#: includes/class-pncp-health.php:464
+#: includes/class-pncp-health.php:471
 msgid "The lock state in the database no longer matches its signature or the guard file. If you did not change the keys in wp-config.php, someone changed the database directly; while the guard file says the site is locked, it stays locked. Check the site with a security scanner and change the database password."
 msgstr "Η κατάσταση κλειδώματος στη βάση δεδομένων δεν ταιριάζει πια με την υπογραφή της ή με το αρχείο φύλαξης. Αν δεν αλλάξατε τα κλειδιά στο wp-config.php, κάποιος άλλαξε απευθείας τη βάση δεδομένων· όσο το αρχείο φύλαξης λέει ότι ο ιστότοπος είναι κλειδωμένος, μένει κλειδωμένος. Ελέγξτε τον ιστότοπο με έναν scanner ασφαλείας και αλλάξτε τον κωδικό της βάσης δεδομένων."
 
-#: includes/class-pncp-health.php:467
+#: includes/class-pncp-health.php:474
 msgid "ScrapeLock Lockdown: the security keys are not in wp-config.php"
 msgstr "Lockdown του ScrapeLock: τα κλειδιά ασφαλείας δεν είναι στο wp-config.php"
 
-#: includes/class-pncp-health.php:467
+#: includes/class-pncp-health.php:474
 msgid "AUTH_KEY and AUTH_SALT are not defined in wp-config.php, so WordPress keeps them in the database. Lockdown encrypts and signs its data with them: someone who can change the database could then also read them. Add the keys to wp-config.php (from https://api.wordpress.org/secret-key/1.1/salt/) and connect the authenticator app again."
 msgstr "Τα AUTH_KEY και AUTH_SALT δεν ορίζονται στο wp-config.php, οπότε το WordPress τα κρατά στη βάση δεδομένων. Το Lockdown κρυπτογραφεί και υπογράφει τα δεδομένα του με αυτά: όποιος μπορεί να αλλάξει τη βάση δεδομένων θα μπορούσε τότε να τα διαβάσει επίσης. Προσθέστε τα κλειδιά στο wp-config.php (από το https://api.wordpress.org/secret-key/1.1/salt/) και συνδέστε ξανά την εφαρμογή επαλήθευσης."
 
-#: includes/class-pncp-health.php:472
+#: includes/class-pncp-health.php:479
 msgid "ScrapeLock Lockdown is kept by the line in wp-config.php"
 msgstr "Το Lockdown του ScrapeLock διατηρείται από τη γραμμή στο wp-config.php"
 
-#: includes/class-pncp-health.php:472
+#: includes/class-pncp-health.php:479
 msgid "WordPress cannot write to wp-content/mu-plugins or any other folder of wp-content, so the lock is kept outside the database by the line SCRAPELOCK_LOCKED in wp-config.php: if the Lockdown data in the database is deleted or changed, the site stays locked. Someone who can change the database directly could still deactivate ScrapeLock itself, and the active plugins and the theme are not kept from the start of every request. Let the web server write to wp-content/mu-plugins, then lock the site again."
 msgstr "Το WordPress δεν μπορεί να γράψει στο wp-content/mu-plugins ή σε άλλον φάκελο του wp-content, οπότε το κλείδωμα διατηρείται εκτός βάσης δεδομένων από τη γραμμή SCRAPELOCK_LOCKED στο wp-config.php: αν τα δεδομένα του Lockdown στη βάση δεδομένων διαγραφούν ή αλλάξουν, ο ιστότοπος μένει κλειδωμένος. Όποιος μπορεί να αλλάξει απευθείας τη βάση δεδομένων θα μπορούσε ωστόσο να απενεργοποιήσει το ίδιο το ScrapeLock, και τα ενεργά πρόσθετα και το θέμα δεν προστατεύονται από την αρχή κάθε αιτήματος. Επιτρέψτε στον web server να γράφει στο wp-content/mu-plugins και μετά κλειδώστε ξανά τον ιστότοπο."
 
-#: includes/class-pncp-health.php:474
+#: includes/class-pncp-health.php:481
 msgid "ScrapeLock Lockdown is not protected yet"
 msgstr "Το Lockdown του ScrapeLock δεν προστατεύεται ακόμη"
 
-#: includes/class-pncp-health.php:474
+#: includes/class-pncp-health.php:481
 msgid "The site is locked, but WordPress cannot write to any folder of wp-content, and the lock line SCRAPELOCK_LOCKED for this lock is not in wp-config.php (it is missing, from an earlier lock, or not valid for this site): everything about the lock is in the database only, and someone who can change the database directly could delete it so that the site looks as if it had never been locked. Add the line shown on the Lockdown page to wp-config.php."
 msgstr "Ο ιστότοπος είναι κλειδωμένος, αλλά το WordPress δεν μπορεί να γράψει σε κανέναν φάκελο του wp-content και η γραμμή κλειδώματος SCRAPELOCK_LOCKED για αυτό το κλείδωμα δεν είναι στο wp-config.php (λείπει, είναι από προηγούμενο κλείδωμα ή δεν ισχύει για αυτόν τον ιστότοπο): ό,τι αφορά το κλείδωμα βρίσκεται μόνο στη βάση δεδομένων και όποιος μπορεί να αλλάξει απευθείας τη βάση δεδομένων θα μπορούσε να το διαγράψει ώστε ο ιστότοπος να φαίνεται σαν να μην κλειδώθηκε ποτέ. Προσθέστε στο wp-config.php τη γραμμή που εμφανίζεται στη σελίδα Lockdown."
 
-#: includes/class-pncp-health.php:477
+#: includes/class-pncp-health.php:484
 msgid "ScrapeLock Lockdown: remove the lock line from wp-config.php"
 msgstr "Lockdown του ScrapeLock: αφαιρέστε τη γραμμή κλειδώματος από το wp-config.php"
 
-#: includes/class-pncp-health.php:477
+#: includes/class-pncp-health.php:484
 msgid "The site is unlocked, but wp-config.php still has the line SCRAPELOCK_LOCKED of the lock that has ended. Remove it: while it is there, if the Lockdown data is deleted from the database, the site locks again."
 msgstr "Ο ιστότοπος είναι ξεκλείδωτος, αλλά το wp-config.php έχει ακόμη τη γραμμή SCRAPELOCK_LOCKED του κλειδώματος που έληξε. Αφαιρέστε την: όσο υπάρχει, αν τα δεδομένα του Lockdown διαγραφούν από τη βάση δεδομένων, ο ιστότοπος κλειδώνει ξανά."
 
 #. translators: %s: folder of the lock file
-#: includes/class-pncp-health.php:482
+#: includes/class-pncp-health.php:489
 #, php-format
 msgid "The file wp-content/mu-plugins/scrapelock-lockdown-guard.php could not be written, so the lock is kept by a signed lock file in %s. If the Lockdown data in the database is deleted or changed the site stays locked, but someone who can change the database directly could still deactivate ScrapeLock itself, and the active plugins and the theme are not kept from the start of every request. Let the web server write to wp-content/mu-plugins, then lock the site again."
 msgstr "Το αρχείο wp-content/mu-plugins/scrapelock-lockdown-guard.php δεν μπόρεσε να γραφτεί, οπότε το κλείδωμα διατηρείται από ένα υπογεγραμμένο αρχείο κλειδώματος στο %s. Αν τα δεδομένα του Lockdown στη βάση δεδομένων διαγραφούν ή αλλάξουν, ο ιστότοπος μένει κλειδωμένος, αλλά όποιος μπορεί να αλλάξει απευθείας τη βάση δεδομένων θα μπορούσε ωστόσο να απενεργοποιήσει το ίδιο το ScrapeLock, και τα ενεργά πρόσθετα και το θέμα δεν προστατεύονται από την αρχή κάθε αιτήματος. Επιτρέψτε στον web server να γράφει στο wp-content/mu-plugins και μετά κλειδώστε ξανά τον ιστότοπο."
 
 #. translators: %s: folder of the lock file
-#: includes/class-pncp-health.php:487
+#: includes/class-pncp-health.php:494
 #, php-format
 msgid "The file wp-content/mu-plugins/scrapelock-lockdown-guard.php could not be written, and the signed lock file is not written yet, although %s can be written: for now everything about the lock is in the database only. ScrapeLock writes the lock file in its hourly check; to write it now, unlock and lock the site again."
 msgstr "Το αρχείο wp-content/mu-plugins/scrapelock-lockdown-guard.php δεν μπόρεσε να γραφτεί και το υπογεγραμμένο αρχείο κλειδώματος δεν έχει γραφτεί ακόμη, αν και το %s είναι εγγράψιμο: προς το παρόν ό,τι αφορά το κλείδωμα βρίσκεται μόνο στη βάση δεδομένων. Το ScrapeLock γράφει το αρχείο κλειδώματος στον ωριαίο έλεγχό του· για να γραφτεί τώρα, ξεκλειδώστε και κλειδώστε ξανά τον ιστότοπο."
 
-#: includes/class-pncp-health.php:489
+#: includes/class-pncp-health.php:496
 msgid "The file wp-content/mu-plugins/scrapelock-lockdown-guard.php could not be written, and no other folder of wp-content either: everything about the lock is in the database only. Someone who can change the database directly could delete it and open the lock without it being noticed. Let the web server write to wp-content/mu-plugins, then lock the site again."
 msgstr "Το αρχείο wp-content/mu-plugins/scrapelock-lockdown-guard.php δεν μπόρεσε να γραφτεί, ούτε κανένας άλλος φάκελος του wp-content: ό,τι αφορά το κλείδωμα βρίσκεται μόνο στη βάση δεδομένων. Όποιος μπορεί να αλλάξει απευθείας τη βάση δεδομένων θα μπορούσε να το διαγράψει και να ανοίξει το κλείδωμα χωρίς να γίνει αντιληπτό. Επιτρέψτε στον web server να γράφει στο wp-content/mu-plugins και μετά κλειδώστε ξανά τον ιστότοπο."
 
-#: includes/class-pncp-health.php:491
+#: includes/class-pncp-health.php:498
 msgid "ScrapeLock Lockdown works without its guard file"
 msgstr "Το Lockdown του ScrapeLock λειτουργεί χωρίς το αρχείο φύλαξής του"
 
-#: includes/class-pncp-health.php:494
+#: includes/class-pncp-health.php:501
 msgid "ScrapeLock Lockdown is not set up"
 msgstr "Το Lockdown του ScrapeLock δεν έχει ρυθμιστεί"
 
-#: includes/class-pncp-health.php:494
+#: includes/class-pncp-health.php:501
 msgid "Lockdown is optional: it freezes changes to plugins, themes, users and settings until it is unlocked with an authenticator app."
 msgstr "Το Lockdown είναι προαιρετικό: παγώνει τις αλλαγές σε πρόσθετα, θέματα, χρήστες και ρυθμίσεις μέχρι να ξεκλειδωθεί με εφαρμογή επαλήθευσης."
 
-#: includes/class-pncp-health.php:497
+#: includes/class-pncp-health.php:504
 msgid "ScrapeLock Lockdown is unlocked"
 msgstr "Το Lockdown του ScrapeLock είναι ξεκλείδωτο"
 
-#: includes/class-pncp-health.php:497
+#: includes/class-pncp-health.php:504
 msgid "Changes to the site are allowed. Lock it again when you are done."
 msgstr "Οι αλλαγές στον ιστότοπο επιτρέπονται. Κλειδώστε τον ξανά όταν τελειώσετε."
 
 #. translators: %d: number of updates.
-#: includes/class-pncp-health.php:505
+#: includes/class-pncp-health.php:512
 #, php-format
 msgid "The site is locked: %d update is waiting"
 msgid_plural "The site is locked: %d updates are waiting"
 msgstr[0] "Ο ιστότοπος είναι κλειδωμένος: %d ενημέρωση σε αναμονή"
 msgstr[1] "Ο ιστότοπος είναι κλειδωμένος: %d ενημερώσεις σε αναμονή"
 
-#: includes/class-pncp-health.php:506
+#: includes/class-pncp-health.php:513
 msgid "While locked, updates are not installed, not even automatically (so WordPress also reports background updates as off). Unlock with the authenticator app, update, then lock again."
 msgstr "Όσο είναι κλειδωμένος, οι ενημερώσεις δεν εγκαθίστανται, ούτε αυτόματα (γι' αυτό το WordPress αναφέρει επίσης τις ενημερώσεις στο παρασκήνιο ως ανενεργές). Ξεκλειδώστε με την εφαρμογή επαλήθευσης, ενημερώστε και κλειδώστε ξανά."
 
-#: includes/class-pncp-health.php:510
+#: includes/class-pncp-health.php:517
 msgid "The site is locked by ScrapeLock Lockdown"
 msgstr "Ο ιστότοπος είναι κλειδωμένος από το Lockdown του ScrapeLock"
 
-#: includes/class-pncp-health.php:510
+#: includes/class-pncp-health.php:517
 msgid "Plugins, themes, users and settings cannot be changed until it is unlocked with the authenticator app. Automatic updates wait too (so WordPress reports background updates as off)."
 msgstr "Τα πρόσθετα, τα θέματα, οι χρήστες και οι ρυθμίσεις δεν μπορούν να αλλάξουν μέχρι να ξεκλειδωθεί με την εφαρμογή επαλήθευσης. Οι αυτόματες ενημερώσεις περιμένουν επίσης (γι' αυτό το WordPress αναφέρει τις ενημερώσεις στο παρασκήνιο ως ανενεργές)."
 
-#: includes/class-pncp-health.php:524
+#: includes/class-pncp-health.php:531
 msgid "The ScrapeLock file fingerprint was changed outside WordPress"
 msgstr "Το αποτύπωμα αρχείων του ScrapeLock άλλαξε εκτός WordPress"
 
-#: includes/class-pncp-health.php:524
+#: includes/class-pncp-health.php:531
 #: includes/class-pncp-lockdown.php:1006
 msgid "The fingerprint of the code files was changed or removed in the database while the site was locked, so new or changed files might have been hidden. Check the files with a security scanner; a new fingerprint is taken the next time you lock the site."
 msgstr "Το αποτύπωμα των αρχείων κώδικα άλλαξε ή αφαιρέθηκε στη βάση δεδομένων όσο ο ιστότοπος ήταν κλειδωμένος, οπότε νέα ή αλλαγμένα αρχεία μπορεί να έχουν κρυφτεί. Ελέγξτε τα αρχεία με έναν scanner ασφαλείας· ένα νέο αποτύπωμα λαμβάνεται την επόμενη φορά που θα κλειδώσετε τον ιστότοπο."
 
-#: includes/class-pncp-health.php:529
+#: includes/class-pncp-health.php:536
 msgid "The ScrapeLock file check has not run for more than 3 hours"
 msgstr "Ο έλεγχος αρχείων του ScrapeLock δεν έχει εκτελεστεί για πάνω από 3 ώρες"
 
-#: includes/class-pncp-health.php:529
+#: includes/class-pncp-health.php:536
 msgid "The file check runs every hour through WordPress's scheduled tasks (cron). If DISABLE_WP_CRON is set in wp-config.php, add a real cron job that calls wp-cron.php, or run \"wp cron event run --due-now\" regularly."
 msgstr "Ο έλεγχος αρχείων εκτελείται κάθε ώρα μέσω των προγραμματισμένων εργασιών του WordPress (cron). Αν το DISABLE_WP_CRON είναι ορισμένο στο wp-config.php, προσθέστε ένα πραγματικό cron job που καλεί το wp-cron.php ή τρέχετε τακτικά \"wp cron event run --due-now\"."
 
 #. translators: %d: number of files.
-#: includes/class-pncp-health.php:537
+#: includes/class-pncp-health.php:544
 #, php-format
 msgid "ScrapeLock found %d changed code file"
 msgid_plural "ScrapeLock found %d changed code files"
 msgstr[0] "Το ScrapeLock βρήκε %d αλλαγμένο αρχείο κώδικα"
 msgstr[1] "Το ScrapeLock βρήκε %d αλλαγμένα αρχεία κώδικα"
 
-#: includes/class-pncp-health.php:538
+#: includes/class-pncp-health.php:545
 msgid "Code files were added or changed while the site was locked, or differ from the official copies on WordPress.org. Nobody can install or update anything while the site is locked, so a file you do not recognise is often a backdoor uploaded through a vulnerable plugin. The list is on the Lockdown tab."
 msgstr "Αρχεία κώδικα προστέθηκαν ή άλλαξαν όσο ο ιστότοπος ήταν κλειδωμένος ή διαφέρουν από τα επίσημα αντίγραφα στο WordPress.org. Κανείς δεν μπορεί να εγκαταστήσει ή να ενημερώσει κάτι όσο ο ιστότοπος είναι κλειδωμένος, οπότε ένα αρχείο που δεν αναγνωρίζετε είναι συχνά backdoor που ανέβηκε μέσω ευάλωτου πρόσθετου. Η λίστα βρίσκεται στην καρτέλα Lockdown."
 
-#: includes/class-pncp-health.php:543
+#: includes/class-pncp-health.php:550
 msgid "ScrapeLock file integrity is not active"
 msgstr "Η ακεραιότητα αρχείων του ScrapeLock δεν είναι ενεργή"
 
-#: includes/class-pncp-health.php:543
+#: includes/class-pncp-health.php:550
 msgid "The fingerprint of the code files is taken when the site is locked with Lockdown, and checked every hour while it stays locked."
 msgstr "Το αποτύπωμα των αρχείων κώδικα λαμβάνεται όταν ο ιστότοπος κλειδώνεται με Lockdown και ελέγχεται κάθε ώρα όσο μένει κλειδωμένος."
 
-#: includes/class-pncp-health.php:545
+#: includes/class-pncp-health.php:552
 msgid "No changed code files"
 msgstr "Κανένα αλλαγμένο αρχείο κώδικα"
 
-#: includes/class-pncp-health.php:545
+#: includes/class-pncp-health.php:552
 msgid "No code file was added or changed since the site was locked, and WordPress and its plugins from WordPress.org match their official copies."
 msgstr "Κανένα αρχείο κώδικα δεν προστέθηκε ή άλλαξε από τότε που κλειδώθηκε ο ιστότοπος και το WordPress και τα πρόσθετά του από το WordPress.org ταιριάζουν με τα επίσημα αντίγραφά τους."
 
-#: includes/class-pncp-health.php:596
+#: includes/class-pncp-health.php:603
 msgid "The site's requests to itself reach it"
 msgstr "Τα αιτήματα του ιστότοπου προς τον εαυτό του φτάνουν σε αυτόν"
 
-#: includes/class-pncp-health.php:599
+#: includes/class-pncp-health.php:606
 msgid "Something refuses the site's requests to itself on its public address"
 msgstr "Κάτι απορρίπτει τα αιτήματα του ιστότοπου προς τον εαυτό του στη δημόσια διεύθυνσή του"
 
-#: includes/class-pncp-health.php:599
+#: includes/class-pncp-health.php:606
 msgid "The site cannot reach itself"
 msgstr "Ο ιστότοπος δεν μπορεί να φτάσει στον εαυτό του"
 
-#: includes/class-pncp-health.php:627
+#: includes/class-pncp-health.php:634
 #: includes/class-pncp-site-files.php:291
 msgid "Check again now"
 msgstr "Νέος έλεγχος τώρα"
 
 #. translators: %d: HTTP status code, e.g. 403
 #. translators: %d: HTTP status code
-#: includes/class-pncp-health.php:776
+#: includes/class-pncp-health.php:783
 #: includes/class-pncp-stealth-status.php:406
 #, php-format
 msgid "HTTP %d"
 msgstr "HTTP %d"
 
-#: includes/class-pncp-health.php:782
+#: includes/class-pncp-health.php:789
 msgid "the uploads folder is not available"
 msgstr "ο φάκελος uploads δεν είναι διαθέσιμος"
 
-#: includes/class-pncp-health.php:785
+#: includes/class-pncp-health.php:792
 msgid "the uploads folder cannot be written"
 msgstr "ο φάκελος uploads δεν είναι εγγράψιμος"
 
-#: includes/class-pncp-health.php:788
+#: includes/class-pncp-health.php:795
 msgid "no test file could be written in the folders"
 msgstr "δεν μπόρεσε να γραφτεί κανένα δοκιμαστικό αρχείο στους φακέλους"
 
-#: includes/class-pncp-health.php:791
+#: includes/class-pncp-health.php:798
 msgid "the test files written in the folders could not be fetched"
 msgstr "τα δοκιμαστικά αρχεία που γράφτηκαν στους φακέλους δεν μπόρεσαν να ανακτηθούν"
 
-#: includes/class-pncp-health.php:794
+#: includes/class-pncp-health.php:801
 msgid "the uploads folder is served from another address"
 msgstr "ο φάκελος uploads σερβίρεται από άλλη διεύθυνση"
 
-#: includes/class-pncp-health.php:796
+#: includes/class-pncp-health.php:803
 msgid "it redirects to another address"
 msgstr "ανακατευθύνει σε άλλη διεύθυνση"
 
-#: includes/class-pncp-health.php:813
+#: includes/class-pncp-health.php:820
 msgid "robots.txt asks every bot to stay away"
 msgstr "το robots.txt ζητά από κάθε bot να μένει μακριά"
 
-#: includes/class-pncp-health.php:813
+#: includes/class-pncp-health.php:820
 msgid "“Discourage search engines from indexing this site” is on (Settings → Reading), so WordPress asks every bot to stay away and ScrapeLock adds nothing to robots.txt."
 msgstr "Το «Αποθάρρυνση των μηχανών αναζήτησης από την ευρετηρίαση αυτού του ιστότοπου» είναι ενεργό (Ρυθμίσεις → Ανάγνωση), οπότε το WordPress ζητά από κάθε bot να μένει μακριά και το ScrapeLock δεν προσθέτει τίποτα στο robots.txt."
 
-#: includes/class-pncp-health.php:829
+#: includes/class-pncp-health.php:836
 msgid "robots.txt belongs to the main site of the network"
 msgstr "Το robots.txt ανήκει στον κύριο ιστότοπο του δικτύου"
 
-#: includes/class-pncp-health.php:829
+#: includes/class-pncp-health.php:836
 msgid "In a network with sites in folders, crawlers read only the robots.txt of the main site, so the AI crawler lines come from the main site's ScrapeLock settings. The bot trap of this site is not listed there; polite crawlers are kept away from it by its nofollow link only."
 msgstr "Σε δίκτυο με ιστότοπους σε φακέλους, οι crawlers διαβάζουν μόνο το robots.txt του κύριου ιστότοπου, οπότε οι γραμμές για τους AI crawlers προέρχονται από τις ρυθμίσεις ScrapeLock του κύριου ιστότοπου. Η παγίδα για bots αυτού του ιστότοπου δεν αναφέρεται εκεί· οι ευγενικοί crawlers κρατιούνται μακριά της μόνο από τον σύνδεσμο nofollow της."
 
-#: includes/class-pncp-health.php:895
+#: includes/class-pncp-health.php:902
 msgid "ScrapeLock adds nothing to robots.txt"
 msgstr "Το ScrapeLock δεν προσθέτει τίποτα στο robots.txt"
 
-#: includes/class-pncp-health.php:895
+#: includes/class-pncp-health.php:902
 msgid "Protection is off, or the bot trap, the AI crawler lines, the web archive lines and Content Signals are all off, so there is nothing to check."
 msgstr "Η προστασία είναι ανενεργή ή η παγίδα για bots, οι γραμμές για AI crawlers, οι γραμμές για αρχεία ιστού και τα Content Signals είναι όλα ανενεργά, οπότε δεν υπάρχει τίποτα για έλεγχο."
 
-#: includes/class-pncp-health.php:1133
+#: includes/class-pncp-health.php:1140
 msgid "Your site also serves llms.txt, a list of your content written for AI tools, while ScrapeLock asks AI crawlers to stay away. ScrapeLock leaves llms.txt open to every bot and does not change it. If you do not want to offer your content to AI tools, remove it (the option of the plugin that makes it, or the file in the site's root folder)."
 msgstr "Ο ιστότοπός σας σερβίρει επίσης llms.txt, μια λίστα του περιεχομένου σας γραμμένη για εργαλεία AI, ενώ το ScrapeLock ζητά από τους AI crawlers να μένουν μακριά. Το ScrapeLock αφήνει το llms.txt ανοιχτό σε κάθε bot και δεν το αλλάζει. Αν δεν θέλετε να προσφέρετε το περιεχόμενό σας σε εργαλεία AI, αφαιρέστε το (την επιλογή του πρόσθετου που το δημιουργεί ή το αρχείο στον ριζικό φάκελο του ιστότοπου)."
 
-#: includes/class-pncp-health.php:1135
+#: includes/class-pncp-health.php:1142
 msgid "It is a file in the site's root folder, so it replaces any llms.txt a plugin makes."
 msgstr "Είναι αρχείο στον ριζικό φάκελο του ιστότοπου, οπότε αντικαθιστά οποιοδήποτε llms.txt δημιουργεί ένα πρόσθετο."
 
 #. translators: %s: address of robots.txt
-#: includes/class-pncp-health.php:1143
+#: includes/class-pncp-health.php:1150
 #, php-format
 msgid "%s returns a web page instead of a text file, so crawlers find no rules at all."
 msgstr "Το %s επιστρέφει ιστοσελίδα αντί για αρχείο κειμένου, οπότε οι crawlers δεν βρίσκουν κανέναν κανόνα."
 
 #. translators: 1: address of robots.txt, 2: HTTP status code
-#: includes/class-pncp-health.php:1146
+#: includes/class-pncp-health.php:1153
 #, php-format
 msgid "%1$s answers with HTTP %2$d, so crawlers find no rules at all: the bot trap, AI crawler and Content-Signal lines that ScrapeLock adds are not sent."
 msgstr "Το %1$s απαντά με HTTP %2$d, οπότε οι crawlers δεν βρίσκουν κανέναν κανόνα: οι γραμμές για την παγίδα bots, τους AI crawlers και τα Content-Signal που προσθέτει το ScrapeLock δεν στέλνονται."
 
-#: includes/class-pncp-health.php:1149
+#: includes/class-pncp-health.php:1156
 msgid "With plain permalinks (Settings → Permalinks) WordPress cannot answer /robots.txt itself: choose another permalink structure, or create the file with the lines below."
 msgstr "Με απλούς μόνιμους συνδέσμους (Ρυθμίσεις → Μόνιμοι σύνδεσμοι) το WordPress δεν μπορεί να απαντήσει μόνο του στο /robots.txt: επιλέξτε άλλη δομή μόνιμων συνδέσμων ή δημιουργήστε το αρχείο με τις παρακάτω γραμμές."
 
-#: includes/class-pncp-health.php:1152
+#: includes/class-pncp-health.php:1159
 msgid "The robots.txt WordPress would send, ScrapeLock's lines included:"
 msgstr "Το robots.txt που θα έστελνε το WordPress, μαζί με τις γραμμές του ScrapeLock:"
 
-#: includes/class-pncp-health.php:1156
+#: includes/class-pncp-health.php:1163
 msgid "On Nginx, a “location = /robots.txt” block without “try_files $uri /index.php?$args;” answers itself instead of passing the request to WordPress: add that line to it, or remove the block. Do not create a robots.txt file: it would replace the one WordPress makes, with its sitemap lines."
 msgstr "Σε Nginx, ένα block «location = /robots.txt» χωρίς «try_files $uri /index.php?$args;» απαντά μόνο του αντί να περάσει το αίτημα στο WordPress: προσθέστε του αυτή τη γραμμή ή αφαιρέστε το block. Μη δημιουργήσετε αρχείο robots.txt: θα αντικαθιστούσε αυτό που δημιουργεί το WordPress, με τις γραμμές του sitemap."
 
-#: includes/class-pncp-health.php:1158
+#: includes/class-pncp-health.php:1165
 msgid "The lines ScrapeLock adds:"
 msgstr "Οι γραμμές που προσθέτει το ScrapeLock:"
 
-#: includes/class-pncp-health.php:1160
+#: includes/class-pncp-health.php:1167
 msgid "No robots.txt is served"
 msgstr "Δεν σερβίρεται robots.txt"
 
 #. translators: 1: address of robots.txt, 2: why it could not be fetched
-#: includes/class-pncp-health.php:1167
+#: includes/class-pncp-health.php:1174
 #, php-format
 msgid "WordPress is in a folder, and crawlers read only %1$s, which WordPress does not make. ScrapeLock could not fetch it from the server (%2$s): check that it has the lines below."
 msgstr "Το WordPress είναι σε φάκελο και οι crawlers διαβάζουν μόνο το %1$s, το οποίο δεν δημιουργεί το WordPress. Το ScrapeLock δεν μπόρεσε να το ανακτήσει από τον διακομιστή (%2$s): ελέγξτε ότι έχει τις παρακάτω γραμμές."
 
-#: includes/class-pncp-health.php:1168
-#: includes/class-pncp-health.php:1174
+#: includes/class-pncp-health.php:1175
+#: includes/class-pncp-health.php:1181
 msgid "ScrapeLock could not check robots.txt"
 msgstr "Το ScrapeLock δεν μπόρεσε να ελέγξει το robots.txt"
 
 #. translators: 1: address of robots.txt, 2: why it could not be fetched
-#: includes/class-pncp-health.php:1171
+#: includes/class-pncp-health.php:1178
 #, php-format
 msgid "There is no robots.txt file in the site's root folder, so the web server should send the one WordPress makes, with ScrapeLock's lines. ScrapeLock could not fetch %1$s from the server to confirm it (%2$s). Open it in a browser to see what crawlers get."
 msgstr "Δεν υπάρχει αρχείο robots.txt στον ριζικό φάκελο του ιστότοπου, οπότε ο web server θα πρέπει να στέλνει αυτό που δημιουργεί το WordPress, με τις γραμμές του ScrapeLock. Το ScrapeLock δεν μπόρεσε να ανακτήσει το %1$s από τον διακομιστή για να το επιβεβαιώσει (%2$s). Ανοίξτε το σε browser για να δείτε τι παίρνουν οι crawlers."
 
 #. translators: %s: why the address could not be fetched
-#: includes/class-pncp-health.php:1194
+#: includes/class-pncp-health.php:1201
 #, php-format
 msgid "(Checked in the file itself: the address could not be fetched from the server: %s.)"
 msgstr "(Ελέγχθηκε στο ίδιο το αρχείο: η διεύθυνση δεν μπόρεσε να ανακτηθεί από τον διακομιστή: %s.)"
 
 #. translators: %s: address of robots.txt
-#: includes/class-pncp-health.php:1198
+#: includes/class-pncp-health.php:1205
 #, php-format
 msgid "%s tells every crawler to stay away from the whole site (“Disallow: /” for “User-agent: *”), Google and Bing included, so your pages can disappear from search results. ScrapeLock asks this only of AI crawlers and the other bots you block. Purge the page cache and the CDN cache and check again; if it stays, find the plugin, the file or the host setting that adds the line."
 msgstr "Το %s λέει σε κάθε crawler να μείνει μακριά από ολόκληρο τον ιστότοπο («Disallow: /» για «User-agent: *»), και στην Google και το Bing, οπότε οι σελίδες σας μπορεί να χαθούν από τα αποτελέσματα αναζήτησης. Το ScrapeLock το ζητά μόνο από τους AI crawlers και τα άλλα bots που μπλοκάρετε. Καθαρίστε την cache σελίδων και την cache του CDN και ελέγξτε ξανά· αν παραμένει, βρείτε το πρόσθετο, το αρχείο ή τη ρύθμιση του παρόχου φιλοξενίας που προσθέτει τη γραμμή."
 
-#: includes/class-pncp-health.php:1199
+#: includes/class-pncp-health.php:1206
 msgid "robots.txt closes the whole site to search engines"
 msgstr "Το robots.txt κλείνει ολόκληρο τον ιστότοπο στις μηχανές αναζήτησης"
 
-#: includes/class-pncp-health.php:1203
+#: includes/class-pncp-health.php:1210
 msgid "The Disallow line for the bot trap. Polite crawlers that are not verified search engines (SEO tools, smaller search engines) may follow its hidden link and be blocked."
 msgstr "Η γραμμή Disallow για την παγίδα bots. Ευγενικοί crawlers που δεν είναι επαληθευμένες μηχανές αναζήτησης (εργαλεία SEO, μικρότερες μηχανές αναζήτησης) μπορεί να ακολουθήσουν τον κρυφό σύνδεσμό της και να μπλοκαριστούν."
 
 #. translators: 1: number of AI crawlers missing, 2: number of AI crawlers ScrapeLock lists, 3: up to three crawler names
-#: includes/class-pncp-health.php:1207
+#: includes/class-pncp-health.php:1214
 #, php-format
 msgid "%1$d of %2$d AI crawlers, e.g. %3$s."
 msgstr "%1$d από %2$d AI crawlers, π.χ. %3$s."
 
 #. translators: 1: number of web archives missing, 2: number of web archives ScrapeLock lists, 3: up to three crawler names
-#: includes/class-pncp-health.php:1211
+#: includes/class-pncp-health.php:1218
 #, php-format
 msgid "%1$d of %2$d web archives, e.g. %3$s."
 msgstr "%1$d από %2$d αρχεία ιστού, π.χ. %3$s."
 
-#: includes/class-pncp-health.php:1214
+#: includes/class-pncp-health.php:1221
 msgid "The Content-Signal line."
 msgstr "Η γραμμή Content-Signal."
 
-#: includes/class-pncp-health.php:1216
+#: includes/class-pncp-health.php:1223
 msgid "The Content-Signal line has other values than your settings."
 msgstr "Η γραμμή Content-Signal έχει άλλες τιμές από τις ρυθμίσεις σας."
 
 #. translators: %s: address of robots.txt
-#: includes/class-pncp-health.php:1221
+#: includes/class-pncp-health.php:1228
 #, php-format
 msgid "%s has every line that the current ScrapeLock settings add (bot trap, AI crawlers, web archives, Content Signals, as they are turned on)."
 msgstr "Το %s έχει κάθε γραμμή που προσθέτουν οι τρέχουσες ρυθμίσεις του ScrapeLock (παγίδα bots, AI crawlers, αρχεία ιστού, Content Signals, όπως είναι ενεργοποιημένα)."
 
-#: includes/class-pncp-health.php:1223
+#: includes/class-pncp-health.php:1230
 msgid "It is a file in the site's root folder, which WordPress and ScrapeLock cannot change: when an update of ScrapeLock adds AI crawlers, this test lists the lines to add."
 msgstr "Είναι αρχείο στον ριζικό φάκελο του ιστότοπου, που το WordPress και το ScrapeLock δεν μπορούν να αλλάξουν: όταν μια ενημέρωση του ScrapeLock προσθέτει AI crawlers, αυτός ο έλεγχος δείχνει τις γραμμές που πρέπει να προστεθούν."
 
-#: includes/class-pncp-health.php:1227
+#: includes/class-pncp-health.php:1234
 msgid "It has more than one Content-Signal line (a CDN may add its own); the companies that read them may take either."
 msgstr "Έχει περισσότερες από μία γραμμές Content-Signal (ένα CDN μπορεί να προσθέτει τη δική του)· οι εταιρείες που τις διαβάζουν μπορεί να πάρουν οποιαδήποτε από αυτές."
 
-#: includes/class-pncp-health.php:1229
+#: includes/class-pncp-health.php:1236
 msgid "Crawlers get ScrapeLock's lines in robots.txt"
 msgstr "Οι crawlers παίρνουν τις γραμμές του ScrapeLock στο robots.txt"
 
 #. translators: %s: address of robots.txt
-#: includes/class-pncp-health.php:1234
+#: includes/class-pncp-health.php:1241
 #, php-format
 msgid "WordPress is in a folder, and crawlers read only %s, which WordPress does not make. ScrapeLock's lines must be added to that file."
 msgstr "Το WordPress είναι σε φάκελο και οι crawlers διαβάζουν μόνο το %s, το οποίο δεν δημιουργεί το WordPress. Οι γραμμές του ScrapeLock πρέπει να προστεθούν σε εκείνο το αρχείο."
 
-#: includes/class-pncp-health.php:1236
+#: includes/class-pncp-health.php:1243
 msgid "There is a file robots.txt in the site's root folder. The web server sends that file instead of the robots.txt that WordPress makes, so the lines ScrapeLock adds do not reach crawlers."
 msgstr "Υπάρχει αρχείο robots.txt στον ριζικό φάκελο του ιστότοπου. Ο web server στέλνει εκείνο το αρχείο αντί για το robots.txt που δημιουργεί το WordPress, οπότε οι γραμμές που προσθέτει το ScrapeLock δεν φτάνουν στους crawlers."
 
 #. translators: %s: address of robots.txt
-#: includes/class-pncp-health.php:1239
+#: includes/class-pncp-health.php:1246
 #, php-format
 msgid "%s does not have every line that ScrapeLock adds. Another plugin, the theme, the host or the CDN may replace it."
 msgstr "Το %s δεν έχει κάθε γραμμή που προσθέτει το ScrapeLock. Μπορεί να το αντικαθιστά άλλο πρόσθετο, το θέμα, ο πάροχος φιλοξενίας ή το CDN."
 
-#: includes/class-pncp-health.php:1241
+#: includes/class-pncp-health.php:1248
 msgid "ScrapeLock still blocks AI crawlers and checks bots on the server: robots.txt is only the polite request, but without it polite crawlers cannot know what to avoid."
 msgstr "Το ScrapeLock εξακολουθεί να μπλοκάρει τους AI crawlers και να ελέγχει τα bots στον διακομιστή: το robots.txt είναι μόνο το ευγενικό αίτημα, αλλά χωρίς αυτό οι ευγενικοί crawlers δεν μπορούν να ξέρουν τι να αποφεύγουν."
 
-#: includes/class-pncp-health.php:1243
+#: includes/class-pncp-health.php:1250
 msgid "Add these lines to the robots.txt file. If it already has a “User-agent: *” group, put the lines that follow “User-agent: *” below into that group. ScrapeLock never writes this file."
 msgstr "Προσθέστε αυτές τις γραμμές στο αρχείο robots.txt. Αν έχει ήδη ομάδα «User-agent: *», βάλτε σε εκείνη την ομάδα τις γραμμές που ακολουθούν το «User-agent: *» παρακάτω. Το ScrapeLock δεν γράφει ποτέ αυτό το αρχείο."
 
-#: includes/class-pncp-health.php:1246
+#: includes/class-pncp-health.php:1253
 msgid "Purge the page cache and the CDN cache, then check again. If the lines are still missing, find the plugin or the host setting that replaces robots.txt (SEO plugins often have a robots.txt editor) and add these lines there. Do not create a robots.txt file: it would replace the one WordPress makes, with its sitemap lines."
 msgstr "Καθαρίστε την page cache και την cache του CDN και ελέγξτε ξανά. Αν οι γραμμές λείπουν ακόμη, βρείτε το πρόσθετο ή τη ρύθμιση του παρόχου που αντικαθιστά το robots.txt (τα πρόσθετα SEO έχουν συχνά επεξεργαστή robots.txt) και προσθέστε αυτές τις γραμμές εκεί. Μη δημιουργήσετε αρχείο robots.txt: θα αντικαθιστούσε αυτό που δημιουργεί το WordPress, με τις γραμμές του sitemap."
 
-#: includes/class-pncp-health.php:1248
+#: includes/class-pncp-health.php:1255
 msgid "Missing:"
 msgstr "Λείπουν:"
 
-#: includes/class-pncp-health.php:1251
+#: includes/class-pncp-health.php:1258
 msgid "robots.txt does not have ScrapeLock's lines"
 msgstr "Το robots.txt δεν έχει τις γραμμές του ScrapeLock"
 
-#: includes/class-pncp-health.php:1269
+#: includes/class-pncp-health.php:1276
 msgid "ScrapeLock has no private folders yet"
 msgstr "Το ScrapeLock δεν έχει ακόμη ιδιωτικούς φακέλους"
 
-#: includes/class-pncp-health.php:1269
+#: includes/class-pncp-health.php:1276
 msgid "The clean originals of watermarked images, the pre-cache check's data and the country database are kept in folders of uploads that are created when those features are first used."
 msgstr "Τα καθαρά πρωτότυπα των εικόνων με υδατογράφημα, τα δεδομένα του ελέγχου πριν από την cache και η βάση δεδομένων χωρών φυλάσσονται σε φακέλους του uploads που δημιουργούνται όταν χρησιμοποιηθούν για πρώτη φορά αυτές οι λειτουργίες."
 
-#: includes/class-pncp-health.php:1295
+#: includes/class-pncp-health.php:1302
 msgid "the folder with the clean originals of watermarked images"
 msgstr "ο φάκελος με τα καθαρά πρωτότυπα των εικόνων με υδατογράφημα"
 
-#: includes/class-pncp-health.php:1296
+#: includes/class-pncp-health.php:1303
 msgid "the pre-cache check's data folder (counters, bans and visitor IP addresses)"
 msgstr "ο φάκελος δεδομένων του ελέγχου πριν από την cache (μετρητές, αποκλεισμοί και διευθύνσεις IP επισκεπτών)"
 
-#: includes/class-pncp-health.php:1297
+#: includes/class-pncp-health.php:1304
 msgid "the country database folder"
 msgstr "ο φάκελος της βάσης δεδομένων χωρών"
 
 #. translators: %s: list of folders, e.g. "the country database folder"
-#: includes/class-pncp-health.php:1319
+#: includes/class-pncp-health.php:1326
 #, php-format
 msgid "A test file was written in each folder and fetched from its web address; the server refused it: %s."
 msgstr "Γράφτηκε ένα δοκιμαστικό αρχείο σε κάθε φάκελο και ζητήθηκε από τη διεύθυνση web του· ο διακομιστής το απέρριψε: %s."
 
 #. translators: %s: list of folders
-#: includes/class-pncp-health.php:1322
+#: includes/class-pncp-health.php:1329
 #, php-format
 msgid "Could not be tested: %s."
 msgstr "Δεν ήταν δυνατή η δοκιμή: %s."
 
-#: includes/class-pncp-health.php:1325
+#: includes/class-pncp-health.php:1332
 msgid "They are also refused at Bunny CDN by ScrapeLock's Edge Rule."
 msgstr "Απορρίπτονται επίσης στο Bunny CDN από το Edge Rule του ScrapeLock."
 
-#: includes/class-pncp-health.php:1327
+#: includes/class-pncp-health.php:1334
 msgid "ScrapeLock's private folders cannot be read from the web"
 msgstr "Οι ιδιωτικοί φάκελοι του ScrapeLock δεν μπορούν να διαβαστούν από το web"
 
-#: includes/class-pncp-health.php:1332
+#: includes/class-pncp-health.php:1339
 msgid "The folder with the clean originals of watermarked images: the images can be downloaded without the watermark. Its random name is the only protection."
 msgstr "Ο φάκελος με τα καθαρά πρωτότυπα των εικόνων με υδατογράφημα: οι εικόνες μπορούν να κατέβουν χωρίς το υδατογράφημα. Το τυχαίο όνομά του είναι η μόνη προστασία."
 
-#: includes/class-pncp-health.php:1333
+#: includes/class-pncp-health.php:1340
 msgid "The pre-cache check's data folder: it holds visitor IP addresses (personal data). Its random name is the only protection."
 msgstr "Ο φάκελος δεδομένων του ελέγχου πριν από την cache: περιέχει διευθύνσεις IP επισκεπτών (προσωπικά δεδομένα). Το τυχαίο όνομά του είναι η μόνη προστασία."
 
-#: includes/class-pncp-health.php:1334
+#: includes/class-pncp-health.php:1341
 msgid "The country database folder: the database files can be downloaded by anyone (public data, but the downloads cost bandwidth)."
 msgstr "Ο φάκελος της βάσης δεδομένων χωρών: τα αρχεία της βάσης δεδομένων μπορούν να κατέβουν από οποιονδήποτε (δημόσια δεδομένα, αλλά οι λήψεις κοστίζουν bandwidth)."
 
-#: includes/class-pncp-health.php:1340
+#: includes/class-pncp-health.php:1347
 msgid "The uploads folder lists its content to visitors, so the random folder names are visible. Turn off directory listings (Nginx: autoindex off; Apache: Options -Indexes)."
 msgstr "Ο φάκελος uploads δείχνει το περιεχόμενό του στους επισκέπτες, οπότε τα τυχαία ονόματα φακέλων είναι ορατά. Απενεργοποιήστε τη λίστα περιεχομένων φακέλων (Nginx: autoindex off· Apache: Options -Indexes)."
 
-#: includes/class-pncp-health.php:1347
+#: includes/class-pncp-health.php:1354
 msgid "ScrapeLock's Edge Rule at Bunny CDN refuses these folders for every request that goes through Bunny. A request sent straight to the server (its IP address) still reads the files, as this test did: add these lines when you can."
 msgstr "Το Edge Rule του ScrapeLock στο Bunny CDN απορρίπτει αυτούς τους φακέλους για κάθε αίτημα που περνά από το Bunny. Ένα αίτημα που στέλνεται απευθείας στον διακομιστή (στη διεύθυνση IP του) διαβάζει ακόμη τα αρχεία, όπως έκανε αυτός ο έλεγχος: προσθέστε αυτές τις γραμμές όταν μπορείτε."
 
-#: includes/class-pncp-health.php:1350
+#: includes/class-pncp-health.php:1357
 msgid "ScrapeLock's private folders are blocked at Bunny CDN"
 msgstr "Οι ιδιωτικοί φάκελοι του ScrapeLock μπλοκάρονται στο Bunny CDN"
 
-#: includes/class-pncp-health.php:1350
+#: includes/class-pncp-health.php:1357
 msgid "A test file in these folders could be downloaded from the server itself, but Bunny CDN refuses these folders to visitors."
 msgstr "Ένα δοκιμαστικό αρχείο σε αυτούς τους φακέλους μπορούσε να κατέβει από τον ίδιο τον διακομιστή, αλλά το Bunny CDN απορρίπτει αυτούς τους φακέλους για τους επισκέπτες."
 
-#: includes/class-pncp-health.php:1353
+#: includes/class-pncp-health.php:1360
 msgid "ScrapeLock's private folders can be read from the web"
 msgstr "Οι ιδιωτικοί φάκελοι του ScrapeLock μπορούν να διαβαστούν από το web"
 
-#: includes/class-pncp-health.php:1353
+#: includes/class-pncp-health.php:1360
 msgid "A test file in these folders could be downloaded from its web address, so anyone who finds the address can read the files."
 msgstr "Ένα δοκιμαστικό αρχείο σε αυτούς τους φακέλους μπορούσε να κατέβει από τη διεύθυνση web του, οπότε όποιος βρει τη διεύθυνση μπορεί να διαβάσει τα αρχεία."
 
-#: includes/class-pncp-health.php:1370
+#: includes/class-pncp-health.php:1377
 msgid "Nginx ignores the .htaccess files ScrapeLock puts in these folders. Add these lines to the server { } block of the site, above the other location blocks, then test the configuration (nginx -t) and reload Nginx:"
 msgstr "Το Nginx αγνοεί τα αρχεία .htaccess που βάζει το ScrapeLock σε αυτούς τους φακέλους. Προσθέστε αυτές τις γραμμές στο block server { } του ιστότοπου, πάνω από τα άλλα location blocks, και μετά δοκιμάστε τη ρύθμιση (nginx -t) και κάντε reload το Nginx:"
 
-#: includes/class-pncp-health.php:1374
+#: includes/class-pncp-health.php:1381
 msgid "Each folder has an .htaccess file that refuses every request, but the server ignores it. Let .htaccess files work in the uploads folder (AllowOverride All, or at least AuthConfig and Limit), or add these lines at the top of the .htaccess file in the folder of WordPress (they need only what WordPress's own permalinks need):"
 msgstr "Κάθε φάκελος έχει αρχείο .htaccess που απορρίπτει κάθε αίτημα, αλλά ο διακομιστής το αγνοεί. Επιτρέψτε στα αρχεία .htaccess να λειτουργούν στον φάκελο uploads (AllowOverride All, ή τουλάχιστον AuthConfig και Limit) ή προσθέστε αυτές τις γραμμές στην αρχή του αρχείου .htaccess στον φάκελο του WordPress (χρειάζονται μόνο ό,τι χρειάζονται και οι μόνιμοι σύνδεσμοι του WordPress):"
 
-#: includes/class-pncp-health.php:1377
+#: includes/class-pncp-health.php:1384
 msgid "Refuse every request to these folders in the web server's configuration (ScrapeLock's .htaccess files work only on Apache and LiteSpeed). For Nginx, inside the server { } block, above the other location blocks:"
 msgstr "Απορρίψτε κάθε αίτημα προς αυτούς τους φακέλους στη ρύθμιση του web server (τα αρχεία .htaccess του ScrapeLock λειτουργούν μόνο σε Apache και LiteSpeed). Για Nginx, μέσα στο block server { }, πάνω από τα άλλα location blocks:"
 
-#: includes/class-pncp-health.php:1379
+#: includes/class-pncp-health.php:1386
 msgid "For Apache or LiteSpeed, at the top of the .htaccess file in the folder of WordPress:"
 msgstr "Για Apache ή LiteSpeed, στην αρχή του αρχείου .htaccess στον φάκελο του WordPress:"
 
-#: includes/class-pncp-health.php:1516
+#: includes/class-pncp-health.php:1523
 msgid "No access to the server's configuration? The site is connected to Bunny CDN: ScrapeLock can refuse these folders there with an Edge Rule. It protects only the requests that go through Bunny: a request sent straight to the server (its IP address) still reads the files, so add the lines above when you can."
 msgstr "Δεν έχετε πρόσβαση στη ρύθμιση του διακομιστή; Ο ιστότοπος είναι συνδεδεμένος με το Bunny CDN: το ScrapeLock μπορεί να απορρίπτει αυτούς τους φακέλους εκεί με ένα Edge Rule. Προστατεύει μόνο τα αιτήματα που περνούν από το Bunny: ένα αίτημα που στέλνεται απευθείας στον διακομιστή (στη διεύθυνση IP του) διαβάζει ακόμη τα αρχεία, γι' αυτό προσθέστε τις παραπάνω γραμμές όταν μπορείτε."
 
 #. translators: %s: why the test file could not be fetched
-#: includes/class-pncp-health.php:1544
+#: includes/class-pncp-health.php:1551
 #, php-format
 msgid "ScrapeLock could not fetch a test file from the uploads folder of this server (%s), so it cannot tell whether its private folders are refused."
 msgstr "Το ScrapeLock δεν μπόρεσε να ανακτήσει ένα δοκιμαστικό αρχείο από τον φάκελο uploads αυτού του διακομιστή (%s), οπότε δεν μπορεί να πει αν οι ιδιωτικοί φάκελοί του απορρίπτονται."
 
-#: includes/class-pncp-health.php:1546
+#: includes/class-pncp-health.php:1553
 msgid "On Apache and LiteSpeed the .htaccess file in each folder refuses every request, unless the server ignores .htaccess files."
 msgstr "Σε Apache και LiteSpeed το αρχείο .htaccess σε κάθε φάκελο απορρίπτει κάθε αίτημα, εκτός αν ο διακομιστής αγνοεί τα αρχεία .htaccess."
 
-#: includes/class-pncp-health.php:1551
+#: includes/class-pncp-health.php:1558
 msgid "These lines refuse every request to ScrapeLock's private folders on Nginx (inside the server { } block of the site, above the other location blocks):"
 msgstr "Αυτές οι γραμμές απορρίπτουν κάθε αίτημα προς τους ιδιωτικούς φακέλους του ScrapeLock σε Nginx (μέσα στο block server { } του ιστότοπου, πάνω από τα άλλα location blocks):"
 
-#: includes/class-pncp-health.php:1553
+#: includes/class-pncp-health.php:1560
 msgid "They are refused at Bunny CDN by ScrapeLock's Edge Rule, for the requests that go through Bunny."
 msgstr "Απορρίπτονται στο Bunny CDN από το Edge Rule του ScrapeLock, για τα αιτήματα που περνούν από το Bunny."
 
-#: includes/class-pncp-health.php:1556
+#: includes/class-pncp-health.php:1563
 msgid "ScrapeLock could not test its private folders"
 msgstr "Το ScrapeLock δεν μπόρεσε να δοκιμάσει τους ιδιωτικούς φακέλους του"
 
-#: includes/class-pncp-health.php:1727
+#: includes/class-pncp-health.php:1734
 msgid "ScrapeLock copy protection and watermark are off"
 msgstr "Η προστασία αντιγραφής και το υδατογράφημα του ScrapeLock είναι ανενεργά"
 
-#: includes/class-pncp-health.php:1727
+#: includes/class-pncp-health.php:1734
 msgid "Nothing to compare: when they are on, this test checks that the REST API, the feeds and WPGraphQL do not give the same content away."
 msgstr "Τίποτα για σύγκριση: όταν είναι ενεργά, αυτός ο έλεγχος επιβεβαιώνει ότι το REST API, τα feeds και το WPGraphQL δεν δίνουν το ίδιο περιεχόμενο."
 
-#: includes/class-pncp-health.php:1732
+#: includes/class-pncp-health.php:1739
 msgid "Watermarked images stay watermarked in every channel"
 msgstr "Οι εικόνες με υδατογράφημα μένουν με υδατογράφημα σε κάθε κανάλι"
 
-#: includes/class-pncp-health.php:1732
+#: includes/class-pncp-health.php:1739
 msgid "The REST API, the feeds and WPGraphQL give the same watermarked image addresses as the pages, so they do not get around the watermark."
 msgstr "Το REST API, τα feeds και το WPGraphQL δίνουν τις ίδιες διευθύνσεις εικόνων με υδατογράφημα με τις σελίδες, οπότε δεν παρακάμπτουν το υδατογράφημα."
 
-#: includes/class-pncp-health.php:1736
+#: includes/class-pncp-health.php:1743
 msgid "The REST API gives the full text of posts, pages and products to anyone (for example /wp-json/wp/v2/posts)."
 msgstr "Το REST API δίνει το πλήρες κείμενο άρθρων, σελίδων και προϊόντων σε οποιονδήποτε (για παράδειγμα /wp-json/wp/v2/posts)."
 
-#: includes/class-pncp-health.php:1739
+#: includes/class-pncp-health.php:1746
 msgid "The RSS / Atom feeds carry the full text of every new post."
 msgstr "Τα feeds RSS / Atom περιέχουν το πλήρες κείμενο κάθε νέου άρθρου."
 
-#: includes/class-pncp-health.php:1742
+#: includes/class-pncp-health.php:1749
 msgid "WPGraphQL gives the full text to anyone."
 msgstr "Το WPGraphQL δίνει το πλήρες κείμενο σε οποιονδήποτε."
 
-#: includes/class-pncp-health.php:1745
+#: includes/class-pncp-health.php:1752
 msgid "Your content is not open in other channels"
 msgstr "Το περιεχόμενό σας δεν είναι ανοιχτό σε άλλα κανάλια"
 
-#: includes/class-pncp-health.php:1745
+#: includes/class-pncp-health.php:1752
 msgid "Copy protection is on, and the REST API, the feeds and WPGraphQL do not give the full text to visitors."
 msgstr "Η προστασία αντιγραφής είναι ενεργή και το REST API, τα feeds και το WPGraphQL δεν δίνουν το πλήρες κείμενο στους επισκέπτες."
 
-#: includes/class-pncp-health.php:1747
+#: includes/class-pncp-health.php:1754
 msgid "Copy protection is on for the pages, but scrapers rarely copy from pages when the same text is available elsewhere."
 msgstr "Η προστασία αντιγραφής είναι ενεργή για τις σελίδες, αλλά οι scrapers σπάνια αντιγράφουν από σελίδες όταν το ίδιο κείμενο είναι διαθέσιμο αλλού."
 
-#: includes/class-pncp-health.php:1748
+#: includes/class-pncp-health.php:1755
 msgid "Turn these off in the “Feeds and API” tab, unless an app, a headless front end or a feed service needs them."
 msgstr "Απενεργοποιήστε τα στην καρτέλα «Feeds και API», εκτός αν τα χρειάζεται μια εφαρμογή, ένα headless front end ή μια υπηρεσία feeds."
 
-#: includes/class-pncp-health.php:1749
+#: includes/class-pncp-health.php:1756
 msgid "Your content can still be taken through other channels"
 msgstr "Το περιεχόμενό σας μπορεί ακόμη να ληφθεί μέσω άλλων καναλιών"
 
-#: includes/class-pncp-health.php:1823
+#: includes/class-pncp-health.php:1830
 msgid "No other plugin does ScrapeLock's job"
 msgstr "Κανένα άλλο πρόσθετο δεν κάνει τη δουλειά του ScrapeLock"
 
-#: includes/class-pncp-health.php:1823
+#: includes/class-pncp-health.php:1830
 msgid "No other copy-protection, watermark or bot-blocking plugin is active. Security and firewall plugins are not counted: they work alongside ScrapeLock."
 msgstr "Δεν είναι ενεργό κανένα άλλο πρόσθετο προστασίας αντιγραφής, υδατογραφήματος ή αποκλεισμού bots. Τα πρόσθετα ασφαλείας και firewall δεν μετρούν: λειτουργούν μαζί με το ScrapeLock."
 
 #. translators: %s: plugin name
-#: includes/class-pncp-health.php:1831
+#: includes/class-pncp-health.php:1838
 #, php-format
 msgid "%s: two copy-protection scripts on the same page can cancel each other's exceptions (staff, accessibility tools, the source added to copied text) and do the work twice. ScrapeLock's copy settings are on the “On the page” tab."
 msgstr "%s: δύο scripts προστασίας αντιγραφής στην ίδια σελίδα μπορεί να ακυρώνουν το ένα τις εξαιρέσεις του άλλου (προσωπικό, εργαλεία προσβασιμότητας, η πηγή που προστίθεται στο αντιγραμμένο κείμενο) και να κάνουν τη δουλειά δύο φορές. Οι ρυθμίσεις αντιγραφής του ScrapeLock βρίσκονται στην καρτέλα «Στη σελίδα»."
 
 #. translators: %s: plugin name
-#: includes/class-pncp-health.php:1834
+#: includes/class-pncp-health.php:1841
 #, php-format
 msgid "%s: two watermark plugins can stamp an image twice, and restoring the originals with one can undo the other. ScrapeLock's watermark is on the Images tab."
 msgstr "%s: δύο πρόσθετα υδατογραφήματος μπορεί να σφραγίσουν μια εικόνα δύο φορές και η επαναφορά των πρωτοτύπων με το ένα μπορεί να αναιρέσει το άλλο. Το υδατογράφημα του ScrapeLock βρίσκεται στην καρτέλα Εικόνες."
 
 #. translators: %s: plugin name
-#: includes/class-pncp-health.php:1837
+#: includes/class-pncp-health.php:1844
 #, php-format
 msgid "%s: two plugins that block bots or AI crawlers can disagree (one allows AI search, the other refuses it), and both change robots.txt."
 msgstr "%s: δύο πρόσθετα που μπλοκάρουν bots ή AI crawlers μπορεί να διαφωνούν (το ένα επιτρέπει την αναζήτηση AI, το άλλο την απορρίπτει) και αλλάζουν και τα δύο το robots.txt."
 
-#: includes/class-pncp-health.php:1846
+#: includes/class-pncp-health.php:1853
 msgid "Other plugins do the same job as ScrapeLock"
 msgstr "Άλλα πρόσθετα κάνουν την ίδια δουλειά με το ScrapeLock"
 
-#: includes/class-pncp-health.php:1846
+#: includes/class-pncp-health.php:1853
 msgid "Two plugins doing the same job on the same request make problems hard to explain. Keep one of them for each job."
 msgstr "Δύο πρόσθετα που κάνουν την ίδια δουλειά στο ίδιο αίτημα δημιουργούν προβλήματα που εξηγούνται δύσκολα. Κρατήστε ένα για κάθε δουλειά."
 
 #. translators: %d: requests per minute
-#: includes/class-pncp-health.php:1917
+#: includes/class-pncp-health.php:1924
 #, php-format
 msgid "%d/min"
 msgstr "%d/λεπτό"
 
 #. translators: 1: CDN name, 2: number of addresses
-#: includes/class-pncp-health.php:1941
+#: includes/class-pncp-health.php:1948
 #, php-format
 msgid "%1$s, %2$d addresses blocked"
 msgstr "%1$s, %2$d διευθύνσεις μπλοκαρισμένες"
 
 #. translators: %s: error message
-#: includes/class-pncp-health.php:1944
-#: includes/class-pncp-health.php:2058
+#: includes/class-pncp-health.php:1951
+#: includes/class-pncp-health.php:2065
 #, php-format
 msgid "last error: %s"
 msgstr "τελευταίο σφάλμα: %s"
 
-#: includes/class-pncp-health.php:1948
+#: includes/class-pncp-health.php:1955
 msgid "Version"
 msgstr "Έκδοση"
 
 #. translators: %s: date and time.
 #. translators: %s: date and time
-#: includes/class-pncp-health.php:1951
-#: includes/class-pncp-health.php:1952
+#: includes/class-pncp-health.php:1958
+#: includes/class-pncp-health.php:1959
 #: includes/class-pncp-hub-admin.php:370
 #, php-format
 msgid "On until %s"
 msgstr "Ενεργή έως %s"
 
-#: includes/class-pncp-health.php:1952
+#: includes/class-pncp-health.php:1959
 msgid "Monitor only (nothing blocked)"
 msgstr "Μόνο παρακολούθηση (τίποτα δεν μπλοκάρεται)"
 
-#: includes/class-pncp-health.php:1953
+#: includes/class-pncp-health.php:1960
 msgid "Block the bot list"
 msgstr "Αποκλεισμός της λίστας bots"
 
-#: includes/class-pncp-health.php:1954
+#: includes/class-pncp-health.php:1961
 msgid "Browsers only"
 msgstr "Μόνο browsers"
 
-#: includes/class-pncp-health.php:1956
+#: includes/class-pncp-health.php:1963
 msgid "Limits per minute (pages, search, REST, 404, sitemaps)"
 msgstr "Όρια ανά λεπτό (σελίδες, αναζήτηση, REST, 404, sitemaps)"
 
-#: includes/class-pncp-health.php:1957
+#: includes/class-pncp-health.php:1964
 msgid "Limit for data centers"
 msgstr "Όριο για data centers"
 
-#: includes/class-pncp-health.php:1958
+#: includes/class-pncp-health.php:1965
 msgid "WooCommerce limits per minute (cart / checkout, coupons)"
 msgstr "Όρια WooCommerce ανά λεπτό (καλάθι / ταμείο, κουπόνια)"
 
-#: includes/class-pncp-health.php:1959
+#: includes/class-pncp-health.php:1966
 #: includes/class-pncp-options.php:2706
 msgid "Blocked countries"
 msgstr "Αποκλεισμένες χώρες"
 
-#: includes/class-pncp-health.php:1960
+#: includes/class-pncp-health.php:1967
 msgid "Countries with a stricter limit"
 msgstr "Χώρες με αυστηρότερο όριο"
 
-#: includes/class-pncp-health.php:1963
+#: includes/class-pncp-health.php:1970
 msgid "Feeds"
 msgstr "Feeds"
 
-#: includes/class-pncp-health.php:1964
+#: includes/class-pncp-health.php:1971
 msgid "Content hidden in the REST API"
 msgstr "Κρυμμένο περιεχόμενο στο REST API"
 
-#: includes/class-pncp-health.php:1966
+#: includes/class-pncp-health.php:1973
 msgid "Official IP lists updated"
 msgstr "Ενημέρωση επίσημων λιστών IP"
 
-#: includes/class-pncp-health.php:1968
-#: includes/class-pncp-health.php:1969
+#: includes/class-pncp-health.php:1975
+#: includes/class-pncp-health.php:1976
 msgid "Running"
 msgstr "Σε λειτουργία"
 
-#: includes/class-pncp-health.php:1970
+#: includes/class-pncp-health.php:1977
 msgid "Hide usernames"
 msgstr "Απόκρυψη ονομάτων χρηστών"
 
-#: includes/class-pncp-health.php:1971
+#: includes/class-pncp-health.php:1978
 msgid "Pingbacks off"
 msgstr "Pingbacks ανενεργά"
 
-#: includes/class-pncp-health.php:1972
+#: includes/class-pncp-health.php:1979
 msgid "REST map hidden from visitors"
 msgstr "Χάρτης REST κρυμμένος από τους επισκέπτες"
 
-#: includes/class-pncp-health.php:1973
+#: includes/class-pncp-health.php:1980
 msgid "Versions hidden"
 msgstr "Εκδόσεις κρυμμένες"
 
-#: includes/class-pncp-health.php:1974
+#: includes/class-pncp-health.php:1981
 msgid "Excerpts in lists of articles"
 msgstr "Αποσπάσματα στις λίστες άρθρων"
 
-#: includes/class-pncp-health.php:1975
+#: includes/class-pncp-health.php:1982
 msgid "IPv6 /56 limit"
 msgstr "Όριο IPv6 /56"
 
-#: includes/class-pncp-health.php:1976
+#: includes/class-pncp-health.php:1983
 msgid "Web archives blocked"
 msgstr "Αρχεία ιστού μπλοκαρισμένα"
 
-#: includes/class-pncp-health.php:1979
+#: includes/class-pncp-health.php:1986
 msgid "SEO and marketing data crawlers blocked"
 msgstr "Crawlers δεδομένων SEO και marketing μπλοκαρισμένοι"
 
-#: includes/class-pncp-health.php:1980
+#: includes/class-pncp-health.php:1987
 msgid "Technology profilers blocked"
 msgstr "Εργαλεία ανάλυσης τεχνολογίας μπλοκαρισμένα"
 
-#: includes/class-pncp-health.php:1981
+#: includes/class-pncp-health.php:1988
 msgid "Site opened by IP address refused"
 msgstr "Απόρριψη ανοίγματος του ιστότοπου με διεύθυνση IP"
 
-#: includes/class-pncp-health.php:1982
+#: includes/class-pncp-health.php:1989
 #: includes/class-pncp-wizard.php:1115
 msgid "IP reputation"
 msgstr "Φήμη IP"
 
-#: includes/class-pncp-health.php:1983
+#: includes/class-pncp-health.php:1990
 msgid "Limit for IPs that never opened a page"
 msgstr "Όριο για IP που δεν άνοιξαν ποτέ σελίδα"
 
-#: includes/class-pncp-health.php:1985
+#: includes/class-pncp-health.php:1992
 msgid "Blocks written to the system log (fail2ban)"
 msgstr "Αποκλεισμοί στο αρχείο καταγραφής του συστήματος (fail2ban)"
 
-#: includes/class-pncp-health.php:1985
+#: includes/class-pncp-health.php:1992
 msgid "On, but syslog() is disabled"
 msgstr "Ενεργό, αλλά το syslog() είναι απενεργοποιημένο"
 
-#: includes/class-pncp-health.php:1986
+#: includes/class-pncp-health.php:1993
 msgid "Visits from AI assistants counted"
 msgstr "Καταμέτρηση επισκέψεων από βοηθούς AI"
 
-#: includes/class-pncp-health.php:1989
+#: includes/class-pncp-health.php:1996
 msgid "Failed sign-ins limited"
 msgstr "Περιορισμός αποτυχημένων συνδέσεων"
 
-#: includes/class-pncp-health.php:1990
+#: includes/class-pncp-health.php:1997
 msgid "Sign-in address moved"
 msgstr "Μετακινημένη διεύθυνση σύνδεσης"
 
-#: includes/class-pncp-health.php:1991
+#: includes/class-pncp-health.php:1998
 msgid "Vulnerable points locked"
 msgstr "Κλειδωμένα ευάλωτα σημεία"
 
-#: includes/class-pncp-health.php:1992
+#: includes/class-pncp-health.php:1999
 msgid "On, not working"
 msgstr "Ενεργό, δεν λειτουργεί"
 
-#: includes/class-pncp-health.php:1993
+#: includes/class-pncp-health.php:2000
 msgid "Attacks imported from Bunny CDN's logs"
 msgstr "Εισαγωγή επιθέσεων από τα logs του Bunny CDN"
 
-#: includes/class-pncp-health.php:1994
+#: includes/class-pncp-health.php:2001
 msgid "Automatic Emergency Mode"
 msgstr "Αυτόματη Λειτουργία έκτακτης ανάγκης"
 
-#: includes/class-pncp-health.php:1994
+#: includes/class-pncp-health.php:2001
 msgid "Starts on its own"
 msgstr "Ξεκινά μόνη της"
 
-#: includes/class-pncp-health.php:1994
+#: includes/class-pncp-health.php:2001
 msgid "Alerts only"
 msgstr "Μόνο ειδοποιήσεις"
 
-#: includes/class-pncp-health.php:2001
+#: includes/class-pncp-health.php:2008
 msgid "Counters stored in"
 msgstr "Αποθήκευση μετρητών"
 
-#: includes/class-pncp-health.php:2002
+#: includes/class-pncp-health.php:2009
 msgid "Circuit breaker (slow counting suspended)"
 msgstr "Circuit breaker (παύση αργής μέτρησης)"
 
-#: includes/class-pncp-health.php:2054
+#: includes/class-pncp-health.php:2061
 msgid "list"
 msgstr "λίστα"
 
 #. translators: 1: addresses, 2: ranges
-#: includes/class-pncp-health.php:2055
+#: includes/class-pncp-health.php:2062
 #, php-format
 msgid "%1$d addresses, %2$d ranges"
 msgstr "%1$d διευθύνσεις, %2$d εύρη"
@@ -20842,6 +20843,91 @@ msgstr "Οι διευθύνσεις IP αποθηκεύονται με απόκ�
 #: includes/class-pncp-traffic.php:249
 msgid "IP addresses are stored in full while “Masked” is not chosen; then they can be used to block a single visitor."
 msgstr "Οι διευθύνσεις IP αποθηκεύονται ολόκληρες όσο δεν έχει επιλεγεί το «Με απόκρυψη»· τότε μπορούν να χρησιμοποιηθούν για να μπλοκαριστεί ένας μεμονωμένος επισκέπτης."
+
+#: includes/class-pncp-trap.php:342
+#: includes/class-pncp-trap.php:343
+msgid "This page is not for visitors"
+msgstr "Αυτή η σελίδα δεν είναι για επισκέπτες"
+
+#: includes/class-pncp-trap.php:342
+msgid "You opened a hidden link that only programs find. You did nothing wrong, and there is nothing to read here."
+msgstr "Ανοίξατε έναν κρυφό σύνδεσμο που βρίσκουν μόνο προγράμματα. Δεν κάνατε κάτι λάθος, και δεν υπάρχει κάτι να διαβάσετε εδώ."
+
+#: includes/class-pncp-trap.php:342
+msgid "Go to the home page"
+msgstr "Μετάβαση στην αρχική σελίδα"
+
+#: includes/class-pncp-trap.php:420
+#: includes/class-pncp-trap.php:443
+#: includes/class-pncp-trap.php:480
+msgid "The bot trap was turned off because visitors could see it"
+msgstr "Η παγίδα για bots έκλεισε, επειδή μπορούσαν να τη δουν οι επισκέπτες"
+
+#. translators: %s: site name
+#: includes/class-pncp-trap.php:423
+#, php-format
+msgid "[%s] ScrapeLock turned the bot trap off"
+msgstr "[%s] Το ScrapeLock έκλεισε την παγίδα για bots"
+
+#: includes/class-pncp-trap.php:432
+msgid "Something on the site (an optimizer, the theme or a cache) changed the hidden link on the home page. The rest of the protection works as before. Turn the trap on again under “Bots” after you find what changed it."
+msgstr "Κάτι στον ιστότοπο (πρόσθετο βελτιστοποίησης, θέμα ή cache) άλλαξε τον κρυφό σύνδεσμο στην αρχική σελίδα. Η υπόλοιπη προστασία λειτουργεί όπως πριν. Ανοίξτε ξανά την παγίδα στην καρτέλα «Bots», αφού βρείτε τι τον άλλαξε."
+
+#: includes/class-pncp-trap.php:443
+msgid "Open the bot settings"
+msgstr "Άνοιγμα των ρυθμίσεων για bots"
+
+#: includes/class-pncp-trap.php:443
+msgid "Hide this message"
+msgstr "Απόκρυψη αυτού του μηνύματος"
+
+#: includes/class-pncp-trap.php:480
+msgid "Visitors can see the bot trap"
+msgstr "Οι επισκέπτες βλέπουν την παγίδα για bots"
+
+#: includes/class-pncp-trap.php:480
+msgid "The site is locked, so ScrapeLock could not turn it off. Unlock it and turn off “Bot trap” under “Bots”."
+msgstr "Ο ιστότοπος είναι κλειδωμένος, οπότε το ScrapeLock δεν μπόρεσε να την κλείσει. Ξεκλειδώστε τον και κλείστε την «Παγίδα για bots» στην καρτέλα «Bots»."
+
+#: includes/class-pncp-trap.php:483
+msgid "The bot trap is off"
+msgstr "Η παγίδα για bots είναι κλειστή"
+
+#: includes/class-pncp-trap.php:483
+msgid "There is no hidden link on the pages, so there is nothing to check."
+msgstr "Δεν υπάρχει κρυφός σύνδεσμος στις σελίδες, οπότε δεν υπάρχει κάτι να ελεγχθεί."
+
+#: includes/class-pncp-trap.php:486
+msgid "The bot trap could not be checked"
+msgstr "Η παγίδα για bots δεν μπόρεσε να ελεγχθεί"
+
+#: includes/class-pncp-trap.php:486
+msgid "The site could not read its own home page. See “ScrapeLock self-request test” for the reason."
+msgstr "Ο ιστότοπος δεν μπόρεσε να διαβάσει τη δική του αρχική σελίδα. Τον λόγο τον γράφει η «Δοκιμή αιτήματος του ScrapeLock προς τον ίδιο τον ιστότοπο»."
+
+#: includes/class-pncp-trap.php:489
+msgid "The cache still has pages with the old bot trap"
+msgstr "Η cache έχει ακόμα σελίδες με την παλιά παγίδα για bots"
+
+#: includes/class-pncp-trap.php:489
+msgid "The home page comes from a cache and is older than the last update of ScrapeLock. Empty the page cache and the CDN cache."
+msgstr "Η αρχική σελίδα έρχεται από cache και είναι παλιότερη από την τελευταία ενημέρωση του ScrapeLock. Αδειάστε την cache σελίδων και την cache του CDN."
+
+#: includes/class-pncp-trap.php:492
+msgid "The home page has no bot trap"
+msgstr "Η αρχική σελίδα δεν έχει παγίδα για bots"
+
+#: includes/class-pncp-trap.php:492
+msgid "Visitors see nothing, but bots are not caught there either: the page may be older than the setting, or an optimizer removes the hidden link."
+msgstr "Οι επισκέπτες δεν βλέπουν τίποτα, αλλά ούτε τα bots πιάνονται εκεί: η σελίδα ίσως είναι παλιότερη από τη ρύθμιση, ή ένα πρόσθετο βελτιστοποίησης αφαιρεί τον κρυφό σύνδεσμο."
+
+#: includes/class-pncp-trap.php:494
+msgid "The bot trap is hidden from visitors"
+msgstr "Η παγίδα για bots είναι κρυμμένη από τους επισκέπτες"
+
+#: includes/class-pncp-trap.php:494
+msgid "ScrapeLock read the home page as a visitor gets it: the link has no text and is hidden. This is checked once a day too."
+msgstr "Το ScrapeLock διάβασε την αρχική σελίδα όπως τη βλέπει ένας επισκέπτης: ο σύνδεσμος δεν έχει κείμενο και είναι κρυμμένος. Αυτό ελέγχεται και μία φορά την ημέρα."
 
 #: includes/class-pncp-verify-files.php:173
 msgid "Give one file name at the root of the site (e.g. /builtwith.txt, /google1234abcd.html, /BingSiteAuth.xml) or under /.well-known/ (e.g. /.well-known/example.txt): letters, digits, \".\", \"-\" and \"_\" only, no folders, no \"..\"."

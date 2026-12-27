@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.15.0
+Stable tag: 3.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -190,6 +190,16 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.16.0 =
+The bot trap, made again so that no person can see, hear or be blocked by it. Your settings stay the same.
+
+* The hidden link has no text any more, and is hidden in five ways that do not need each other. It shows nothing without CSS, with a strict Content-Security-Policy, in print and in Reader mode. It sits inside the footer or the menu, so it leaves no gap.
+* Fixed: with a Content-Security-Policy that refuses inline styles, and in Reader mode, visitors could see the word "Archive".
+* Fixed: a person who opened the link in Safari was blocked. Signed-in users and people who passed the human check are never blocked by it either, and the page says in plain words what happened, with a button to the home page.
+* Programs that only say they are a browser are caught at the first visit, not the third.
+* The address changes every 30 days; the one before and the next one work too and are in robots.txt. It does not change where robots.txt is a file.
+* Once a day, and in Site Health, ScrapeLock checks that the link is hidden on the home page. If it is not, the trap turns itself off and you get an email.
+
 = 3.15.0 =
 What visitors may always copy, a code instead of the user name on the reader's mark, and a calmer screenshot blur. Existing sites keep their settings: the new options are off until you choose them.
 
@@ -263,6 +273,9 @@ Only fixes, after a full review of the code. Settings kept.
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.16.0 =
+The bot trap can no longer be seen by visitors or block a person who opens it by mistake, and it catches more programs. Your settings stay as they are.
 
 = 3.15.0 =
 Phones, emails and addresses can stay free to copy, a code instead of the user name on the reader's mark, a calmer screenshot blur. Your settings stay as they are; see On the page.
