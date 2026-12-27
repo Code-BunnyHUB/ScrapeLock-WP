@@ -197,6 +197,7 @@ The bot trap, made again so that no person can see, hear or be blocked by it. Yo
 * Fixed: with a Content-Security-Policy that refuses inline styles, and in Reader mode, visitors could see the word "Archive".
 * Fixed: a person who opened the link in Safari was blocked. Signed-in users and people who passed the human check are never blocked by it either, and the page says in plain words what happened, with a button to the home page.
 * Programs that only say they are a browser are caught at the first visit, not the third.
+* Fixed: on a site whose name has two IP addresses, the pre-cache check was at times reported as not in place.
 * The address changes every 30 days; the one before and the next one work too and are in robots.txt. It does not change where robots.txt is a file.
 * Once a day, and in Site Health, ScrapeLock checks that the link is hidden on the home page. If it is not, the trap turns itself off and you get an email.
 

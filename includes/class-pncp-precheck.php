@@ -291,6 +291,17 @@ final class PNCP_Precheck {
 	}
 
 	/**
+	 * A list in an order that does not depend on where it came from.
+	 *
+	 * @param string[] $list List.
+	 * @return string[]
+	 */
+	private static function sorted( $list ) {
+		sort( $list, SORT_STRING );
+		return $list;
+	}
+
+	/**
 	 * Is the check running, i.e. its configuration is current and wp-config.php includes it?
 	 *
 	 * @return bool
@@ -517,7 +528,8 @@ final class PNCP_Precheck {
 			'cdn_bunny'       => self::set( PNCP_Ip::list_of( 'bunny' ) ),
 			'allow'           => self::set( PNCP_Options::parse_list( $s['allow_ips'] ) ),
 			// 3.11: the server's own addresses (PNCP_Server_Ips): the site's requests to itself through the CDN.
-			'self_ips'        => self::set( PNCP_Server_Ips::ips() ),
+			// 3.16.0: sorted, because DNS gives several addresses in any order and the file then looked out of date.
+			'self_ips'        => self::set( self::sorted( PNCP_Server_Ips::ips() ) ),
 			// 3.12.1: SCRAPELOCK_SERVER_IPS: its private addresses count too, when they came no further than the
 			// server's network (PNCP_Precheck_Runtime::is_server_request()).
 			'self_const'      => self::set( PNCP_Server_Ips::const_ips() ),

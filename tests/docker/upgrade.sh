@@ -37,7 +37,7 @@ conf=$(wps $s eval 'echo PNCP_Precheck::config_file();' 2>/dev/null | tail -1)
 if [ $s = s2 ]; then
 	t "pre-cache check knows cart, checkout, account" "$(dc exec -T php php -r '$c=json_decode(file_get_contents($argv[1]),true); $j=json_encode($c,JSON_UNESCAPED_SLASHES); foreach(["/cart","/checkout","/my-account"] as $p) echo (int)(false!==strpos($j,"\"$p\""));' "$conf")" 111
 fi
-t "pre-cache check in place" "$(wps $s eval 'echo (int)PNCP_Precheck::active();' 2>/dev/null | tail -1)" 1
+t "pre-cache check in place" "$(wps $s eval 'if(PNCP_Precheck::active()){echo 1;return;} $a=(array)json_decode((string)@file_get_contents(PNCP_Precheck::config_file()),true); $x=array("in_config ".(int)PNCP_Precheck::in_config()); foreach((array)json_decode(PNCP_Precheck::config_json(),true) as $k=>$v) if(!isset($a[$k])||$a[$k]!==$v) $x[]=$k." ".substr(wp_json_encode($a[$k]??null),0,120)." / ".substr(wp_json_encode($v),0,120); echo implode("; ",$x);' 2>/dev/null | tail -1)" 1
 wps $s scrapelock settings export 2>/dev/null > /tmp/$s-after.json
 t "settings kept" "$(python3 - /tmp/$s-before.json /tmp/$s-after.json <<'P'
 import json,sys
