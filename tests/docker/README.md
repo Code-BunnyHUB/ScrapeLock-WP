@@ -16,3 +16,5 @@ Each script also runs alone (its first lines say how); most take a version to co
 second argument: only the settings that start with these names). `M=settings-ui ./settings.sh s2` does the same in Chromium for
 "On the page". `./cli.sh s4 < commands.txt` runs WP-CLI commands and prints their exit codes. `settings-helper.php` goes into the
 test site's mu-plugins only.
+
+`trap.sh [s1] [people|programs]`: the bot trap on https, in three browsers and with 15 crawlers. It needs `$SL_WORK/crawl` with a Python venv `v` (scrapy, beautifulsoup4, requests, lxml), `npm i linkinator instant.page flying-pages`, and `httrack` on the host.
