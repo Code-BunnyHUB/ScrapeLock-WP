@@ -522,16 +522,28 @@ final class PNCP_Copyfind_Admin {
 					<p class="description"><?php esc_html_e( 'Only used in the text of the notices you prepare here; never sent anywhere by ScrapeLock.', 'scrapelock' ); ?></p>
 				</td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Automatic weekly search', 'scrapelock' ); ?></th><td>
+					<?php if ( PNCP_Copyfind::api_ended() ) : // 3.14.4: the stored choices stay as they are; only the key can be removed. ?>
+						<p><?php echo esc_html( PNCP_Copyfind::ended_text() ); ?></p>
+						<?php if ( ! empty( $s['auto'] ) ) : ?>
+							<input type="hidden" name="pncp_cf[auto]" value="1">
+						<?php endif; ?>
+						<input type="hidden" name="pncp_cf[cx]" value="<?php echo esc_attr( (string) $s['cx'] ); ?>">
+						<input type="hidden" name="pncp_cf[per_run]" value="<?php echo esc_attr( (string) (int) $s['per_run'] ); ?>">
+						<?php if ( '' !== $key ) : ?>
+							<p><label><input type="checkbox" name="pncp_cf_key_remove" value="1"> <?php esc_html_e( 'Remove the key', 'scrapelock' ); ?></label></p>
+						<?php endif; ?>
+					<?php else : ?>
 					<label><input type="checkbox" name="pncp_cf[auto]" value="1"<?php checked( ! empty( $s['auto'] ) ); ?>> <?php esc_html_e( 'Search the fingerprints once a week with my own Google Programmable Search key', 'scrapelock' ); ?></label>
 					<p class="description"><?php esc_html_e( 'Off by default. The phrases of your posts are sent to Google (googleapis.com) with your key; the pages found are listed above. Google has closed its Custom Search JSON API to new customers and announced its end on 1 January 2027; Bing’s search API ended in August 2025. With no working key, use the search links above.', 'scrapelock' ); ?></p>
 					<p><label for="pncp-cf-key"><?php esc_html_e( 'API key', 'scrapelock' ); ?></label><br>
 					<input type="password" id="pncp-cf-key" name="pncp_cf_key" class="regular-text" autocomplete="off" value="" placeholder="<?php echo esc_attr( '' !== $key ? $key : '' ); ?>">
-					<?php if ( '' !== $key ) : ?>
+						<?php if ( '' !== $key ) : ?>
 						<label><input type="checkbox" name="pncp_cf_key_remove" value="1"> <?php esc_html_e( 'Remove the key', 'scrapelock' ); ?></label>
 					<?php endif; ?>
 					</p>
 					<p><label for="pncp-cf-cx"><?php esc_html_e( 'Search engine ID (cx)', 'scrapelock' ); ?></label><br><input type="text" id="pncp-cf-cx" name="pncp_cf[cx]" class="regular-text" value="<?php echo esc_attr( (string) $s['cx'] ); ?>"></p>
 					<p><label for="pncp-cf-per-run"><?php esc_html_e( 'Queries per week', 'scrapelock' ); ?></label><br><input type="number" id="pncp-cf-per-run" name="pncp_cf[per_run]" min="1" max="<?php echo esc_attr( (string) PNCP_Copyfind::MAX_PER_RUN ); ?>" value="<?php echo esc_attr( (string) (int) $s['per_run'] ); ?>" class="small-text"></p>
+					<?php endif; ?>
 					<?php if ( (int) $state['last_run'] ) : ?>
 						<p class="description">
 						<?php

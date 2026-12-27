@@ -92,6 +92,11 @@ final class PNCP_Copyfind {
 	const API_ENDPOINT = 'https://www.googleapis.com/customsearch/v1';
 
 	/**
+	 * Google's API answers nobody from here on (2 January 2027, 00:00 UTC: 1 January is over at Google too).
+	 */
+	const API_END = 1798848000;
+
+	/**
 	 * RDAP bootstrap service (redirects to the registry or the regional internet registry that answers).
 	 */
 	const RDAP = 'https://rdap.org/';
@@ -243,14 +248,34 @@ final class PNCP_Copyfind {
 	}
 
 	/**
-	 * Is the automatic search on and configured?
+	 * Where the search is asked: Google's API, or the compatible one of the filter.
 	 *
-	 * @param array<string, mixed>|null $s Settings.
+	 * @return string
+	 */
+	private static function endpoint() {
+		return (string) apply_filters( 'pncp_copyfind_api_endpoint', self::API_ENDPOINT );
+	}
+
+	/**
+	 * 3.14.4: has Google's search API ended? Not for a site that asks another, compatible one through the filter.
+	 *
+	 * @param int|null $now Time (default: now).
 	 * @return bool
 	 */
-	public static function auto_ready( $s = null ) {
+	public static function api_ended( $now = null ) {
+		return ( null === $now ? time() : (int) $now ) >= self::API_END && self::API_ENDPOINT === self::endpoint();
+	}
+
+	/**
+	 * Is the automatic search on and configured?
+	 *
+	 * @param array<string, mixed>|null $s   Settings.
+	 * @param int|null                  $now Time (default: now).
+	 * @return bool
+	 */
+	public static function auto_ready( $s = null, $now = null ) {
 		$s = null === $s ? self::settings() : $s;
-		return ! empty( $s['auto'] ) && '' !== (string) $s['cx'] && '' !== self::api_key();
+		return ! self::api_ended( $now ) && ! empty( $s['auto'] ) && '' !== (string) $s['cx'] && '' !== self::api_key();
 	}
 
 	/**
@@ -334,7 +359,7 @@ final class PNCP_Copyfind {
 				if ( ! is_array( $words ) || count( $words ) < self::MIN_WORDS ) {
 					continue;
 				}
-				$words  = array_slice( $words, 0, self::MAX_WORDS );
+				$words = array_slice( $words, 0, self::MAX_WORDS );
 				// 3.14.3: whole characters: trim() works on bytes and cut the last letter of some alphabets in half.
 				$phrase = (string) preg_replace( '/^[\s.,;:!?·…\-–—()\[\]\'"“”‘’«»]+|[\s.,;:!?·…\-–—()\[\]\'"“”‘’«»]+$/u', '', implode( ' ', $words ) );
 				$plain  = (string) preg_replace( '/[^\p{L}\s]/u', '', $phrase );
@@ -531,7 +556,7 @@ final class PNCP_Copyfind {
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT m.post_id, m.meta_value FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND m.post_id > %d AND p.post_type IN ($in) AND p.post_status = 'publish' ORDER BY m.post_id ASC LIMIT %d", array_merge( array( self::META, (int) $after ), $types, array( (int) $number ) ) ), ARRAY_A );
 		$out  = array();
 		foreach ( (array) $rows as $row ) {
-			$meta                          = maybe_unserialize( $row['meta_value'] );
+			$meta                         = maybe_unserialize( $row['meta_value'] );
 			$out[ (int) $row['post_id'] ] = is_array( $meta ) && isset( $meta['p'] ) ? array_map( 'strval', (array) $meta['p'] ) : array();
 		}
 		return $out;
@@ -885,11 +910,20 @@ final class PNCP_Copyfind {
 	}
 
 	/**
+	 * What the owner reads once Google's API has ended.
+	 *
+	 * @return string
+	 */
+	public static function ended_text() {
+		return __( 'Google ended its Custom Search JSON API on 1 January 2027, so the automatic search no longer runs and nothing is sent. Use the search links next to each phrase, they are free and open in your browser.', 'scrapelock' );
+	}
+
+	/**
 	 * The weekly scheduled event.
 	 */
 	public static function cron() {
 		if ( ! self::auto_ready() ) {
-			wp_unschedule_hook( self::CRON ); // Turned off or the key removed since.
+			wp_unschedule_hook( self::CRON ); // Turned off, the key removed since, or Google's API has ended.
 			return;
 		}
 		self::scan();
@@ -900,13 +934,14 @@ final class PNCP_Copyfind {
 	 * none while paused after an error (1 hour, doubled after each error in a row, 7 days at most; 24 hours at
 	 * least when the API says the quota is used up). Continues where the last run stopped.
 	 *
-	 * @param bool $force Run even when the automatic search is off (WP-CLI, with a key and an engine ID).
+	 * @param bool     $force Run even when the automatic search is off (WP-CLI, with a key and an engine ID).
+	 * @param int|null $now   Time (default: now).
 	 * @return array{queries:int, found:int, message:string}
 	 */
-	public static function scan( $force = false ) {
+	public static function scan( $force = false, $now = null ) {
 		$s     = self::settings();
 		$state = self::state();
-		$now   = time();
+		$now   = null === $now ? time() : (int) $now;
 		$out   = array(
 			'queries' => 0,
 			'found'   => 0,
@@ -914,6 +949,10 @@ final class PNCP_Copyfind {
 		);
 		if ( '' === self::api_key() || '' === (string) $s['cx'] || ( ! $force && empty( $s['auto'] ) ) ) {
 			$out['message'] = __( 'The automatic search is off or has no API key and search engine ID.', 'scrapelock' );
+			return $out;
+		}
+		if ( self::api_ended( $now ) ) {
+			$out['message'] = self::ended_text();
 			return $out;
 		}
 		if ( (int) $state['pause'] > $now ) {
@@ -1010,7 +1049,6 @@ final class PNCP_Copyfind {
 	 * @return array<int, array{link:string, title:string}>|WP_Error Error code "quota" when the quota is used up.
 	 */
 	public static function api_search( $phrase, $s ) {
-		$endpoint = (string) apply_filters( 'pncp_copyfind_api_endpoint', self::API_ENDPOINT );
 		$url      = add_query_arg(
 			array(
 				'key' => rawurlencode( self::api_key() ),
@@ -1018,7 +1056,7 @@ final class PNCP_Copyfind {
 				'q'   => rawurlencode( self::query( $phrase ) ),
 				'num' => 10,
 			),
-			$endpoint
+			self::endpoint()
 		);
 		$response = wp_remote_get(
 			$url,
