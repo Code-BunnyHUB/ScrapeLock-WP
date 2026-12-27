@@ -386,7 +386,7 @@ final class PNCP_Paycrawl {
 	 * @return string verified | fake | ''
 	 */
 	private static function verify( $ua, $ip, $s ) {
-		if ( empty( $s['verify_ai_bots'] ) || '' === (string) $ip || PNCP_Ip::is_cdn_edge( $ip ) ) {
+		if ( empty( $s['verify_ai_bots'] ) || '' === (string) $ip || PNCP_Ip::is_cdn_edge( $ip ) || ( ! PNCP_Bots::explaining() && PNCP_Ip::untrusted_proxy_peer() ) ) { // 3.14.3: nor a proxy's.
 			return '';
 		}
 		$list = PNCP_Bots::claimed_ai_list( $ua );

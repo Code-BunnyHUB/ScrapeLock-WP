@@ -94,7 +94,9 @@ final class PNCP_Lockdown_Activity {
 		}
 		$user = wp_get_current_user();
 		$ip   = (string) PNCP_Ip::client_ip();
-		$key  = 'pncp_ld_act_' . md5( $what . '|' . $user->ID . '|' . $ip );
+		// 3.14.3: uploads of visitors once per IP, whatever the file is called: a new name each time filled the log.
+		$kind = ! $user->exists() && 0 === strpos( (string) $what, 'upload:' ) ? 'upload:' : (string) $what;
+		$key  = 'pncp_ld_act_' . md5( $kind . '|' . $user->ID . '|' . $ip );
 		if ( get_site_transient( $key ) ) {
 			return;
 		}

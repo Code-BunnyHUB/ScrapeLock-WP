@@ -155,22 +155,6 @@ final class PNCP_Admin_Tabs {
 	}
 
 	/**
-	 * The group a tab is shown in ('' when none).
-	 *
-	 * @param string                $tab  Tab key.
-	 * @param array<string, string> $tabs Tab key => label.
-	 * @return string
-	 */
-	public static function group_of( $tab, $tabs ) {
-		foreach ( self::grouped( $tabs ) as $key => $group ) {
-			if ( isset( $group['tabs'][ $tab ] ) ) {
-				return (string) $key;
-			}
-		}
-		return '';
-	}
-
-	/**
 	 * The tab to show for a requested name.
 	 *
 	 * @param string                $requested Requested name (as in ?tab=, unsanitized is fine).

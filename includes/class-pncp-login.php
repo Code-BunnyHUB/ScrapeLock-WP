@@ -8,9 +8,11 @@
  *   the first wrong one of a request, so the others are counted from the "xmlrpc_login_error" filter) and on the
  *   REST API with application passwords.
  * - Failed sign-ins are also counted per username: past "login_user_max" the username is paused for
- *   "login_user_minutes". The real person is never locked out: the IPs that already signed in to the account are
- *   not paused (a hash of each is kept in the user's meta), and the account's email gets a one-time link that
- *   lets this browser sign in at once. Usernames that do not exist are paused the same way, so the answer does
+ *   "login_user_minutes". The real person is not locked out by others: the IPs that already signed in to the
+ *   account are not paused, and get the sign-in page also while their IP is blocked for the failures of someone
+ *   else on it (a hash of each is kept in the user's meta), and the account's email gets a one-time link that
+ *   lets this browser sign in at once. 3.14.3: that holds for as many wrong passwords for the account from that
+ *   IP as "login_user_max" allows, then the pause and the block count there too. Usernames that do not exist are paused the same way, so the answer does
  *   not tell which ones exist.
  * - One error message for an unknown username, an unknown email and a wrong password, and "Lost your password"
  *   answers the same whether the account exists or not.
@@ -632,6 +634,9 @@ final class PNCP_Login {
 		if ( isset( $parts['host'] ) && strtolower( (string) $parts['host'] ) !== strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
 			return $url; // Another site of the network (subdomains) or another host: its own setting applies there.
 		}
+		if ( isset( $parts['host'] ) && is_multisite() && 'network_site_url' !== current_filter() && ! self::own_folder( dirname( (string) $parts['path'] ) ) ) {
+			return $url; // 3.14.3: the same for another site of a network with subfolders.
+		}
 		if ( null === $scheme && isset( $parts['scheme'] ) ) {
 			$scheme = strtolower( (string) $parts['scheme'] );
 		}
@@ -643,6 +648,21 @@ final class PNCP_Login {
 			$new .= '#' . $parts['fragment'];
 		}
 		return $new;
+	}
+
+	/**
+	 * 3.14.3: is this the folder of this site (or of its WordPress files), on a network with subfolders?
+	 *
+	 * @param string $folder Path of the folder.
+	 * @return bool
+	 */
+	private static function own_folder( $folder ) {
+		foreach ( array( 'home', 'siteurl' ) as $option ) {
+			if ( 0 === strcasecmp( trim( $folder, '/\\' ), trim( (string) wp_parse_url( (string) get_option( $option ), PHP_URL_PATH ), '/' ) ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -738,6 +758,73 @@ final class PNCP_Login {
 	}
 
 	/**
+	 * 3.14.3: the counter of the wrong passwords for an account from an IP that signed in to it before.
+	 *
+	 * @param WP_User $user User.
+	 * @param string  $ip   IP.
+	 * @return string
+	 */
+	private static function known_key( $user, $ip ) {
+		return 'pncp_lfk_' . md5( (int) $user->ID . '|' . PNCP_Ip::limit_key( $ip ) );
+	}
+
+	/**
+	 * 3.14.3: how many of them an account gets there before its pause and the IP's block count for it too.
+	 *
+	 * @return int
+	 */
+	private static function known_max() {
+		$s = self::settings();
+		return (int) $s['login_user_max'] > 0 ? (int) $s['login_user_max'] : (int) $s['login_max'];
+	}
+
+	/**
+	 * Is the pause of the account, or the block of the IP, not for this person? They signed in to the account from
+	 * this IP before, or used the emailed link in this browser. 3.14.3: an IP is shared (an office, a home), so
+	 * someone else on it who knows the username gets no more guesses there than known_max().
+	 *
+	 * @param WP_User|null $user User.
+	 * @param string       $ip   IP.
+	 * @return bool
+	 */
+	private static function exempt( $user, $ip ) {
+		return self::has_unlock_cookie( $user ) || ( self::known_ip( $user, $ip ) && (int) PNCP_Log::cache_get( self::known_key( $user, $ip ) ) < self::known_max() );
+	}
+
+	/**
+	 * 3.14.3: is the IP blocked for failed sign-ins, and did someone sign in from it before? The sign-in page then
+	 * opens, and authenticate() decides once the username is known. Asked only for a blocked IP on the sign-in page.
+	 *
+	 * @param string $ip IP.
+	 * @return bool
+	 */
+	private static function opens_for( $ip ) {
+		global $wpdb;
+		$hash  = self::ip_hash( $ip );
+		$key   = 'pncp_lkn_' . $hash;
+		$known = PNCP_Log::cache_get( $key );
+		if ( ! in_array( $known, array( 'y', 'n' ), true ) ) {
+			$known = 'n';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Only for a blocked IP; the answer is kept below.
+			$rows = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value LIKE %s LIMIT 100", self::KNOWN_META, '%' . $wpdb->esc_like( $hash ) . '%' ) );
+			foreach ( (array) $rows as $row ) {
+				$row = maybe_unserialize( $row );
+				if ( is_array( $row ) && isset( $row[ $hash ] ) && (int) $row[ $hash ] > time() - 180 * DAY_IN_SECONDS ) {
+					$known = 'y';
+					break;
+				}
+			}
+			PNCP_Log::cache_set( $key, $known, 5 * MINUTE_IN_SECONDS );
+		}
+		if ( 'y' !== $known ) {
+			return false;
+		}
+		$bans = PNCP_Log::active_bans( 0 );
+		$ban  = PNCP_Ip::limit_key( $ip );
+		return isset( $bans[ $ban ] ) && 'login' === $bans[ $ban ]['reason'];
+	}
+
+	/**
 	 * Does this browser carry a valid unlock cookie for the user?
 	 *
 	 * @param WP_User|null $user User.
@@ -814,13 +901,13 @@ final class PNCP_Login {
 		$ip = PNCP_Ip::client_ip();
 		if ( self::may_refuse( $ip ) ) {
 			$account = self::user_of( $username );
-			if ( PNCP_Log::is_banned( $ip ) && ! self::known_ip( $account, $ip ) && ! self::has_unlock_cookie( $account ) ) {
+			if ( PNCP_Log::is_banned( $ip ) && ! self::exempt( $account, $ip ) ) {
 				self::$own_refusal = true;
 				PNCP_Log::add( 'banned', 403, $ip );
 				return self::locked_error();
 			}
 			$until = self::locked_until( self::user_key( $username, $account ) );
-			if ( $until > time() && ! self::known_ip( $account, $ip ) && ! self::has_unlock_cookie( $account ) ) {
+			if ( $until > time() && ! self::exempt( $account, $ip ) ) {
 				self::$own_refusal = true;
 				PNCP_Log::add( 'login_user', 403, $ip );
 				return self::locked_error( $until );
@@ -1000,7 +1087,7 @@ final class PNCP_Login {
 		}
 		$username = sanitize_user( wp_unslash( $_SERVER['PHP_AUTH_USER'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_user().
 		$account  = self::user_of( $username );
-		if ( self::known_ip( $account, $ip ) ) {
+		if ( self::exempt( $account, $ip ) ) {
 			return $is_api;
 		}
 		if ( PNCP_Log::is_banned( $ip ) ) {
@@ -1024,6 +1111,19 @@ final class PNCP_Login {
 		if ( $error instanceof WP_Error && 'application_passwords_disabled' === $error->get_error_code() ) {
 			return;
 		}
+		// 3.14.3: checked as part of a sign-in (XML-RPC): wp_login_failed counts it, if the sign-in fails.
+		if ( doing_filter( 'authenticate' ) ) {
+			return;
+		}
+		// 3.14.3: the same name and password again is not another guess: the browser sends those of the web server's own
+		// password (a staging site) with every REST request, and five of them blocked the visitor.
+		$s    = self::settings();
+		$sent = $username . '|' . ( isset( $_SERVER['PHP_AUTH_PW'] ) ? (string) $_SERVER['PHP_AUTH_PW'] : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only its keyed hash is used.
+		$once = 'pncp_lfa_' . substr( hash_hmac( 'sha256', PNCP_Ip::limit_key( PNCP_Ip::client_ip() ) . '|' . $sent, wp_salt( 'auth' ) ), 0, 32 );
+		if ( PNCP_Log::cache_get( $once ) ) {
+			return;
+		}
+		PNCP_Log::cache_set( $once, 1, max( (int) $s['login_window'], (int) $s['login_user_minutes'] ) * MINUTE_IN_SECONDS );
 		if ( class_exists( 'PNCP_Attacks' ) ) {
 			PNCP_Attacks::record( 'login_fail', self::attack_path(), PNCP_Ip::client_ip(), false, $username );
 		}
@@ -1102,13 +1202,14 @@ final class PNCP_Login {
 		}
 
 		// Failures with the username of an account that already signed in from this IP are the person who
-		// forgot the password: they count toward that username, not toward a block of the IP.
+		// forgot the password: they count toward that username, not toward a block of the IP. 3.14.3: up to
+		// known_max(), see exempt().
 		$for_ip   = 0;
 		$accounts = array();
 		foreach ( $pending as $username => $n ) {
 			$account                        = '' === (string) $username ? null : self::user_of( (string) $username );
 			$accounts[ (string) $username ] = $account;
-			if ( ! self::known_ip( $account, $ip ) ) {
+			if ( ! self::known_ip( $account, $ip ) || self::add_count( self::known_key( $account, $ip ), $n, max( (int) $s['login_window'], (int) $s['login_user_minutes'] ) * MINUTE_IN_SECONDS ) > self::known_max() ) {
 				$for_ip += $n;
 			}
 		}
@@ -1263,6 +1364,10 @@ final class PNCP_Login {
 		if ( ! self::may_refuse( $ip ) || ! PNCP_Log::is_banned( $ip ) || is_user_logged_in() || ! empty( $_COOKIE[ self::UNLOCK_COOKIE ] ) ) {
 			return;
 		}
+		// 3.14.3: a person who signed in from here before is not locked out by someone else's failures on the same IP.
+		if ( self::opens_for( $ip ) ) {
+			return;
+		}
 		PNCP_Log::add( 'banned', 403, $ip );
 		if ( class_exists( 'PNCP_Bots' ) ) {
 			PNCP_Bots::die_html( 403 );
@@ -1357,6 +1462,7 @@ final class PNCP_Login {
 			return;
 		}
 		PNCP_Log::cache_delete( 'pncp_lfi_' . md5( PNCP_Ip::limit_key( $ip ) ) );
+		PNCP_Log::cache_delete( self::known_key( $user, $ip ) );
 		$known = get_user_meta( $user->ID, self::KNOWN_META, true );
 		$known = is_array( $known ) ? $known : array();
 		$hash  = self::ip_hash( $ip );
@@ -1364,6 +1470,13 @@ final class PNCP_Login {
 			return; // Written at most once a day per IP.
 		}
 		$known[ $hash ] = time();
+		// 3.14.3: those older than 180 days are not used any more: not kept either.
+		$known = array_filter(
+			$known,
+			static function ( $when ) {
+				return (int) $when > time() - 180 * DAY_IN_SECONDS;
+			}
+		);
 		arsort( $known );
 		$known = array_slice( $known, 0, self::MAX_KNOWN, true );
 		update_user_meta( $user->ID, self::KNOWN_META, $known );
@@ -1726,6 +1839,11 @@ final class PNCP_Login {
 			$result['status']      = 'recommended';
 			$result['label']       = __( 'Failed sign-ins are not limited', 'scrapelock' );
 			$result['description'] = '<p>' . esc_html__( 'Bots can try passwords on wp-login.php and XML-RPC without limit. Turn on “Limit failed sign-ins” in ScrapeLock.', 'scrapelock' ) . '</p>';
+		} elseif ( ! PNCP_Ip::reliable() ) {
+			// 3.14.3: may_refuse(): nothing is refused then.
+			$result['status']      = 'recommended';
+			$result['label']       = __( 'Failed sign-ins are counted, but no IP is blocked', 'scrapelock' );
+			$result['description'] = '<p>' . esc_html__( 'The visitor’s IP address can be forged with the current “Real visitor IP” settings, so ScrapeLock refuses no sign-in by it. Set up “Real visitor IP” for your CDN or proxy.', 'scrapelock' ) . '</p>';
 		} elseif ( defined( 'SCRAPELOCK_LOGIN_SLUG_OFF' ) && SCRAPELOCK_LOGIN_SLUG_OFF && '' !== self::clean_slug( (string) $s['login_slug'] ) ) {
 			$result['status']      = 'recommended';
 			$result['label']       = __( 'The custom sign-in address is turned off in wp-config.php', 'scrapelock' );

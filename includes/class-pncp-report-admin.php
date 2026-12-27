@@ -28,9 +28,7 @@ final class PNCP_Report_Admin {
 	 * @return bool
 	 */
 	private static function ours( $hook ) {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects the assets.
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
-		return 'settings_page_scrapelock' === $hook && 'report' === $tab;
+		return 'settings_page_scrapelock' === $hook && 'report' === PNCP_Admin::current_tab(); // 3.14.3: also under its other names (PNCP_Admin_Tabs::aliases()).
 	}
 
 	/**

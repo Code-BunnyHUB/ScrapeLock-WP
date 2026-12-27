@@ -355,11 +355,12 @@ final class PNCP_Traffic_Actions {
 	public static function log_candidates() {
 		$host = sanitize_file_name( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
 		$list = array(
-			'/var/log/nginx/access.log',
+			// 3.14.3: the site's own log first: the others may hold the requests of every site of the server.
 			'/var/log/nginx/' . $host . '.access.log',
 			'/var/log/nginx/' . $host . '-access.log',
-			'/var/log/apache2/access.log',
 			'/var/log/apache2/' . $host . '-access.log',
+			'/var/log/nginx/access.log',
+			'/var/log/apache2/access.log',
 			'/var/log/httpd/access_log',
 			'/var/log/httpd/access.log',
 		);
@@ -377,7 +378,7 @@ final class PNCP_Traffic_Actions {
 	 * imported (they also hold the pages served from the CDN's cache), else the access log set or found, else
 	 * WordPress itself.
 	 *
-	 * @return array{source:string, changes:array<string, mixed>, path:string}
+	 * @return array{source:string, changes:array<string, mixed>, path:string, note?:string} note: a warning about the log.
 	 */
 	public static function recommended() {
 		$t = PNCP_Traffic::settings();
@@ -402,6 +403,7 @@ final class PNCP_Traffic_Actions {
 					'source'  => 'server',
 					'changes' => array( 'traffic_log_path' => $path ),
 					'path'    => $path,
+					'note'    => PNCP_Traffic_Log::shared_note( $path, $test ),
 				);
 			}
 		}

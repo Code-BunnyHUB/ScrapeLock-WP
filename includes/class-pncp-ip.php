@@ -66,14 +66,6 @@ final class PNCP_Ip {
 	private static $no_visitor_ip = false;
 
 	/**
-	 * 3.13.0: REMOTE_ADDR carries Bunny's marks (CDN-ServerId, Via: BunnyCDN) but is not in the edge list (a new
-	 * edge server, before the daily download): see unlisted_bunny_edge().
-	 *
-	 * @var bool
-	 */
-	private static $unlisted_edge = false;
-
-	/**
 	 * Per-request cache of the lists.
 	 *
 	 * @var array<string, string[]>
@@ -1010,17 +1002,6 @@ final class PNCP_Ip {
 	}
 
 	/**
-	 * 3.13.0: did this request come from an address with Bunny's marks that is not in the edge list (see
-	 * client_ip())?
-	 *
-	 * @return bool
-	 */
-	public static function from_unlisted_edge() {
-		self::client_ip();
-		return self::$unlisted_edge;
-	}
-
-	/**
 	 * 3.13.0: asks for Bunny's edge list to be downloaded again, at most once an hour, at the end of the request.
 	 */
 	private static function queue_bunny_refresh() {
@@ -1248,9 +1229,15 @@ final class PNCP_Ip {
 			// "Real visitor IP" left at the default but the request comes from a Cloudflare edge (checked against
 			// Cloudflare's list, and the CDN secret if one is set): Cloudflare always writes CF-Connecting-IP
 			// itself, so it is the visitor. Otherwise every visitor would share the edge's address and its limits.
-			$candidate = self::normalize( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) );
-			if ( '' !== $candidate ) {
-				$ip = $candidate;
+			// 3.14.3: only from the edge itself. Another trusted proxy passes the header on as it came: see
+			// cloudflare_behind_proxy().
+			if ( self::cloudflare_hop( $remote ) ) {
+				$candidate = self::normalize( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) );
+				if ( '' !== $candidate ) {
+					$ip = $candidate;
+				}
+			} else {
+				$ip = self::cloudflare_behind_proxy( $remote, $s );
 			}
 		}
 
@@ -1259,10 +1246,8 @@ final class PNCP_Ip {
 		// is unreliable: still counted for the limits, but it earns no violation, no ban and no block at the CDN, and
 		// unlocks nothing (the always-allowed or private URL IPs). The marks alone never make an address trusted.
 		// The edge list is downloaded again soon (at most once an hour).
-		self::$unlisted_edge = false;
 		if ( self::$reliable && $ip === $remote && self::unlisted_bunny_edge( $remote, $s ) ) {
 			self::$reliable      = false;
-			self::$unlisted_edge = true;
 			self::queue_bunny_refresh();
 		}
 
@@ -1310,6 +1295,40 @@ final class PNCP_Ip {
 	}
 
 	/**
+	 * 3.14.3: "Real visitor IP" at its default, and one of the "Trusted proxies" (not a Cloudflare edge) sent
+	 * CF-Connecting-IP: it is the visitor only when that proxy itself says, in X-Forwarded-For, that Cloudflare was
+	 * its client. Without X-Forwarded-For nothing tells: the address counts for the limits, but is unreliable.
+	 *
+	 * @param string               $remote REMOTE_ADDR.
+	 * @param array<string, mixed> $s      Settings.
+	 * @return string The visitor's IP, or REMOTE_ADDR.
+	 */
+	private static function cloudflare_behind_proxy( $remote, $s ) {
+		$header = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) : '';
+		if ( '' === trim( $header ) ) {
+			self::$reliable = false;
+			$candidate      = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ? self::normalize( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) ) : '';
+			return '' !== $candidate ? $candidate : $remote;
+		}
+		$chain = array_map( 'trim', explode( ',', $header ) );
+		for ( $i = count( $chain ) - 1; $i >= 0; $i-- ) {
+			$hop = self::normalize( $chain[ $i ] );
+			if ( '' === $hop ) {
+				return $remote;
+			}
+			if ( self::cloudflare_hop( $hop ) && self::is_trusted_proxy( $hop, $s, 'cf_connecting_ip' ) ) {
+				self::$hops[] = $hop;
+				return self::cloudflare_visitor( $chain, $i - 1, $remote, $s );
+			}
+			if ( ! self::in_any( $hop, self::trusted_ranges( $s ) ) ) {
+				return $remote;
+			}
+			self::$hops[] = $hop;
+		}
+		return $remote;
+	}
+
+	/**
 	 * 3.6.1: the client address a forwarding header names, when it is not the server itself: the last address of
 	 * X-Forwarded-For (the one the nearest proxy wrote), X-Real-IP, CF-Connecting-IP or the last "for=" of
 	 * Forwarded. Only used to tell whether a proxy passes on visitors; never trusted as the visitor's IP.
@@ -1348,10 +1367,13 @@ final class PNCP_Ip {
 	 */
 	public static function untrusted_proxy_peer() {
 		$remote = self::remote_addr();
-		if ( '' === $remote || ! ( self::is_local( $remote ) || self::is_private( $remote ) ) ) {
+		if ( '' === $remote || self::client_ip() !== $remote || '' === self::forwarded_client() ) {
 			return false;
 		}
-		return self::client_ip() === $remote && '' !== self::forwarded_client();
+		// 3.14.3: or a public address of the site's own name: a reverse proxy on another machine, in front of the
+		// server. Its visitors passed as the server itself (PNCP_Server_Ips::is_request()). Or one of 100.64.0.0/10,
+		// the shared range some hosts give their load balancers: PHP does not call it private, but no visitor has it.
+		return self::is_local( $remote ) || self::is_private( $remote ) || self::in_any( $remote, array( '100.64.0.0/10' ) ) || ( class_exists( 'PNCP_Server_Ips' ) && PNCP_Server_Ips::is_server_ip( $remote ) );
 	}
 
 	/**
@@ -1374,7 +1396,6 @@ final class PNCP_Ip {
 		self::$reliable      = true;
 		self::$hops          = array();
 		self::$no_visitor_ip = false;
-		self::$unlisted_edge = false;
 		self::$lists         = array();
 		self::$bunny         = null;
 		self::$owners        = array();
@@ -1493,7 +1514,7 @@ final class PNCP_Ip {
 			return true;
 		}
 		$server = isset( $_SERVER['SERVER_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SERVER_ADDR'] ) ) : '';
-		return '' !== $ip && $ip === $server;
+		return '' !== $ip && ( $ip === $server || self::normalize( $server ) === $ip ); // 3.14.3: "::ffff:192.0.2.1" is 192.0.2.1.
 	}
 
 	/**

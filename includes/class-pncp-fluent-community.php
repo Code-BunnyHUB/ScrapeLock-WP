@@ -140,17 +140,6 @@ final class PNCP_Fluent_Community {
 	}
 
 	/**
-	 * The 3.11 name of member_rest(): such a read stays out of the per-IP REST limit (since 3.12.1 it counts per
-	 * account).
-	 *
-	 * @param WP_REST_Request $request Request.
-	 * @return bool
-	 */
-	public static function uncounted_rest( $request ) {
-		return self::member_rest( $request );
-	}
-
-	/**
 	 * 3.12.1: the note under "REST API requests per minute" on the Bots tab while FluentCommunity is active, in two
 	 * parts (PNCP_Admin_Fields::help()).
 	 *

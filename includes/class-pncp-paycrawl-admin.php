@@ -70,7 +70,8 @@ final class PNCP_Paycrawl_Admin {
 			if ( is_wp_error( $made ) ) {
 				$msg = 'full';
 			} else {
-				set_transient( self::NEW_TOKEN . get_current_user_id(), $made['token'], 5 * MINUTE_IN_SECONDS );
+				// 3.14.3: encrypted with the keys of wp-config.php, so a copy of the database does not give it.
+				set_transient( self::NEW_TOKEN . get_current_user_id(), PNCP_Hub::available() ? PNCP_Hub::seal( $made['token'] ) : $made['token'], 5 * MINUTE_IN_SECONDS );
 				$msg = 'token';
 			}
 		} elseif ( 'revoke' === $op ) {
@@ -255,6 +256,8 @@ final class PNCP_Paycrawl_Admin {
 	private static function render_new_token() {
 		$key   = self::NEW_TOKEN . get_current_user_id();
 		$token = get_transient( $key );
+		$plain = PNCP_Hub::available() ? PNCP_Hub::unseal( $token ) : '';
+		$token = '' !== $plain ? $plain : $token;
 		if ( ! is_string( $token ) || ! PNCP_Paycrawl::well_formed( $token ) ) {
 			return;
 		}

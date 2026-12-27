@@ -216,6 +216,12 @@ final class PNCP_Early {
 			return true;
 		}
 		$s = PNCP_Options::get();
+		// 3.14.3: the custom sign-in address too (PNCP_Login::is_slug_request(); that class is not loaded here), or the
+		// emailed unlock link is refused for a blocked IP.
+		$slug = isset( $s['login_slug'] ) ? (string) $s['login_slug'] : '';
+		if ( '' !== $slug && ( strtolower( trim( $path, '/' ) ) === $slug || ( isset( $_GET[ $slug ] ) && in_array( strtolower( trim( $path, '/' ) ), array( '', 'index.php' ), true ) ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only the presence of the key.
+			return true;
+		}
 		return '' !== trim( (string) $s['private_paths'] ) && PNCP_Private_Urls::path_matches( preg_replace( '#^/index\.php(?=/)#i', '', $path ), PNCP_Options::parse_list( $s['private_paths'] ) );
 	}
 

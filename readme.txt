@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.14.1
+Stable tag: 3.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,7 +78,7 @@ Optional blocking at the CDN (off by default) uses the API of the CDN you choose
 
 **3.14.0 features (each off by default).** Nothing is sent while a visitor waits: these requests are made from scheduled events, wp-admin or WP-CLI.
 
-* **Google Programmable Search (Custom Search JSON API)** – only when you turn on "Automatic weekly search" on the Find copies page (Tools) and enter your own API key and search engine ID: once a week (or with `wp scrapelock copies scan`) a few phrases of your published posts are sent, with your key and engine ID, to https://www.googleapis.com/customsearch/v1. The results are stored on your site. Provided by Google LLC: [Terms of service](https://developers.google.com/terms), [Privacy policy](https://policies.google.com/privacy).
+* **Google Programmable Search (Custom Search JSON API)** – only when you turn on "Automatic weekly search" on the Find copies page (Tools) and enter your own API key and search engine ID: once a week (or with `wp scrapelock copies scan`) a few phrases of your published posts are sent, with your key and engine ID, to https://www.googleapis.com/customsearch/v1. The results are stored on your site. Google ends this service on 1 January 2027; from 2 January 2027 ScrapeLock sends nothing to it. Provided by Google LLC: [Terms of service](https://developers.google.com/terms), [Privacy policy](https://policies.google.com/privacy).
 * **RDAP (rdap.org)** – only when you click "Look up the abuse contacts" for a copy found: the copy's domain name and server IP address are sent to rdap.org, which redirects to the registry or regional internet registry that holds the record. Nothing about your site or your visitors is sent. [About rdap.org, terms and privacy](https://about.rdap.org/). "Check a copy" downloads only the one page you enter, when you click it.
 * **Telegram (api.telegram.org)** – only when the Telegram alert channel is on: the bot token (in the address), the chat ID and the message text (site name, event, counts, a link to the ScrapeLock page, and IPs or usernames when the event is about them). Provided by Telegram: [Terms of service](https://telegram.org/tos), [Privacy policy](https://telegram.org/privacy).
 * **Slack (hooks.slack.com)** – only when the Slack alert channel is on: the same message text, sent to your incoming webhook. Provided by Slack Technologies: [Terms of service](https://slack.com/terms-of-service), [Privacy policy](https://slack.com/trust/privacy/privacy-policy).
@@ -131,7 +131,7 @@ Yes. Turn on "Allow AI search engines and assistants" (Bots and limits). Trainin
 
 = Can it stop screenshots or screen recording? =
 
-No plugin can: the phone or computer takes the screenshot itself. ScrapeLock can blur the page on known screenshot keys, put the reader's user name and time over protected pages, and hide an invisible trace of the account in copied text (On the page → Members and readers).
+No plugin can: the phone or computer takes the screenshot itself. ScrapeLock can blur the page on known screenshot keys, put the reader's user name, or a code only you can read, and the time over protected pages, and hide an invisible trace of the account in copied text (On the page → Members and readers).
 
 = I can still right-click and copy. Is it working? =
 
@@ -190,6 +190,60 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.16.0 =
+The bot trap, made again so that no person can see, hear or be blocked by it. Your settings stay the same.
+
+* The hidden link has no text any more, and is hidden in five ways that do not need each other. It shows nothing without CSS, with a strict Content-Security-Policy, in print and in Reader mode. It sits inside the footer or the menu, so it leaves no gap.
+* Fixed: with a Content-Security-Policy that refuses inline styles, and in Reader mode, visitors could see the word "Archive".
+* Fixed: a person who opened the link in Safari was blocked. Signed-in users and people who passed the human check are never blocked by it either, and the page says in plain words what happened, with a button to the home page.
+* Programs that only say they are a browser are caught at the first visit, not the third.
+* Fixed: on a site whose name has two IP addresses, the pre-cache check was at times reported as not in place.
+* The address changes every 30 days; the one before and the next one work too and are in robots.txt. It does not change where robots.txt is a file.
+* Once a day, and in Site Health, ScrapeLock checks that the link is hidden on the home page. If it is not, the trap turns itself off and you get an email.
+
+= 3.15.0 =
+What visitors may always copy, a code instead of the user name on the reader's mark, and a calmer screenshot blur. Existing sites keep their settings: the new options are off until you choose them.
+
+* Phones, emails and addresses can always be copied while the text stays protected (On the page), and any other part you name with a CSS selector. "Select all" then copies only these.
+* The reader's mark can show the site's name and a code instead of the user name, which on many sites is an email address. Log → "Find whose screenshot this is" (or wp scrapelock mark) gives the account and the quarter of an hour, also with one or two letters missing. The code can be read on light, dark and grey pages.
+* The screenshot blur can come only after a screenshot shortcut, so people who change window or tab never see it.
+* Fixed: with "Block copying" and text selection allowed, a selection from one part with the class pncp-allow to another also copied the protected text between them.
+* New installs start with contacts free to copy; the mark and the blur stay off until you turn them on.
+
+= 3.14.4 =
+Cleanup and less work per page. What ScrapeLock does, its settings and the server rules stay the same.
+
+* Visitor pages: the options that most requests need are read in one database query instead of several (WordPress 6.4 or newer, without a persistent object cache), and the code of alerts, the attack report, countries and self-check is loaded only when it runs.
+* "Check a request" is loaded only for administrators, not for every signed-in customer.
+* Find copies: Google ends its Custom Search JSON API on 1 January 2027. From then on the automatic weekly search stops, sends nothing and says so; the free search links next to each phrase keep working.
+* Removed: an old attack screen that nothing opened any more, and a few unused functions and styles.
+
+= 3.14.3 =
+Only fixes, after a full review of the code. Settings kept.
+
+* Please do after the update: install the Nginx or Apache rules (and the fail2ban filter) again; untick once more the alert events you do not want; if you listed a private address and relied on everything below it being closed, add a line with a star, such as /shop/*.
+* Fix: an address that stays over the limit is now really blocked after the number of minutes you chose, with every kind of storage; payment callbacks are recognised more strictly; visitors behind a proxy at the site's own public address are told apart from the server; with Stealth on, robots.txt no longer asks search engines to stay away in one combination of settings, and Site Health says so if anything else does it.
+* Fix: bots and the pre-cache check: visitors on http behind a CDN are no longer taken for fake browsers; verified AI search bots and DuckDuckBot are not limited on cached pages; the check stops as soon as it is turned off; its blocks reach the system log; wp-config.php is never written when the result could not run.
+* Fix: signing in: someone else's failures on a shared address no longer lock out a person who signed in from there before, and that address no longer has unlimited tries for a known account.
+* Fix: Lockdown: "Lock again now" keeps your latest changes and says when it failed; payment settings added with a filter are protected; a lost phone can be replaced with recovery codes; a moved site, a snippet or a deleted fingerprint is reported correctly; a lock survives a change of PHP version.
+* Fix: watermark: an image optimizer or an interrupted run can no longer cost you the clean original, and phone photos stay upright.
+* Fix: Stealth and private addresses: page text next to unusual comments is kept, tests from WP-CLI and cron work on https sites, a private address closes what it names and no more, also when it is asked for by its ID.
+* Fix: Bunny, Cloudflare and CrowdSec: a new pull zone gets the CDN secret at once, a large blocklist is loaded in parts, old addresses in the import's memory are deleted after 8 days.
+* Fix: attacks and Traffic: a ban counts from the next request, a log shared by several sites is read only for this one, figures above one million requests stay complete.
+* Fix: "Block permanently" works for IPv6 (the whole /64 network); a broken image no longer stops the watermark run; the figures without a User-Agent are their own.
+* Fix: Find copies, reports and Sites: Greek sentences give phrases, a small weekly quota goes on where it stopped, scheduled jobs come back after deactivating and activating, a failed report is sent again, each recipient gets an email of their own.
+* Fix: excerpts respect membership plugins; pages with a Greek address get the challenge page; "Copy link" buttons, phone and email links and printing work with the copy protection on.
+
+= 3.14.2 =
+* Fix: on WooCommerce sites with the "Pre-cache check" on, updating the plugin could stop the site with a fatal error and leave the update half done. The file part of the update now waits until WordPress is ready, a failure is tried again later, and half-done updates are completed on their own.
+* Fix: a fatal error when another plugin changed a ScrapeLock setting while the plugins were still loading.
+* Fix: "Remove Unused CSS" of WP Rocket and LiteSpeed Cache no longer takes out ScrapeLock's own inline CSS.
+* Fix: the Nginx rules for "Only through the CDN" accept a long secret (Nginx did not start) and compare it exactly. After the update, install the server rules again.
+* Fix: no false notice when Wordfence and ScrapeLock read the same visitor address; "Vulnerable points" sees a login page that the server or the CDN already refuses, and gives the same answer from wp-admin, WP-CLI and cron.
+* Fix: a missing picture of the media library and /meta.json (Facebook's link previews) are no longer counted as attacks.
+* Fix: the notice about a paused Bunny log import goes away after one day instead of seven; large numbers fit in the overview cards on small screens.
+* Settings kept.
+
 = 3.14.1 =
 * Fix: the hidden bot trap link ("Archive") could become visible to visitors when an optimization plugin removed "unused" CSS. The link now also carries its hiding rules itself.
 
@@ -220,6 +274,21 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.16.0 =
+The bot trap can no longer be seen by visitors or block a person who opens it by mistake, and it catches more programs. Your settings stay as they are.
+
+= 3.15.0 =
+Phones, emails and addresses can stay free to copy, a code instead of the user name on the reader's mark, a calmer screenshot blur. Your settings stay as they are; see On the page.
+
+= 3.14.4 =
+Cleanup and fewer database queries on visitor pages. No setting or server rule changes, nothing to do after the update.
+
+= 3.14.3 =
+Only fixes, many of them important. Settings kept. After the update: install the Nginx or Apache rules again, and untick once more the alert events you do not want. Repeated offenders are now really blocked, so the log may show more blocks.
+
+= 3.14.2 =
+Important for WooCommerce sites: fixes a fatal error while updating. Settings kept. If you use the Nginx rules, install them again.
 
 = 3.14.1 =
 Fix: the hidden bot trap link stays hidden when an optimization plugin removes unused CSS. Settings kept.

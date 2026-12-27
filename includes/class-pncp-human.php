@@ -139,7 +139,7 @@ final class PNCP_Human {
 		if ( PNCP_Reputation::suspect( $ip ) ) {
 			++$score;
 		}
-		if ( '' !== PNCP_Bots::fake_browser( $ua ) || '' !== PNCP_Bots::header_mismatch( $ua, PNCP_Bots::request_headers(), is_ssl() ) ) {
+		if ( '' !== PNCP_Bots::fake_browser( $ua ) || '' !== PNCP_Bots::header_mismatch( $ua, PNCP_Bots::request_headers(), PNCP_Bots::visitor_https() ) ) {
 			++$score;
 		}
 		return $score;

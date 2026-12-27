@@ -123,6 +123,8 @@ final class PNCP_Admin {
 					'progress'      => __( 'Processed %1$s of %2$s images…', 'scrapelock' ),
 					/* translators: 1: total images, 2: errors */
 					'done'          => __( 'Done: %1$s images. Errors: %2$s.', 'scrapelock' ),
+					/* translators: %1$s: attachment IDs, separated by commas */
+					'skipped'       => __( 'Skipped, because PHP stopped while working on them (memory or time limit), the images with ID: %1$s.', 'scrapelock' ),
 					'error'         => __( 'Stopped because of an error. Click the button again to resume where it stopped.', 'scrapelock' ),
 					'copied'        => __( 'Copied', 'scrapelock' ),
 				),
@@ -169,7 +171,7 @@ final class PNCP_Admin {
 	 *
 	 * @return string
 	 */
-	private static function current_tab() {
+	public static function current_tab() {
 		if ( PNCP_Lockdown::is_locked() ) {
 			return 'lockdown'; // Nothing else can be changed while locked.
 		}
@@ -239,6 +241,54 @@ final class PNCP_Admin {
 		}
 		echo '</fieldset>';
 		echo PNCP_Admin_Fields::requires_note( $key, $s ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in requires_note().
+	}
+
+	/**
+	 * 3.15.0: "When:" under the screenshot blur: after a screenshot shortcut only, or at every change of window too.
+	 *
+	 * @param array<string, mixed> $s Settings.
+	 */
+	private static function blur_when( $s ) {
+		echo '<div class="pncp-field pncp-field--sub">';
+		self::radios(
+			$s,
+			'blur_on_capture_when',
+			__( 'When the blur comes', 'scrapelock' ),
+			array(
+				'keys' => __( 'Only after a screenshot shortcut (recommended)', 'scrapelock' ),
+				'away' => __( 'Also whenever the visitor changes window or tab', 'scrapelock' ),
+			)
+		);
+		$help = PNCP_Admin_Fields::help(
+			__( 'The second catches more, but bothers people who work with two windows.', 'scrapelock' ),
+			__( 'A page cannot tell a screenshot app from any other window. With the first choice the blur comes when the browser sees Print Screen, Win+Shift or Cmd+Shift, and stays while the snipping tool opened by it has the focus. Phones give no sign at all: use the reader\'s mark there.', 'scrapelock' )
+		);
+		echo PNCP_Admin_Fields::description( 'pncp-blur_on_capture_when-help', $help ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in description().
+		echo '</div>';
+	}
+
+	/**
+	 * 3.15.0: what the reader's mark shows: a code, or the user name.
+	 *
+	 * @param array<string, mixed> $s Settings.
+	 */
+	private static function mark_show( $s ) {
+		echo '<div class="pncp-field pncp-field--sub">';
+		self::radios(
+			$s,
+			'user_mark_show',
+			__( 'What the mark shows', 'scrapelock' ),
+			array(
+				'code' => __( 'A code and the site\'s name (recommended)', 'scrapelock' ),
+				'name' => __( 'The user name', 'scrapelock' ),
+			)
+		);
+		$help = PNCP_Admin_Fields::help(
+			__( 'Only you can read the code, under Log. No name or email.', 'scrapelock' ),
+			__( 'Only this site can read the code: it gives the account and the quarter of an hour the page was opened. On many sites the user name is an email address, and everyone who sees the screenshot sees it. The code is drawn with an edge, so it can be read on light and dark pages.', 'scrapelock' )
+		);
+		echo PNCP_Admin_Fields::description( 'pncp-user_mark_show-help', $help ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in description().
+		echo '</div>';
 	}
 
 	/**
@@ -363,7 +413,7 @@ final class PNCP_Admin {
 		// stays empty, an empty field keeps it, and a box clears it.
 		$saved = '' !== (string) ( isset( $s[ $key ] ) ? $s[ $key ] : '' );
 		printf(
-			'<input type="password" class="regular-text" id="%1$s" name="%2$s[%3$s]" value="" placeholder="%4$s" autocomplete="off" spellcheck="false"%5$s>',
+			'<input type="password" class="regular-text" id="%1$s" name="%2$s[%3$s]" value="" placeholder="%4$s" autocomplete="new-password" spellcheck="false"%5$s>',
 			esc_attr( $id ),
 			esc_attr( PNCP_OPTION ),
 			esc_attr( $key ),
@@ -1010,7 +1060,17 @@ final class PNCP_Admin {
 				self::checkbox( $s, 'block_image_drag', __( 'Dragging images and “Save image” with a long press on mobile', 'scrapelock' ) );
 				self::checkbox( $s, 'block_text_drag', __( 'Dragging selected text to another window', 'scrapelock' ) );
 				self::checkbox( $s, 'blur_on_capture', __( 'Blur the page when Print Screen or a screenshot shortcut is pressed', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Catches only the shortcuts the browser sees.', 'scrapelock' ), __( 'Print Screen, Win+Shift+S and Cmd+Shift+3/4/5. It does not stop tools outside the browser or a photo taken with a phone.', 'scrapelock' ) ) );
+				self::blur_when( $s );
 				self::blur_scope( $s );
+				?>
+			</td>
+		</tr>
+		<tr id="pncp-free">
+			<th scope="row"><?php esc_html_e( 'What stays free to copy', 'scrapelock' ); ?></th>
+			<td>
+				<?php
+				self::checkbox( $s, 'copy_contacts', __( 'Phones, emails and addresses can always be copied', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Also with “select all”: only these are copied, not the text.', 'scrapelock' ), __( 'Phone links (tel:), email links (mailto:) and <address> elements. Visitors can select, right-click, hold and copy them while the rest of the page stays protected.', 'scrapelock' ) ) );
+				self::textarea( $s, 'copy_selectors', __( 'Other parts that can always be copied (CSS selectors, one per line), e.g. .contact-info:', 'scrapelock' ), __( 'E.g. a bank account or coupon. The class pncp-allow always works.', 'scrapelock' ), 2 );
 				?>
 			</td>
 		</tr>
@@ -1019,7 +1079,8 @@ final class PNCP_Admin {
 			<td>
 				<?php echo PNCP_Admin_Fields::para( __( 'Screenshots cannot be stopped; these options trace copies back to an account.', 'scrapelock' ), __( 'No web page can stop a screenshot, a screen recording or a photo of the screen. These options make copies traceable instead, and stop accounts that are shared or used to copy everything. Staff who are exempt (“Who is excluded”) never see or trigger them.', 'scrapelock' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PNCP_Admin_Fields. ?>
 				<?php
-				self::checkbox( $s, 'user_mark', __( 'Show who is reading over protected pages', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'A faint user name and time over the page, visible on every screenshot.', 'scrapelock' ), __( 'A faint line repeated over the page with the account\'s user name and the date and time, so every screenshot, recording or photo shows whose account it came from. It never gets in the way of clicks, taps or selecting text, and appears again if it is removed.', 'scrapelock' ) ) );
+				self::checkbox( $s, 'user_mark', __( 'Show who is reading over protected pages', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'A faint line with the reader and the time, visible on every screenshot.', 'scrapelock' ), __( 'A faint line repeated over the page with the account\'s user name or code and the date and time, so every screenshot, recording or photo shows whose account it came from. It never gets in the way of clicks, taps or selecting text, and appears again if it is removed.', 'scrapelock' ) ) );
+				self::mark_show( $s );
 				self::checkbox( $s, 'user_mark_guests', __( 'Also for visitors who are not signed in (their IP address and the time)', 'scrapelock' ), __( 'Loaded by the page, so caching still works; search engines do not see it.', 'scrapelock' ) );
 				self::number( $s, 'user_mark_opacity', __( 'How visible (percent):', 'scrapelock' ), __( '10 is faint but readable on a screenshot.', 'scrapelock' ) );
 				self::checkbox( $s, 'text_trace', __( 'Hide an invisible trace of the account in the text', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Invisible characters per account; Log → “Find whose copy this is” reads them.', 'scrapelock' ), __( 'For signed-in accounts: invisible characters, different for each account, are placed in the text of protected pages. When the text turns up somewhere else, paste it under Log → “Find whose copy this is” to see the account and when. Visitors who are not signed in get the text without a trace.', 'scrapelock' ) ) );
@@ -1437,6 +1498,7 @@ final class PNCP_Admin {
 				'login'      => __( 'Sign-in', 'scrapelock' ),
 				'limits'     => __( 'Limits', 'scrapelock' ),
 				'human'      => __( 'Human check', 'scrapelock' ),
+				'challenge'  => __( 'Challenge page', 'scrapelock' ),
 				'reputation' => __( 'Reputation', 'scrapelock' ),
 				'countries'  => __( 'Countries', 'scrapelock' ),
 				'crowdsec'   => __( 'CrowdSec', 'scrapelock' ),
@@ -1479,7 +1541,7 @@ final class PNCP_Admin {
 				self::checkbox( $s, 'block_fake_crawlers', __( 'Block fake Googlebot, Bingbot, Applebot and Yandex', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Checks the IP against the official lists and with reverse DNS.', 'scrapelock' ), __( 'The IP is checked against the official Google and Bing lists and with reverse DNS. Real search engines always pass, without limits.', 'scrapelock' ) ) );
 				self::checkbox( $s, 'require_browser_headers', __( 'Browsers only: 403 for pages without Accept-Language or without “Mozilla/” in the User-Agent', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Stops most scripts; link previews in “Always allowed” still pass.', 'scrapelock' ), __( 'Stops most scripts. Link previews (Facebook, Viber, WhatsApp etc.) in the “Always allowed” list pass.', 'scrapelock' ) ) );
 				self::checkbox( $s, 'block_headless', __( 'Block headless and fake browsers', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Catches HeadlessChrome and, on HTTPS, Chrome look-alikes without Sec-Fetch headers.', 'scrapelock' ), __( 'Blocks Chrome running without a window when it says so in its headers (“HeadlessChrome”), and, on HTTPS, scripts that copy the User-Agent of Chrome, Edge or Firefox without the Sec-Fetch headers every modern browser sends. The headers that are there must also fit the User-Agent (the Chrome version and the system in Sec-CH-UA; Sec-Fetch headers from Safari and Firefox): a mismatch, as from a scripted Chrome whose User-Agent was changed, gets the stricter page limit of the human check instead of a 403, because a User-Agent switcher or a proxy that removes headers can cause one too; only together with a data-center address, a bad reputation or the CrowdSec list is it refused. It catches common tools and cheap scrapers, not every automated browser: one that keeps its own User-Agent and headers sends the same as a person. The page limits, the human check and the bot trap still apply to those. In-app browsers (Android WebView) are not checked.', 'scrapelock' ) ) );
-				self::checkbox( $s, 'trap_enabled', __( 'Bot trap', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'A hidden link, disallowed in robots.txt; whoever opens it is blocked.', 'scrapelock' ), __( 'Invisible link on every page, disallowed in robots.txt. Whoever opens it is blocked temporarily, even if it pretends to be a browser. Visitors do not see it, and another site cannot trap them.', 'scrapelock' ) ) );
+				self::checkbox( $s, 'trap_enabled', __( 'Bot trap', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'A link that people cannot see; a program that opens it is blocked.', 'scrapelock' ), __( 'The link has no text and is hidden from screens, screen readers, the keyboard and print. robots.txt asks every crawler to leave it alone, so only programs that ignore robots.txt open it: 10 minutes of blocking the first time, the full time after that. Signed-in users, people who passed the human check and real search engines are never blocked. Its address changes every 30 days, and ScrapeLock checks once a day that it is still hidden.', 'scrapelock' ) ) );
 				// 3.5: opt-in ban of vulnerability scanners on their first probe (PNCP_Bots::probe_guard()).
 				self::checkbox( $s, 'probe_ban', __( 'Ban scanners on their first probe', 'scrapelock' ), PNCP_Admin_Fields::help( __( '10-minute block on the first request for .env, .git, dumps and similar.', 'scrapelock' ), __( 'Blocks an IP for 10 minutes the first time it asks for a file that only attack scanners look for and that does not exist on this site: .env, .git, backup copies of wp-config.php, database dumps and backup archives at the top of the site, SSH keys, phpMyAdmin, Adminer, PHP files in the uploads folder, and what scanners look for in other software (Spring Boot /actuator, Dockerfile and docker-compose files, credentials and secrets files, .aws, .vscode/sftp.json). A second probe within 24 hours gets the full temporary block. phpMyAdmin, Adminer and PHP files in uploads are caught only when the web server passes those requests to WordPress: Nginx usually answers a missing .php file itself, and “No PHP in uploads” refuses them first. Staff, verified search engines, the always-allowed IPs and User-Agents, and people who click a link or type the address in a browser are never blocked. On Nginx, add the updated rules from the “Server rules” tab so that requests for hidden files (.env, .git) reach WordPress.', 'scrapelock' ) ) );
 				self::textarea( $s, 'bot_list', __( 'User-Agents to block (one per line, matches anywhere in the User-Agent, case-insensitive):', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Includes AI training crawlers and AI search bots; search can be allowed below.', 'scrapelock' ), __( 'It contains two AI categories: training crawlers (GPTBot, ClaudeBot, CCBot, Google-Extended etc.) and AI search / assistants (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, PerplexityBot etc.). You can allow the second one in the next section.', 'scrapelock' ) . ' ' . sprintf( /* translators: %s: number of AI crawlers */ __( 'In addition, %s more AI crawlers and agents (DeepSeek, Grok, Qwen, Mistral, NotebookLM and others) are blocked by name: that list is built into ScrapeLock and updated with each version, so it is not shown here. A line that starts with “=” must be the whole User-Agent, e.g. “=node”.', 'scrapelock' ), number_format_i18n( count( PNCP_Bots::known_ai_agents() ) ) ) ), 10, true );
@@ -1592,7 +1654,7 @@ final class PNCP_Admin {
 		<?php self::row_open( 'challenge', __( 'Challenge page', 'scrapelock' ) ); ?>
 				<?php
 				self::checkbox( $s, 'challenge', __( 'Challenge suspicious visitors', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Suspicious clients wait a few seconds on a check page; others notice nothing.', 'scrapelock' ), __( 'A client from a data center, with a bad reputation, with browser headers that do not fit its User-Agent or in the CrowdSec list gets a short page instead of the content (status 429, never cached). Its browser solves a puzzle that needs a real layout engine, a proof of work and a few checks of the browser itself, waits a moment and gets a cookie for a few hours. No captcha and no outside service; screen readers announce the progress, and without JavaScript the page says what to do. Never for verified search engines, signed-in users, the “Always allowed” lists, payment callbacks, feeds, sitemaps, the REST API and the shop\'s cart and checkout. With a page cache, turn on the pre-cache check so that cached pages are checked too (there only the browser headers count: the other signs need a lookup). Honest limit: a real browser driven by a script passes too, as a person does; the check makes scraping cost a browser and seconds per network, not impossible.', 'scrapelock' ) ) );
-				echo '<p><label for="pncp-challenge_level">' . esc_html__( 'Challenge level', 'scrapelock' ) . '</label> ';
+				echo '<div class="pncp-field"><label for="pncp-challenge_level">' . esc_html__( 'Challenge level', 'scrapelock' ) . '</label> '; // 3.14.3: a <div>: select() prints a <p> after the select.
 				self::select(
 					$s,
 					'challenge_level',
@@ -1601,7 +1663,7 @@ final class PNCP_Admin {
 						'strict' => __( 'Strict: also clients without browser headers and “Always allowed” names no address confirms; more work and a longer wait, the cookie lasts 1 hour', 'scrapelock' ),
 					)
 				);
-				echo '</p>';
+				echo '</div>';
 				self::textarea( $s, 'challenge_exclude', __( 'Paths never challenged (one per line, * means “anything”):', 'scrapelock' ), __( 'E.g. /api-docs/* or a landing page of an app that cannot run JavaScript.', 'scrapelock' ), 3 );
 				echo PNCP_Challenge::stats_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in stats_html().
 				?>
@@ -2034,7 +2096,9 @@ final class PNCP_Admin {
 			esc_html_e( 'Not downloaded yet.', 'scrapelock' );
 		}
 		echo '</p>';
-		if ( '' !== (string) $state['error'] ) {
+		if ( ! empty( $state['left'] ) ) {
+			echo '<p class="pncp-inline-warning">' . esc_html( (string) $state['error'] ) . '</p>'; // 3.14.3: not whole yet, nothing failed.
+		} elseif ( '' !== (string) $state['error'] ) {
 			printf(
 				'<p class="pncp-inline-warning">%s</p>',
 				esc_html(
@@ -2144,7 +2208,7 @@ final class PNCP_Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only decides whether a part is shown open.
 		$message = isset( $_GET['pncp_message'] ) ? sanitize_key( wp_unslash( $_GET['pncp_message'] ) ) : '';
 		return PNCP_Admin_Sections::requested( 'pncp-acc-lists' )
-			|| in_array( $message, array( 'lists', 'lists_partial', 'crowdsec', 'crowdsec_failed', 'geo', 'geo_failed' ), true );
+			|| in_array( $message, array( 'lists', 'lists_partial', 'crowdsec', 'crowdsec_failed', 'crowdsec_partial', 'geo', 'geo_failed' ), true );
 	}
 
 	/**
@@ -2480,7 +2544,9 @@ final class PNCP_Admin {
 	}
 
 	/**
-	 * AJAX: one batch of images. The cursor is the last completed ID.
+	 * AJAX: one batch of images. The cursor is the last completed ID. 3.14.3: while an image is being rebuilt, the
+	 * saved position is "cursor|its ID|1 when it is the first of the request": an image that ends PHP (memory or
+	 * time limit) is tried once more as the first of a request, then skipped and reported, so the run goes on.
 	 */
 	public static function ajax_wm_batch() {
 		check_ajax_referer( 'pncp_wm_batch', 'nonce' );
@@ -2490,27 +2556,41 @@ final class PNCP_Admin {
 		$mode   = isset( $_POST['mode'] ) && 'remove' === $_POST['mode'] ? 'remove' : 'apply';
 		$cursor = isset( $_POST['cursor'] ) ? absint( $_POST['cursor'] ) : 0;
 		$other  = 'apply' === $mode ? 'remove' : 'apply';
+		$saved  = array_map( 'intval', explode( '|', (string) get_option( 'pncp_wm_cursor_' . $mode, '0' ) ) );
 		if ( 0 === $cursor ) {
 			// New run: if the same action was interrupted, it resumes where it stopped. The other
 			// action forgets its position (after "Remove", "Apply" starts from the beginning).
-			$cursor = (int) get_option( 'pncp_wm_cursor_' . $mode, 0 );
 			delete_option( 'pncp_wm_cursor_' . $other );
 		}
+		$cursor  = max( $cursor, $saved[0] );
+		$culprit = ! empty( $saved[2] ) ? $saved[1] : 0; // It ended PHP on its own.
 
 		global $wpdb;
 		$batch = (int) apply_filters( 'pncp_watermark_batch_size', 3 );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Tool batch.
 		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_mime_type IN ('image/jpeg','image/png','image/webp') AND ID > %d ORDER BY ID ASC LIMIT %d", $cursor, max( 1, $batch ) ) );
 
-		$errors = 0;
+		$errors  = 0;
+		$skipped = array();
+		$first   = 1;
 		foreach ( $ids as $id ) {
-			if ( 'error' === PNCP_Watermark::rebuild( (int) $id, 'apply' === $mode ) ) {
+			if ( (int) $id === $culprit ) {
 				++$errors;
+				$skipped[] = (int) $id;
+			} else {
+				update_option( 'pncp_wm_cursor_' . $mode, $cursor . '|' . (int) $id . '|' . $first, false );
+				$first = 0;
+				if ( 'error' === PNCP_Watermark::rebuild( (int) $id, 'apply' === $mode ) ) {
+					++$errors;
+				}
 			}
 			$cursor = (int) $id;
 			update_option( 'pncp_wm_cursor_' . $mode, $cursor, false );
+			if ( $skipped ) {
+				break; // Reported at once: the next image could end PHP too, and this answer with it.
+			}
 		}
-		$done = count( $ids ) < max( 1, $batch );
+		$done = ! $skipped && count( $ids ) < max( 1, $batch );
 		if ( $done ) {
 			delete_option( 'pncp_wm_cursor_' . $mode );
 			// 3.4.3: cached pages still linked the images as they were before the run (clean files after
@@ -2524,6 +2604,7 @@ final class PNCP_Admin {
 				'cursor'   => $cursor,
 				'position' => $position,
 				'errors'   => $errors,
+				'skipped'  => $skipped,
 				'done'     => $done,
 			)
 		);
@@ -2550,13 +2631,15 @@ final class PNCP_Admin {
 		self::row_close();
 		self::row_open( 'login_slug', __( 'Sign-in address', 'scrapelock' ) );
 		printf(
-			'<div class="pncp-field"><p><label for="pncp-login_slug">%1$s</label><br><code>%2$s</code><input type="text" class="regular-text code" id="pncp-login_slug" name="%3$s[login_slug]" value="%4$s" placeholder="my-login" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9_\-]{3,50}" aria-describedby="pncp-login_slug-help"></p><p class="description" id="pncp-login_slug-help">%5$s</p>%6$s</div>',
+			'<div class="pncp-field"><p><label for="pncp-login_slug">%1$s</label><br><code>%2$s</code><input type="text" class="regular-text code" id="pncp-login_slug" name="%3$s[login_slug]" value="%4$s" placeholder="my-login" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9_\-]{3,50}"%7$s></p>%8$s<p class="description" id="pncp-login_slug-help">%5$s</p>%6$s</div>',
 			esc_html__( 'Move the sign-in page to this address (empty = wp-login.php):', 'scrapelock' ),
 			esc_html( trailingslashit( home_url( '/' ) ) ),
 			esc_attr( PNCP_OPTION ),
 			esc_attr( (string) $s['login_slug'] ),
 			esc_html__( 'Visitors then get “page not found” at wp-login.php and /wp-admin/. Write it down.', 'scrapelock' ),
-			PNCP_Admin_Fields::more( __( 'wp-login.php and /wp-admin/ then answer “page not found” to visitors who are not signed in, so password-guessing bots find nothing there; links, emails and redirects use the new address. Write it down. If you lose it, add define( \'SCRAPELOCK_LOGIN_SLUG_OFF\', true ); to wp-config.php. In Monitor only both addresses work. Letters, digits, “-” and “_”; not login, admin or an address a page already has.', 'scrapelock' ) ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in more().
+			PNCP_Admin_Fields::more( __( 'wp-login.php and /wp-admin/ then answer “page not found” to visitors who are not signed in, so password-guessing bots find nothing there; links, emails and redirects use the new address. Write it down. If you lose it, add define( \'SCRAPELOCK_LOGIN_SLUG_OFF\', true ); to wp-config.php. In Monitor only both addresses work. Letters, digits, “-” and “_”; not login, admin or an address a page already has.', 'scrapelock' ) ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in more().
+			PNCP_Admin_Fields::describedby_attr( 'login_slug', true ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in describedby_attr().
+			PNCP_Admin_Fields::risk_tag( 'login_slug' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 3.14.3: escaped in risk_tag().
 		);
 		if ( '' !== PNCP_Login::slug() ) {
 			echo '<p>' . esc_html__( 'Sign in at:', 'scrapelock' ) . ' <a href="' . esc_url( PNCP_Login::login_url() ) . '"><code>' . esc_html( PNCP_Login::login_url() ) . '</code></a></p>';
@@ -2927,6 +3010,7 @@ final class PNCP_Admin {
 		echo '<div class="pncp-tools">';
 		PNCP_Tester_View::render( $s );
 		PNCP_Trace::render(); // 3.6: "Find whose copy this is".
+		PNCP_Mark_Code::render(); // 3.15.0: "Find whose screenshot this is".
 		PNCP_Copyfind_Admin::link(); // 3.14.0 copyfind: Tools → Find copies.
 		if ( current_user_can( 'manage_options' ) ) { // 3.14.0 hub: Settings → ScrapeLock Sites.
 			echo '<p class="description"><a href="' . esc_url( PNCP_Hub_Admin::url() ) . '">' . esc_html__( 'See all your ScrapeLock sites on one page (ScrapeLock Sites)', 'scrapelock' ) . '</a></p>';
@@ -3420,7 +3504,12 @@ final class PNCP_Admin {
 		if ( PNCP_Ip::client_ip() === $ip || PNCP_Ip::is_local( $ip ) ) {
 			return;
 		}
-		$owner = PNCP_Ip::official_owner( $ip );
+		// 3.14.3: an IPv6 block is listed as its network (2001:db8:1:2::/64).
+		$net = false !== strpos( $ip, '/' );
+		if ( $net && PNCP_Ip::in_any( PNCP_Ip::client_ip(), array( $ip ) ) ) {
+			return;
+		}
+		$owner = PNCP_Ip::official_owner( $net ? (string) strstr( $ip, '/', true ) : $ip );
 		if ( '' !== $owner ) {
 			printf(
 				' <span class="pncp-badge" title="%2$s">%1$s</span>',
@@ -3733,7 +3822,7 @@ final class PNCP_Admin {
 					self::back( 'general', 'restore_missing' );
 				}
 				$tab = isset( $_POST['tab'] ) ? sanitize_key( wp_unslash( $_POST['tab'] ) ) : 'general';
-				self::back( isset( PNCP_Settings_Io::tab_names()[ $tab ] ) ? $tab : 'general', 'restored', array( 'pncp_undo' => $result ) );
+				self::back( isset( PNCP_Settings_Io::tab_names()[ $tab ] ) ? $tab : 'general', '' === PNCP_Settings_Io::cdn_left_off() ? 'restored' : 'restored_cdn', array( 'pncp_undo' => $result ) );
 				break;
 		}
 		self::back( 'general', 'error' );
@@ -3787,7 +3876,7 @@ final class PNCP_Admin {
 			case 'block_permanent':
 				$ip     = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
 				$result = PNCP_Options::block_ip_permanently( $ip );
-				self::back( 'log', 'perm_' . $result );
+				self::back( 'log', 'perm_' . ( 'refused' === $result && 'invalid' === PNCP_Options::ban_refusal( $ip ) ? 'invalid' : $result ) );
 				break;
 			case 'allow_ua':
 				$token = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '';
@@ -3807,7 +3896,8 @@ final class PNCP_Admin {
 				break;
 			case 'crowdsec_sync': // 3.7.
 				$result = PNCP_Crowdsec::sync( true );
-				self::back( 'bots', is_wp_error( $result ) ? 'crowdsec_failed' : 'crowdsec' );
+				$partial = is_wp_error( $result ) && 'pncp_crowdsec_partial' === $result->get_error_code(); // 3.14.3.
+				self::back( 'bots', $partial ? 'crowdsec_partial' : ( is_wp_error( $result ) ? 'crowdsec_failed' : 'crowdsec' ) );
 				break;
 			case 'clear_ai_refs': // 3.7.
 				PNCP_Ai_Referrals::clear();
@@ -4002,6 +4092,7 @@ final class PNCP_Admin {
 			'imported'         => array( 'success', __( 'Settings imported.', 'scrapelock' ) ),
 			'reset'            => array( 'success', __( 'The tab was reset to its defaults.', 'scrapelock' ) ),
 			'restored'         => array( 'success', __( 'The earlier settings were restored.', 'scrapelock' ) ),
+			'restored_cdn'     => array( 'warning', PNCP_Settings_Io::cdn_left_off_text() ), // 3.14.3.
 			'unchanged'        => array( 'info', __( 'Nothing changed: the settings were already like that.', 'scrapelock' ) ),
 			'import_cancelled' => array( 'info', __( 'Import cancelled. Nothing changed.', 'scrapelock' ) ),
 			'import_nofile'    => array( 'error', __( 'No file was received. Choose the JSON file exported from ScrapeLock and try again.', 'scrapelock' ) ),
@@ -4020,17 +4111,19 @@ final class PNCP_Admin {
 			'allow_ua_exists'  => array( 'info', __( 'This User-Agent is already always allowed.', 'scrapelock' ) ),
 			'allow_ua_full'    => array( 'error', __( 'The always-allowed User-Agents already have 200 lines. Remove some there first.', 'scrapelock' ) ),
 			'allow_ua_refused' => array( 'error', __( 'Not added: use the name of the app or service, e.g. “Dart/” or “okhttp”, not a browser word or “@”.', 'scrapelock' ) ),
+			'perm_invalid'     => array( 'error', PNCP_Options::ban_refusal_text( 'invalid' ) ),
 			'perm_refused'     => array( 'error', __( 'Not blocked: this is the server, your own, a private, an always-allowed or an official (search engine, CDN) address.', 'scrapelock' ) ),
 			'lists'            => array( 'success', __( 'IP lists refreshed.', 'scrapelock' ) ),
 			'crowdsec'         => array( 'success', __( 'CrowdSec blocklist updated.', 'scrapelock' ) ),
+			'crowdsec_partial' => array( 'warning', __( 'The CrowdSec blocklist is large and only a part of it was updated: the rest follows in the next minutes.', 'scrapelock' ) ), // 3.14.3.
 			'crowdsec_failed'  => array( 'error', __( 'The CrowdSec blocklist was not updated and the previous one stays: see the reason under “Official IP lists”.', 'scrapelock' ) ),
 			'ai_cleared'       => array( 'success', __( 'The counts of visits from AI assistants were deleted.', 'scrapelock' ) ),
 			'geo'              => array( 'success', __( 'Country database downloaded.', 'scrapelock' ) ),
 			'geo_failed'       => array( 'error', __( 'The country database could not be downloaded, so the previous one stays: try “Download now” later.', 'scrapelock' ) ),
 			'cf_ip'            => array( 'success', __( 'The real visitor IP is now read from CF-Connecting-IP, only for requests from Cloudflare.', 'scrapelock' ) ),
 			'bunny_ip'         => array( 'success', __( 'The real visitor IP is now read from X-Real-IP, only for requests from Bunny CDN.', 'scrapelock' ) ),
-			'bunny_ip_failed'  => array( 'warning', __( 'X-Real-IP stays untrusted until the Bunny address list downloads: use “Refresh now” under “Official IP lists”.', 'scrapelock' ) ),
-			'lists_partial'    => array( 'warning', __( 'Some IP lists kept their previous version because the download failed: use “Refresh now” under “Official IP lists”.', 'scrapelock' ) ),
+			'bunny_ip_failed'  => array( 'warning', __( 'X-Real-IP stays untrusted until the Bunny address list downloads: use “Refresh lists now” under “Official IP lists”.', 'scrapelock' ) ),
+			'lists_partial'    => array( 'warning', __( 'Some IP lists kept their previous version because the download failed: use “Refresh lists now” under “Official IP lists”.', 'scrapelock' ) ),
 			'edge_ok'          => array( 'success', __( 'Connected to the CDN and tested. Temporary blocks are sent to it only while “Send temporary blocks to the CDN” is on (under “Blocking at the CDN”).', 'scrapelock' ) ),
 			'edge_off'         => array( 'success', __( 'Blocking at the CDN is off. The blocks ScrapeLock made there are being removed in the background.', 'scrapelock' ) ),
 			'edge_zone'        => array( 'error', __( 'Nothing was saved: enter a valid zone ID (Cloudflare: 32 characters 0–9 and a–f; Bunny CDN: a number).', 'scrapelock' ) ),
@@ -4051,7 +4144,7 @@ final class PNCP_Admin {
 			}
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only displays a notice.
 			$undo = isset( $_GET['pncp_undo'] ) ? sanitize_key( wp_unslash( $_GET['pncp_undo'] ) ) : '';
-			if ( '' !== $undo && in_array( $message, array( 'profile', 'imported', 'reset', 'restored' ), true ) && PNCP_Settings_Io::find( $undo ) ) {
+			if ( '' !== $undo && in_array( $message, array( 'profile', 'imported', 'reset', 'restored', 'restored_cdn' ), true ) && PNCP_Settings_Io::find( $undo ) ) {
 				// "Undo" puts back the version saved just before the change.
 				printf( '<div class="notice notice-%1$s is-dismissible pncp-undo-notice"><p>%2$s</p>', esc_attr( $texts[ $message ][0] ), esc_html( $text ) );
 				self::action_form_open( 'pncp_settings', 'pncp_settings', 'pncp-inline-form' );

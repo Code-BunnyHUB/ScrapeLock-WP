@@ -31,11 +31,6 @@ final class PNCP_Traffic_Alerts {
 	const OPTION = 'pncp_traffic_alerts';
 
 	/**
-	 * The kinds of alert.
-	 */
-	const TYPES = array( '5xx', '404', 'ua', 'stopped' );
-
-	/**
 	 * Cache key of the dashboard widget's line.
 	 */
 	const WIDGET_CACHE = 'pncp_tr_widget';
@@ -676,9 +671,10 @@ final class PNCP_Traffic_Alerts {
 				$status = PNCP_Traffic::sources_status();
 			}
 			$out[ $src ] = array(
-				'last'  => $last,
-				'usual' => $usual,
-				'error' => isset( $status[ $src ]['error'] ) ? (string) $status[ $src ]['error'] : '',
+				'last'    => $last,
+				'usual'   => $usual,
+				'error'   => isset( $status[ $src ]['error'] ) ? (string) $status[ $src ]['error'] : '',
+				'message' => isset( $status[ $src ]['error_message'] ) ? (string) $status[ $src ]['error_message'] : '',
 			);
 		}
 		return $out;
@@ -842,11 +838,12 @@ final class PNCP_Traffic_Alerts {
 			$l[] = __( 'A new crawler, an uptime or SEO service someone set up, or a scraper. If it is not welcome, add it to the bot list (Bots and limits tab).', 'scrapelock' );
 			$url = self::tab_url(
 				array(
-					'view' => 'raw',
-					'from' => $alert['from'],
-					'to'   => $alert['to'],
-					'ua'   => $first['key'],
-					'src'  => $alert['src'],
+					'view'   => 'raw',
+					'from'   => $alert['from'],
+					'to'     => $alert['to'],
+					'ua'     => $first['key'],
+					'tr_fam' => '' === $first['key'] ? 'empty' : '', // 3.14.3: without a User-Agent, their family is the filter.
+					'src'    => $alert['src'],
 				)
 			);
 		} else {
@@ -863,7 +860,7 @@ final class PNCP_Traffic_Alerts {
 					self::time_text( $row['last'] ),
 					self::num( $row['usual'], 1 )
 				);
-				$why = self::error_text( $src, $row['error'] );
+				$why = self::error_text( $src, $row['error'], isset( $row['message'] ) ? $row['message'] : '' );
 				if ( '' !== $why ) {
 					/* translators: %s: why the source does not deliver */
 					$l[] = '  ' . sprintf( __( 'Last error: %s', 'scrapelock' ), $why );

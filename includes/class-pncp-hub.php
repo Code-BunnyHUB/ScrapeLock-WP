@@ -135,6 +135,15 @@ final class PNCP_Hub {
 	private static $caller = '';
 
 	/**
+	 * Is a hub's signed request being answered?
+	 *
+	 * @return bool
+	 */
+	public static function answering() {
+		return '' !== self::$caller;
+	}
+
+	/**
 	 * Registers the hooks of wp-admin, cron and WP-CLI (scrapelock.php calls it there only).
 	 */
 	public static function init() {
@@ -889,10 +898,10 @@ final class PNCP_Hub {
 		}
 		$updated = PNCP_Ip::lists_updated();
 		$needed  = PNCP_Ip::needed_lists();
-		$oldest  = 0;
+		$oldest  = null;
 		foreach ( $needed as $name ) {
 			$time   = isset( $updated[ $name ] ) ? (int) $updated[ $name ] : 0;
-			$oldest = 0 === $oldest || $time < $oldest ? $time : $oldest;
+			$oldest = null === $oldest ? $time : min( $oldest, $time ); // 3.14.3: 0 (never downloaded) stays the oldest.
 		}
 		$crowdsec = PNCP_Crowdsec::state();
 		$data     = array(
@@ -913,7 +922,7 @@ final class PNCP_Hub {
 			'attack_kinds'    => (object) $attacks,
 			'vulnerable_open' => $open,
 			'vulnerable_all'  => $points,
-			'lists_updated'   => $needed ? $oldest : -1,
+			'lists_updated'   => null === $oldest ? -1 : $oldest,
 			'crowdsec'        => array(
 				'on'     => PNCP_Crowdsec::enabled( $s ),
 				'synced' => (int) $crowdsec['synced'],
@@ -1081,6 +1090,21 @@ final class PNCP_Hub {
 	}
 
 	/**
+	 * 3.14.3: forgets this request's copy of the sites and their statuses, before a change that follows a slow
+	 * request to a site: another request may have stored something meanwhile.
+	 */
+	private static function forget_cached() {
+		$none = wp_cache_get( 'notoptions', 'options' );
+		foreach ( array( self::SITES, self::STATUS ) as $option ) {
+			wp_cache_delete( $option, 'options' );
+			if ( is_array( $none ) && isset( $none[ $option ] ) ) {
+				unset( $none[ $option ] );
+				wp_cache_set( 'notoptions', $none, 'options' );
+			}
+		}
+	}
+
+	/**
 	 * The last status of each site.
 	 *
 	 * @return array<string, array<string, mixed>>
@@ -1235,6 +1259,7 @@ final class PNCP_Hub {
 		if ( ! is_array( $info ) || ! isset( $info['pub'] ) || SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES !== strlen( self::unb64( $info['pub'] ) ) ) {
 			return new WP_Error( 'scrapelock_hub_answer', __( 'The site\'s answer could not be read: it was not made with this code.', 'scrapelock' ) );
 		}
+		self::forget_cached();
 		$sites        = self::sites();
 		$sites[ $id ] = array(
 			'url'      => $d['u'],
@@ -1335,7 +1360,8 @@ final class PNCP_Hub {
 	 * @return array<string, mixed> The stored entry (tried, seen, error, data).
 	 */
 	public static function refresh_site( $id, $timeout = 8 ) {
-		$r      = self::call( $id, 'status', array( 'v' => 1 ), $timeout );
+		$r = self::call( $id, 'status', array( 'v' => 1 ), $timeout );
+		self::forget_cached();
 		$status = self::statuses();
 		$old    = isset( $status[ $id ] ) && is_array( $status[ $id ] ) ? $status[ $id ] : array();
 		$entry  = array(
@@ -1344,8 +1370,6 @@ final class PNCP_Hub {
 			'error' => is_wp_error( $r ) ? mb_substr( wp_strip_all_tags( $r->get_error_message() ), 0, 300 ) : '',
 			'data'  => is_wp_error( $r ) ? ( isset( $old['data'] ) && is_array( $old['data'] ) ? $old['data'] : array() ) : self::clean_status( $r ),
 		);
-		// Read again just before writing: another refresh (cron, another tab) may have stored other sites meanwhile.
-		$status = self::statuses();
 		if ( isset( self::sites()[ $id ] ) ) {
 			$status[ $id ] = $entry;
 		}
@@ -1493,6 +1517,8 @@ final class PNCP_Hub {
 			return new WP_Error( 'scrapelock_hub_locked', __( 'This site is locked with Lockdown: unlock it to disconnect sites.', 'scrapelock' ) );
 		}
 		$r = self::call( $id, 'disconnect', array( 'v' => 1 ), 5 );
+		self::forget_cached();
+		$sites = self::sites();
 		unset( $sites[ $id ] );
 		update_option( self::SITES, $sites, false );
 		$status = self::statuses();

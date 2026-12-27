@@ -482,7 +482,6 @@ final class PNCP_Attacks {
 	 * A sign-in worked (wp_login).
 	 */
 	public static function on_login() {
-		global $wpdb;
 		self::$login_ok = true;
 		if ( ! self::ready() ) {
 			return;
@@ -490,8 +489,31 @@ final class PNCP_Attacks {
 		// The visit to the sign-in form just before was a person, not a bot: taken back out of this hour's count.
 		$ip       = PNCP_Ip::client_ip();
 		$path     = self::clean( self::request_path(), 191 );
-		$k        = md5( 'login_probe|' . $path . '|' . $ip . '|GET' );
 		$hour     = (int) ( floor( time() / HOUR_IN_SECONDS ) * HOUR_IN_SECONDS );
+		if ( PNCP_Defer::active() ) {
+			// 3.14.3: that visit may still wait in the queue: taken back when its turn comes, after it (write()).
+			$visit = array(
+				'category' => 'login_probe',
+				'path'     => $path,
+				'ip'       => $ip,
+				'detail'   => 'GET',
+				'hits'     => -1,
+				'blocked'  => 0,
+			);
+			PNCP_Defer::push( 'attack', array( $hour, time(), array( $visit ) ) );
+			return;
+		}
+		self::take_back( md5( 'login_probe|' . $path . '|' . $ip . '|GET' ), $hour );
+	}
+
+	/**
+	 * One event less in a row of the hour (never below 0; nothing when there is no such row).
+	 *
+	 * @param string $k    Key of the row.
+	 * @param int    $hour The hour (Unix time).
+	 */
+	private static function take_back( $k, $hour ) {
+		global $wpdb;
 		$suppress = $wpdb->suppress_errors( true );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table, one row by its primary key, only on a sign-in.
 		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET hits = hits - 1 WHERE hour_ts = %d AND k = %s AND hits > 0', self::table(), $hour, $k ) );
@@ -537,7 +559,8 @@ final class PNCP_Attacks {
 	}
 
 	/**
-	 * REST: the users list (/wp/v2/users) asked for by someone not signed in. Nothing is changed.
+	 * REST: the users list (/wp/v2/users) asked for by someone not signed in. Nothing is changed. 3.14.3: only when
+	 * the visitor asked for it: WordPress asks itself for the author of a post (?_embed), and a theme may too.
 	 *
 	 * @param mixed           $result  Result.
 	 * @param WP_REST_Server  $server  Server.
@@ -545,7 +568,8 @@ final class PNCP_Attacks {
 	 * @return mixed
 	 */
 	public static function on_rest( $result, $server, $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundInExtendedClassBeforeLastUsed,Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Filter signature.
-		if ( $request instanceof WP_REST_Request && ! is_user_logged_in() && preg_match( '#^/wp/v2/users(?:/|$)#i', (string) $request->get_route() ) ) {
+		$asked = isset( $GLOBALS['wp']->query_vars['rest_route'] ) && is_string( $GLOBALS['wp']->query_vars['rest_route'] ) ? $GLOBALS['wp']->query_vars['rest_route'] : '';
+		if ( $request instanceof WP_REST_Request && preg_match( '#^/wp/v2/users(?:/|$)#i', (string) $request->get_route() ) && preg_match( '#^/*wp/v2/users(?:/|$)#i', $asked ) && ! is_user_logged_in() ) {
 			self::record( 'user_enum', '/' . rest_get_url_prefix() . '/wp/v2/users', PNCP_Ip::client_ip(), false, substr( (string) $request->get_route(), 0, 100 ) );
 		}
 		return $result;
@@ -628,6 +652,8 @@ final class PNCP_Attacks {
 			$found[] = array( 'install', '' );
 		} elseif ( ! $logged && preg_match( '#/wp-admin(?:/|$)#', $decoded ) && ! in_array( $file, array( 'admin-ajax.php', 'admin-post.php' ), true ) ) {
 			$found[] = array( 'admin_probe', '' );
+		} elseif ( $missing && self::is_broken_asset( $decoded ) ) {
+			$found = array(); // 3.14.3: a link of the site's own page, not a probe.
 		} elseif ( $missing && preg_match( '#/wp-content/(plugins|themes)/([^/]+)#', $decoded, $m ) ) {
 			$found[] = array( 'plugin_probe', substr( $m[1], 0, -1 ) . ': ' . $m[2] );
 		} elseif ( $missing && self::is_scanner_path( $decoded, $status ) ) {
@@ -700,6 +726,21 @@ final class PNCP_Attacks {
 	}
 
 	/**
+	 * 3.14.3: a missing style, script, picture or font of a plugin or theme, asked for from a page of this site: a
+	 * broken link of the site, which every visitor of that page follows.
+	 *
+	 * @param string $decoded Decoded path, lower case.
+	 * @return bool
+	 */
+	private static function is_broken_asset( $decoded ) {
+		if ( ! preg_match( '#/wp-content/(?:plugins|themes)/[^?]+\.(?:css|js|mjs|map|jpe?g|png|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot)$#', $decoded ) || preg_match( '#\.(?:php\d?|phtml|phar)(?:[/.]|$)|/\.#', $decoded ) ) {
+			return false;
+		}
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? strtolower( (string) wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ), PHP_URL_HOST ) ) : '';
+		return '' !== $referer && in_array( $referer, PNCP_Edge::site_hosts(), true );
+	}
+
+	/**
 	 * A refused or missing file that only scanners ask for: the probe list of "Ban scanners on their first probe",
 	 * or, for a "page not found", any path that looks for files or admin areas (PNCP_Log::is_probe_path()).
 	 *
@@ -711,6 +752,11 @@ final class PNCP_Attacks {
 		// 3.10: /llms.txt, /robots.txt, /.well-known/*, icons, service workers… are asked for by crawlers, browsers
 		// and apps by themselves: never a scanner probe, also when the site has no such file.
 		if ( PNCP_Paths::is_site_metadata( $decoded ) ) {
+			return false;
+		}
+		// 3.14.2: a missing picture of the media library is a broken link of the site, not an attack. Not with a PHP
+		// file in the path (virus.php/a.jpg, virus.php.jpg), a hidden folder or "..".
+		if ( preg_match( '#/uploads/[^?]+\.(?:jpe?g|png|gif|webp|avif|svg)$#', $decoded ) && ! preg_match( '#\.(?:php\d?|phtml|phar)(?:[/.]|$)|/\.#i', $decoded ) ) {
 			return false;
 		}
 		if ( class_exists( 'PNCP_Probe' ) && PNCP_Probe::matches( PNCP_Probe::request_path() ) ) {
@@ -855,6 +901,10 @@ final class PNCP_Attacks {
 		$suppress = $wpdb->suppress_errors( true );
 		foreach ( $entries as $entry ) {
 			$k = md5( $entry['category'] . '|' . $entry['path'] . '|' . $entry['ip'] . '|' . $entry['detail'] );
+			if ( $entry['hits'] < 0 ) {
+				self::take_back( $k, $hour ); // 3.14.3: see on_login().
+				continue;
+			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table, one atomic counter per row of the hour.
 			$done = $wpdb->query(
 				$wpdb->prepare(
@@ -1137,13 +1187,14 @@ final class PNCP_Attacks {
 	/**
 	 * Events per hour of the last N hours, in the site's time zone (every hour present).
 	 *
-	 * @param int $hours Hours.
+	 * @param int    $hours    Hours.
+	 * @param string $category Category ('' = all).
 	 * @return array<string, int> 'Y-m-d H:00' => hits.
 	 */
-	public static function per_hour( $hours = 48 ) {
+	public static function per_hour( $hours = 48, $category = '' ) {
 		$hours = max( 1, min( 24 * 90, (int) $hours ) );
 		$now   = (int) ( floor( time() / HOUR_IN_SECONDS ) * HOUR_IN_SECONDS );
-		$data  = self::hourly( $now - ( $hours - 1 ) * HOUR_IN_SECONDS, '' );
+		$data  = self::hourly( $now - ( $hours - 1 ) * HOUR_IN_SECONDS, (string) $category );
 		$out   = array();
 		for ( $i = $hours - 1; $i >= 0; $i-- ) {
 			$hour                                  = $now - $i * HOUR_IN_SECONDS;
@@ -1394,473 +1445,6 @@ final class PNCP_Attacks {
 			'attacks_cleared' => array( 'success', __( 'The attack record was deleted.', 'scrapelock' ) ),
 			'attacks_locked'  => array( 'error', __( 'The site is locked: unlock it on the Lockdown tab to delete the attack record.', 'scrapelock' ) ),
 		);
-	}
-
-	/* ---------- Admin screen ---------- */
-
-	/**
-	 * The period and category chosen on the report (GET, read only).
-	 *
-	 * @return array{0:int, 1:string}
-	 */
-	private static function filters() {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only view filters.
-		$days     = isset( $_GET['pncp_at_days'] ) ? absint( $_GET['pncp_at_days'] ) : 7;
-		$category = isset( $_GET['pncp_at_cat'] ) ? sanitize_key( wp_unslash( $_GET['pncp_at_cat'] ) ) : '';
-		// phpcs:enable
-		$days = in_array( $days, array( 1, 7, 30, 90 ), true ) ? $days : 7;
-		if ( ! isset( self::categories()[ $category ] ) ) {
-			$category = '';
-		}
-		return array( min( $days, max( 1, self::retention() ) ), $category );
-	}
-
-	/**
-	 * The full report: every card below, in order. The integrator calls it on the "Attacks" tab.
-	 */
-	public static function render_report() {
-		list( $days, $category ) = self::filters();
-		self::render_summary_card( $days, $category );
-		self::render_where_card( $days );
-		self::render_paths_card( $days, $category );
-		self::render_ips_card( $days, $category );
-		self::render_details_card( $days );
-		self::render_tools_card( $days );
-	}
-
-	/**
-	 * A number with its label.
-	 *
-	 * @param int    $value Number.
-	 * @param string $label Label.
-	 */
-	private static function stat( $value, $label ) {
-		printf(
-			'<div class="pncp-attacks__stat"><strong>%1$s</strong> <span>%2$s</span></div>',
-			esc_html( number_format_i18n( (int) $value ) ),
-			esc_html( $label )
-		);
-	}
-
-	/**
-	 * Card: totals, the period and category filters, and the chart.
-	 *
-	 * @param int    $days     Days.
-	 * @param string $category Category ('' = all).
-	 */
-	public static function render_summary_card( $days = 7, $category = '' ) {
-		$sum    = self::summary( $days );
-		$labels = self::categories();
-		$cats   = $sum['by_category'];
-		?>
-		<section class="pncp-card pncp-card--wide pncp-attacks" aria-labelledby="pncp-attacks-title">
-			<h2 id="pncp-attacks-title">
-				<?php
-				echo esc_html(
-					sprintf(
-						/* translators: %s: number of days */
-						_n( 'Attacks on this site (last %s day)', 'Attacks on this site (last %s days)', $days, 'scrapelock' ),
-						number_format_i18n( $days )
-					)
-				);
-				?>
-			</h2>
-			<?php if ( ! self::enabled() ) : ?>
-				<p class="description"><?php esc_html_e( 'Not recording: “Record where bots and attackers hit the site” is off, or the protection is disabled.', 'scrapelock' ); ?></p>
-			<?php endif; ?>
-			<?php if ( ! self::ready() ) : ?>
-				<p class="description"><?php esc_html_e( 'The table of the attack record does not exist yet. It is created on the next admin page, if the database user may create tables.', 'scrapelock' ); ?></p>
-			<?php endif; ?>
-			<?php self::render_filters( $days, $category ); ?>
-			<div class="pncp-attacks__stats" style="display:flex;flex-wrap:wrap;gap:8px 24px;margin:12px 0;">
-				<?php
-				self::stat( $sum['total'], __( 'events', 'scrapelock' ) );
-				self::stat( $sum['blocked'], __( 'refused', 'scrapelock' ) );
-				self::stat( $sum['unique_ips'], __( 'addresses', 'scrapelock' ) );
-				self::stat( $sum['login']['failed'], __( 'failed sign-ins', 'scrapelock' ) );
-				self::stat( $sum['login']['attempts'], __( 'visits to the sign-in without signing in', 'scrapelock' ) );
-				self::stat( isset( $cats['admin_probe'] ) ? $cats['admin_probe'] : 0, __( 'wp-admin requests while logged out', 'scrapelock' ) );
-				self::stat( isset( $cats['xmlrpc'] ) ? $cats['xmlrpc'] : 0, __( 'XML-RPC calls', 'scrapelock' ) );
-				?>
-			</div>
-			<?php
-			if ( '' !== $category ) {
-				echo '<h3>' . esc_html( $labels[ $category ] ) . '</h3>';
-			}
-			self::render_chart( 1 === $days ? self::per_hour( 24 ) : self::per_day( $days, $category ), 1 === $days );
-			?>
-			<p class="description"><?php esc_html_e( 'Recorded on this server, also when nothing was refused: one row per hour, kind of attack, address and IP, with a count. Exempt staff, verified search engines and the server itself are not recorded. A normal page view writes nothing.', 'scrapelock' ); ?></p>
-		</section>
-		<?php
-	}
-
-	/**
-	 * The period links and the category menu (a GET form that keeps the page's other parameters).
-	 *
-	 * @param int    $days     Days.
-	 * @param string $category Category.
-	 */
-	private static function render_filters( $days, $category ) {
-		$periods = array(
-			1  => __( '24 hours', 'scrapelock' ),
-			7  => __( '7 days', 'scrapelock' ),
-			30 => __( '30 days', 'scrapelock' ),
-			90 => __( '90 days', 'scrapelock' ),
-		);
-		echo '<p class="pncp-attacks__periods">';
-		foreach ( $periods as $value => $label ) {
-			if ( $value > self::retention() ) {
-				continue;
-			}
-			$url = add_query_arg( 'pncp_at_days', $value, remove_query_arg( array( 'pncp_message', '_wpnonce' ) ) );
-			if ( $value === $days ) {
-				printf( '<strong aria-current="true">%s</strong> ', esc_html( $label ) );
-			} else {
-				printf( '<a href="%1$s">%2$s</a> ', esc_url( $url ), esc_html( $label ) );
-			}
-		}
-		echo '</p>';
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only: the page's own GET parameters.
-		$keep = array();
-		foreach ( array( 'page', 'tab' ) as $param ) {
-			if ( isset( $_GET[ $param ] ) ) {
-				$keep[ $param ] = sanitize_key( wp_unslash( $_GET[ $param ] ) );
-			}
-		}
-		// phpcs:enable
-		?>
-		<form method="get" action="" class="pncp-attacks__filter">
-			<?php foreach ( $keep as $name => $value ) : ?>
-				<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>">
-			<?php endforeach; ?>
-			<input type="hidden" name="pncp_at_days" value="<?php echo esc_attr( (string) $days ); ?>">
-			<label for="pncp-at-cat"><?php esc_html_e( 'Kind of attack', 'scrapelock' ); ?></label>
-			<select id="pncp-at-cat" name="pncp_at_cat">
-				<option value=""><?php esc_html_e( 'All', 'scrapelock' ); ?></option>
-				<?php foreach ( self::categories() as $key => $label ) : ?>
-					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $category, $key ); ?>><?php echo esc_html( $label ); ?></option>
-				<?php endforeach; ?>
-			</select>
-			<?php submit_button( __( 'Show', 'scrapelock' ), 'secondary', '', false ); ?>
-		</form>
-		<?php
-	}
-
-	/**
-	 * A bar chart as inline SVG, with a title per bar for screen readers and tooltips.
-	 *
-	 * @param array<string, int> $series Label => value.
-	 * @param bool               $hourly Labels are hours.
-	 */
-	public static function render_chart( $series, $hourly = false ) {
-		$max = $series ? max( 1, max( $series ) ) : 1;
-		$n   = max( 1, count( $series ) );
-		$w   = 720;
-		$h   = 140;
-		$bw  = $w / $n;
-		$sum = array_sum( $series );
-		if ( ! $sum ) {
-			echo '<p class="pncp-empty">' . esc_html__( 'Nothing recorded in this period.', 'scrapelock' ) . '</p>';
-			return;
-		}
-		printf(
-			'<svg class="pncp-attacks__chart" viewBox="0 0 %1$d %2$d" width="100%%" height="%2$d" preserveAspectRatio="none" role="img" aria-label="%3$s" style="max-width:100%%;color:#d63638;background:rgba(0,0,0,.03)">',
-			(int) $w,
-			(int) ( $h + 16 ),
-			esc_attr(
-				sprintf(
-					/* translators: 1: number of events, 2: highest value of one bar */
-					__( '%1$s events, at most %2$s in one bar', 'scrapelock' ),
-					number_format_i18n( $sum ),
-					number_format_i18n( $max )
-				)
-			)
-		);
-		$i = 0;
-		foreach ( $series as $label => $value ) {
-			$bh = $value > 0 ? max( 1, round( $h * $value / $max, 1 ) ) : 0;
-			printf(
-				'<rect x="%1$s" y="%2$s" width="%3$s" height="%4$s" fill="currentColor"><title>%5$s</title></rect>',
-				esc_attr( (string) round( $i * $bw + 1, 1 ) ),
-				esc_attr( (string) ( $h - $bh ) ),
-				esc_attr( (string) max( 1, round( $bw - 2, 1 ) ) ),
-				esc_attr( (string) $bh ),
-				esc_html( $label . ': ' . number_format_i18n( $value ) )
-			);
-			++$i;
-		}
-		$keys  = array_keys( $series );
-		$first = (string) reset( $keys );
-		$last  = (string) end( $keys );
-		printf(
-			'<text x="2" y="%1$d" font-size="11" fill="#646970">%2$s</text><text x="%3$d" y="%1$d" font-size="11" fill="#646970" text-anchor="end">%4$s</text><text x="%3$d" y="11" font-size="11" fill="#646970" text-anchor="end">%5$s</text>',
-			(int) ( $h + 13 ),
-			esc_html( $hourly ? substr( $first, 11 ) : $first ),
-			(int) ( $w - 2 ),
-			esc_html( $hourly ? substr( $last, 11 ) : $last ),
-			esc_html( number_format_i18n( $max ) )
-		);
-		echo '</svg>';
-	}
-
-	/**
-	 * Card: where they hit, per kind of attack, with what it means and how to close it.
-	 *
-	 * @param int $days Days.
-	 */
-	public static function render_where_card( $days = 7 ) {
-		$sum    = self::summary( $days );
-		$labels = self::categories();
-		$advice = self::advice();
-		?>
-		<section class="pncp-card pncp-card--wide pncp-card--table" aria-labelledby="pncp-attacks-where">
-			<h2 id="pncp-attacks-where"><?php esc_html_e( 'Where they hit, and how to close it', 'scrapelock' ); ?></h2>
-			<?php if ( ! $sum['by_category'] ) : ?>
-				<p class="pncp-empty"><?php esc_html_e( 'Nothing recorded in this period.', 'scrapelock' ); ?></p>
-			<?php else : ?>
-				<div class="pncp-table-wrap"><table class="widefat striped"><thead><tr>
-					<th scope="col"><?php esc_html_e( 'Kind of attack', 'scrapelock' ); ?></th>
-					<th scope="col" class="num"><?php esc_html_e( 'Events', 'scrapelock' ); ?></th>
-					<th scope="col" class="num"><?php esc_html_e( 'Share', 'scrapelock' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'What it means', 'scrapelock' ); ?></th>
-				</tr></thead><tbody>
-				<?php foreach ( $sum['by_category'] as $key => $hits ) : ?>
-					<tr>
-						<td><a href="<?php echo esc_url( add_query_arg( 'pncp_at_cat', $key, remove_query_arg( 'pncp_message' ) ) ); ?>"><?php echo esc_html( isset( $labels[ $key ] ) ? $labels[ $key ] : $key ); ?></a></td>
-						<td class="num"><?php echo esc_html( number_format_i18n( $hits ) ); ?></td>
-						<td class="num"><?php echo esc_html( number_format_i18n( 100 * $hits / max( 1, $sum['total'] ), 1 ) . '%' ); ?></td>
-						<td><?php echo esc_html( isset( $advice[ $key ] ) ? $advice[ $key ] : '' ); ?></td>
-					</tr>
-				<?php endforeach; ?>
-				</tbody></table></div>
-			<?php endif; ?>
-		</section>
-		<?php
-	}
-
-	/**
-	 * Card: the paths hit most.
-	 *
-	 * @param int    $days     Days.
-	 * @param string $category Category ('' = all).
-	 */
-	public static function render_paths_card( $days = 7, $category = '' ) {
-		$rows   = self::top_paths( $days, 25, $category );
-		$labels = self::categories();
-		?>
-		<section class="pncp-card pncp-card--wide pncp-card--table" aria-labelledby="pncp-attacks-paths">
-			<h2 id="pncp-attacks-paths"><?php esc_html_e( 'Addresses attacked most', 'scrapelock' ); ?></h2>
-			<?php if ( ! $rows ) : ?>
-				<p class="pncp-empty"><?php esc_html_e( 'Nothing recorded in this period.', 'scrapelock' ); ?></p>
-			<?php else : ?>
-				<div class="pncp-table-wrap"><table class="widefat striped"><thead><tr>
-					<th scope="col"><?php esc_html_e( 'Address', 'scrapelock' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'Kind of attack', 'scrapelock' ); ?></th>
-					<th scope="col" class="num"><?php esc_html_e( 'Events', 'scrapelock' ); ?></th>
-					<th scope="col" class="num"><?php esc_html_e( 'IPs', 'scrapelock' ); ?></th>
-					<th scope="col" class="num"><?php esc_html_e( 'Refused', 'scrapelock' ); ?></th>
-				</tr></thead><tbody>
-				<?php foreach ( $rows as $row ) : ?>
-					<tr>
-						<td><code><?php echo esc_html( '' !== $row['path'] ? PNCP_Log::display_path( $row['path'] ) : __( '(many addresses)', 'scrapelock' ) ); ?></code></td>
-						<td><?php echo esc_html( isset( $labels[ $row['category'] ] ) ? $labels[ $row['category'] ] : $row['category'] ); ?></td>
-						<td class="num"><?php echo esc_html( number_format_i18n( $row['hits'] ) ); ?></td>
-						<td class="num"><?php echo esc_html( number_format_i18n( $row['ips'] ) ); ?></td>
-						<td class="num"><?php echo esc_html( number_format_i18n( $row['blocked'] ) ); ?></td>
-					</tr>
-				<?php endforeach; ?>
-				</tbody></table></div>
-			<?php endif; ?>
-		</section>
-		<?php
-	}
-
-	/**
-	 * Card: the addresses with the most events, each with "Always block" (the Log's own action).
-	 *
-	 * @param int    $days     Days.
-	 * @param string $category Category ('' = all).
-	 */
-	public static function render_ips_card( $days = 7, $category = '' ) {
-		$rows   = self::top_ips( $days, 25, $category );
-		$labels = self::categories();
-		?>
-		<section class="pncp-card pncp-card--wide pncp-card--table" aria-labelledby="pncp-attacks-ips">
-			<h2 id="pncp-attacks-ips"><?php esc_html_e( 'Addresses that attacked most', 'scrapelock' ); ?></h2>
-			<?php if ( ! $rows ) : ?>
-				<p class="pncp-empty"><?php esc_html_e( 'Nothing recorded in this period.', 'scrapelock' ); ?></p>
-			<?php else : ?>
-				<div class="pncp-table-wrap"><table class="widefat striped"><thead><tr>
-					<th scope="col"><?php esc_html_e( 'IP', 'scrapelock' ); ?></th>
-					<th scope="col" class="num"><?php esc_html_e( 'Events', 'scrapelock' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'What it tried', 'scrapelock' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'Last seen', 'scrapelock' ); ?></th>
-					<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'scrapelock' ); ?></span></th>
-				</tr></thead><tbody>
-				<?php foreach ( $rows as $row ) : ?>
-					<?php
-					$kinds = array();
-					foreach ( array_filter( explode( ',', $row['categories'] ) ) as $key ) {
-						$kinds[] = isset( $labels[ $key ] ) ? $labels[ $key ] : $key;
-					}
-					?>
-					<tr>
-						<td><code><?php echo esc_html( $row['ip'] ); ?></code></td>
-						<td class="num"><?php echo esc_html( number_format_i18n( $row['hits'] ) ); ?></td>
-						<td><?php echo esc_html( implode( ', ', $kinds ) ); ?></td>
-						<td><?php echo esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $row['last'] ) ); ?></td>
-						<td>
-							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-								<input type="hidden" name="action" value="pncp_log">
-								<input type="hidden" name="op" value="block_permanent">
-								<input type="hidden" name="ip" value="<?php echo esc_attr( $row['ip'] ); ?>">
-								<?php wp_nonce_field( 'pncp_log', '_wpnonce', true ); ?>
-								<button type="submit" class="button button-small">
-									<?php esc_html_e( 'Always block', 'scrapelock' ); ?><span class="screen-reader-text"> <?php echo esc_html( $row['ip'] ); ?></span>
-								</button>
-							</form>
-						</td>
-					</tr>
-				<?php endforeach; ?>
-				</tbody></table></div>
-				<p class="description"><?php esc_html_e( '“Always block” adds the address to “Always-blocked IPs”. Addresses of home connections change hands: prefer it for data centers and for addresses that keep coming back.', 'scrapelock' ); ?></p>
-			<?php endif; ?>
-		</section>
-		<?php
-	}
-
-	/**
-	 * Card: the usernames tried, the XML-RPC methods, the plugins and themes probed, the attack patterns.
-	 *
-	 * @param int $days Days.
-	 */
-	public static function render_details_card( $days = 7 ) {
-		$lists    = array(
-			'login_fail'   => array( __( 'Usernames tried', 'scrapelock' ), __( 'Username', 'scrapelock' ) ),
-			'xmlrpc'       => array( __( 'XML-RPC methods called', 'scrapelock' ), __( 'Method', 'scrapelock' ) ),
-			'plugin_probe' => array( __( 'Plugins and themes looked for', 'scrapelock' ), __( 'Plugin or theme', 'scrapelock' ) ),
-			'injection'    => array( __( 'Attack patterns', 'scrapelock' ), __( 'Pattern', 'scrapelock' ) ),
-			'bot_block'    => array( __( 'Why ScrapeLock refused', 'scrapelock' ), __( 'Reason', 'scrapelock' ) ),
-		);
-		$patterns = array(
-			'sqli'      => __( 'SQL injection', 'scrapelock' ),
-			'xss'       => __( 'Script injection (XSS)', 'scrapelock' ),
-			// 3.12.11: the example path is kept in pieces (and out of the translation files) so host malware
-			// scanners don't match it.
-			/* translators: %s: examples of such paths (the parent folder and the password file of Linux). */
-			'traversal' => sprintf( __( 'File path traversal (%s)', 'scrapelock' ), implode( '/', array( '../, ', 'etc', 'passwd' ) ) ),
-			'rce'       => __( 'Code or command injection', 'scrapelock' ),
-		);
-		$reasons  = PNCP_Log::reasons();
-		?>
-		<section class="pncp-card pncp-card--wide pncp-card--table" aria-labelledby="pncp-attacks-details">
-			<h2 id="pncp-attacks-details"><?php esc_html_e( 'What they tried', 'scrapelock' ); ?></h2>
-			<?php
-			$any = false;
-			foreach ( $lists as $category => $titles ) :
-				$rows = self::top_details( $days, $category, 15 );
-				if ( ! $rows ) {
-					continue;
-				}
-				$any = true;
-				?>
-				<h3><?php echo esc_html( $titles[0] ); ?></h3>
-				<div class="pncp-table-wrap"><table class="widefat striped"><thead><tr>
-					<th scope="col"><?php echo esc_html( $titles[1] ); ?></th>
-					<th scope="col" class="num"><?php esc_html_e( 'Events', 'scrapelock' ); ?></th>
-					<th scope="col" class="num"><?php esc_html_e( 'IPs', 'scrapelock' ); ?></th>
-				</tr></thead><tbody>
-				<?php foreach ( $rows as $row ) : ?>
-					<?php
-					$label = $row['detail'];
-					if ( 'injection' === $category && isset( $patterns[ $label ] ) ) {
-						$label = $patterns[ $label ];
-					} elseif ( 'bot_block' === $category && isset( $reasons[ $label ] ) ) {
-						$label = $reasons[ $label ];
-					}
-					?>
-					<tr>
-						<td><code><?php echo esc_html( $label ); ?></code></td>
-						<td class="num"><?php echo esc_html( number_format_i18n( $row['hits'] ) ); ?></td>
-						<td class="num"><?php echo esc_html( number_format_i18n( $row['ips'] ) ); ?></td>
-					</tr>
-				<?php endforeach; ?>
-				</tbody></table></div>
-			<?php endforeach; ?>
-			<?php if ( ! $any ) : ?>
-				<p class="pncp-empty"><?php esc_html_e( 'Nothing recorded in this period.', 'scrapelock' ); ?></p>
-			<?php endif; ?>
-			<?php if ( self::top_details( $days, 'login_fail', 1 ) ) : ?>
-				<p class="description"><?php esc_html_e( 'A real username in this list is a target: give that account a long, unique password and two-factor sign-in.', 'scrapelock' ); ?></p>
-			<?php endif; ?>
-		</section>
-		<?php
-	}
-
-	/**
-	 * Card: CSV export and deleting the record.
-	 *
-	 * @param int $days Days.
-	 */
-	public static function render_tools_card( $days = 7 ) {
-		$locked = class_exists( 'PNCP_Lockdown' ) && PNCP_Lockdown::is_locked();
-		?>
-		<section class="pncp-card pncp-card--wide" aria-labelledby="pncp-attacks-tools">
-			<h2 id="pncp-attacks-tools"><?php esc_html_e( 'Export or delete the attack record', 'scrapelock' ); ?></h2>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin-right:12px;">
-				<input type="hidden" name="action" value="pncp_attacks_export">
-				<input type="hidden" name="days" value="<?php echo esc_attr( (string) $days ); ?>">
-				<?php wp_nonce_field( 'pncp_attacks_export', '_wpnonce', true ); ?>
-				<?php submit_button( __( 'Download as CSV', 'scrapelock' ), 'secondary', 'submit', false, array( 'id' => 'pncp-attacks-export' ) ); ?>
-			</form>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;">
-				<input type="hidden" name="action" value="pncp_attacks_clear">
-				<?php wp_nonce_field( 'pncp_attacks_clear', '_wpnonce', true ); ?>
-				<?php
-				$attrs = array( 'id' => 'pncp-attacks-clear' );
-				if ( $locked ) {
-					$attrs['disabled'] = 'disabled';
-				}
-				submit_button( __( 'Delete the attack record', 'scrapelock' ), 'delete', 'submit', false, $attrs );
-				?>
-			</form>
-			<p class="description">
-				<?php
-				echo esc_html(
-					sprintf(
-						/* translators: %s: number of days */
-						_n( 'The CSV has the period shown above, one line per hour, kind of attack, address and IP. The record keeps IP addresses and the usernames tried, and is deleted automatically after %s day.', 'The CSV has the period shown above, one line per hour, kind of attack, address and IP. The record keeps IP addresses and the usernames tried, and is deleted automatically after %s days.', self::retention(), 'scrapelock' ),
-						number_format_i18n( self::retention() )
-					)
-				);
-				?>
-				<?php if ( $locked ) : ?>
-					<?php esc_html_e( 'While the site is locked it cannot be deleted.', 'scrapelock' ); ?>
-				<?php endif; ?>
-			</p>
-		</section>
-		<?php
-	}
-
-	/**
-	 * A small card for the Dashboard tab: the last 24 hours.
-	 */
-	public static function render_dashboard_card() {
-		$sum  = self::summary( 1 );
-		$cats = $sum['by_category'];
-		?>
-		<section class="pncp-card" aria-labelledby="pncp-attacks-24h">
-			<h2 id="pncp-attacks-24h"><?php esc_html_e( 'Attacks in the last 24 hours', 'scrapelock' ); ?></h2>
-			<ul>
-				<li><?php echo esc_html( sprintf( /* translators: %s: number */ __( 'Failed sign-ins: %s', 'scrapelock' ), number_format_i18n( $sum['login']['failed'] ) ) ); ?></li>
-				<li><?php echo esc_html( sprintf( /* translators: %s: number */ __( 'wp-admin requests while logged out: %s', 'scrapelock' ), number_format_i18n( isset( $cats['admin_probe'] ) ? $cats['admin_probe'] : 0 ) ) ); ?></li>
-				<li><?php echo esc_html( sprintf( /* translators: %s: number */ __( 'XML-RPC calls: %s', 'scrapelock' ), number_format_i18n( isset( $cats['xmlrpc'] ) ? $cats['xmlrpc'] : 0 ) ) ); ?></li>
-				<li><?php echo esc_html( sprintf( /* translators: %s: number */ __( 'Scanner and plugin probes: %s', 'scrapelock' ), number_format_i18n( ( isset( $cats['scanner'] ) ? $cats['scanner'] : 0 ) + ( isset( $cats['plugin_probe'] ) ? $cats['plugin_probe'] : 0 ) ) ) ); ?></li>
-				<li><?php echo esc_html( sprintf( /* translators: %s: number */ __( 'Different addresses: %s', 'scrapelock' ), number_format_i18n( $sum['unique_ips'] ) ) ); ?></li>
-			</ul>
-			<p><a href="<?php echo esc_url( self::back_url( '' ) ); ?>"><?php esc_html_e( 'Full report', 'scrapelock' ); ?></a></p>
-		</section>
-		<?php
 	}
 
 	/* ---------- Site Health ---------- */

@@ -643,7 +643,7 @@ final class PNCP_Breaker {
 					$value = call_user_func( self::$custom['get'], $key );
 					break;
 				case 'redis':
-					$raw   = call_user_func( array( self::$redis, 'get' ), self::redis_key( $key ) );
+					$raw   = self::redis_raw( 'get', self::redis_key( $key ) );
 					$value = is_string( $raw ) ? json_decode( $raw, true ) : null;
 					break;
 				case 'apcu':
@@ -677,7 +677,7 @@ final class PNCP_Breaker {
 					call_user_func( self::$custom['set'], $key, $value, self::KEEP );
 					break;
 				case 'redis':
-					call_user_func( array( self::$redis, 'setex' ), self::redis_key( $key ), self::KEEP, (string) json_encode( $value ) );
+					self::redis_raw( 'setex', self::redis_key( $key ), self::KEEP, (string) json_encode( $value ) );
 					break;
 				case 'apcu':
 					apcu_store( self::apcu_key( $key ), $value, self::KEEP );
@@ -728,7 +728,7 @@ final class PNCP_Breaker {
 					call_user_func( self::$custom['delete'], $key );
 					break;
 				case 'redis':
-					call_user_func( array( self::$redis, 'del' ), self::redis_key( $key ) );
+					self::redis_raw( 'del', self::redis_key( $key ) );
 					break;
 				case 'apcu':
 					apcu_delete( self::apcu_key( $key ) );
@@ -739,6 +739,35 @@ final class PNCP_Breaker {
 			}
 		} catch ( Throwable $e ) {
 			return;
+		}
+	}
+
+	/**
+	 * 3.14.3: a Redis call without the serializer and compression that an object cache may have set on its own
+	 * connection: the pre-cache check reads and writes the same values through a plain one.
+	 *
+	 * @param string $method  get, setex or del.
+	 * @param mixed  ...$args Arguments.
+	 * @return mixed
+	 */
+	private static function redis_raw( $method, ...$args ) {
+		$had = array();
+		if ( self::$redis instanceof Redis ) {
+			foreach ( array( 'OPT_SERIALIZER', 'OPT_COMPRESSION' ) as $name ) {
+				$option = defined( 'Redis::' . $name ) ? constant( 'Redis::' . $name ) : null;
+				$value  = null !== $option ? self::$redis->getOption( $option ) : 0;
+				if ( $value ) {
+					$had[ $option ] = $value;
+					self::$redis->setOption( $option, 0 ); // SERIALIZER_NONE, COMPRESSION_NONE.
+				}
+			}
+		}
+		try {
+			return call_user_func_array( array( self::$redis, $method ), $args );
+		} finally {
+			foreach ( $had as $option => $value ) {
+				self::$redis->setOption( $option, $value );
+			}
 		}
 	}
 

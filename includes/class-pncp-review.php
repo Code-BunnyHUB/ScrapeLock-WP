@@ -280,8 +280,7 @@ final class PNCP_Review {
 		if ( ! self::our_screen() ) {
 			return false;
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which tab is shown.
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		$tab = PNCP_Admin::current_tab(); // 3.14.3: also under its other names (PNCP_Admin_Tabs::aliases()).
 		if ( 'lockdown' === $tab ) {
 			return false;
 		}

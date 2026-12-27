@@ -30,7 +30,7 @@ html.pncp-no-menu body.pncp-protected img {
 	-webkit-touch-callout: none;
 }
 
-body.pncp-protected img {
+body.pncp-no-img-save img {
 	-webkit-user-drag: none;
 }
 
@@ -137,6 +137,11 @@ html.pncp-blurred body > *:not(.pncp-toast):not(.pncp-shield) {
 
 	.pncp-shield {
 		display: none !important;
+	}
+
+	/* Printing allowed: a page that is blurred at that moment (the print window took the focus) prints clear. */
+	html.pncp-blurred body:not(.pncp-print-block) > *:not(.pncp-toast):not(.pncp-shield) {
+		filter: none !important;
 	}
 
 	body.pncp-print-block::after {

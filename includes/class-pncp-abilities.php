@@ -21,17 +21,6 @@ final class PNCP_Abilities {
 	const MAX_EMERGENCY_HOURS = 24;
 
 	/**
-	 * Registers the hooks (nothing before WordPress 6.9).
-	 */
-	public static function init() {
-		if ( ! function_exists( 'wp_register_ability' ) ) {
-			return;
-		}
-		add_action( 'wp_abilities_api_categories_init', array( __CLASS__, 'category' ) );
-		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register' ) );
-	}
-
-	/**
 	 * The ScrapeLock category.
 	 */
 	public static function category() {
@@ -51,6 +40,9 @@ final class PNCP_Abilities {
 	 * The abilities.
 	 */
 	public static function register() {
+		if ( ! function_exists( 'wp_register_ability' ) ) { // WordPress 6.9+.
+			return;
+		}
 		$ip_schema = array(
 			'type'        => 'string',
 			'description' => __( 'IPv4 or IPv6 address. An IPv6 address counts as its /64 network.', 'scrapelock' ),

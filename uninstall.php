@@ -112,6 +112,8 @@ function pncp_uninstall_site() {
 	}
 	wp_unschedule_hook( 'pncp_bunny_purge' );
 	wp_unschedule_hook( 'pncp_refresh_bunny_edges' ); // 3.13.0: Bunny's edge list, asked for by a new edge.
+	delete_option( 'pncp_trap_rotates' ); // 3.16.0: whether the trap's address may change.
+	delete_option( 'pncp_trap_off' ); // 3.16.0: the self-check turned the bot trap off.
 	delete_option( 'pncp_server_ips' ); // 3.11: the server's own addresses (PNCP_Server_Ips).
 	delete_option( 'pncp_server_key' ); // 3.11: the key of the site's signed requests to itself.
 	delete_option( 'pncp_plugin_bot_agents' ); // 3.11: the allowed plugin bots, for the early check.
@@ -165,7 +167,7 @@ function pncp_uninstall_site() {
 	wp_unschedule_hook( 'pncp_alerts_tick' );
 	wp_unschedule_hook( 'pncp_alerts_send' );
 	// Every event of each hook, whatever its arguments (wp_clear_scheduled_hook() only removes the ones without).
-	foreach ( array( 'pncp_refresh_ip_lists', 'pncp_log_cleanup', 'pncp_log_cleanup_more', 'pncp_wm_unmark', 'pncp_edge_sync', 'pncp_integrity_official', 'pncp_integrity_resume', 'pncp_surge_mail', 'pncp_surge_mail_alert', 'pncp_defer_flush', 'pncp_background_purge', 'pncp_upgrade_files', 'pncp_crowdsec_sync', 'pncp_attack_report_weekly', 'pncp_bunny_run', 'pncp_stealth_check', 'pncp_stealth_refresh', 'pncp_stealth_restart', 'pncp_server_ips_changed', 'pncp_traffic_run', 'pncp_verify_files_expire' ) as $pncp_hook ) {
+	foreach ( array( 'pncp_refresh_ip_lists', 'pncp_log_cleanup', 'pncp_log_cleanup_more', 'pncp_wm_unmark', 'pncp_edge_sync', 'pncp_integrity_official', 'pncp_integrity_resume', 'pncp_surge_mail', 'pncp_surge_mail_alert', 'pncp_defer_flush', 'pncp_background_purge', 'pncp_fastcgi_purge_more', 'pncp_upgrade_files', 'pncp_crowdsec_sync', 'pncp_attack_report_weekly', 'pncp_bunny_run', 'pncp_stealth_check', 'pncp_stealth_refresh', 'pncp_stealth_restart', 'pncp_server_ips_changed', 'pncp_traffic_run', 'pncp_verify_files_expire' ) as $pncp_hook ) {
 		wp_unschedule_hook( $pncp_hook );
 	}
 	wp_unschedule_hook( 'pncp_dc_asn_refresh' ); // 3.14.0 asn (its options start with pncp_dc_, removed below).
@@ -206,6 +208,16 @@ function pncp_uninstall_site() {
 	}
 	unset( $pncp_geo, $pncp_geo_file );
 
+	// 3.14.3: the log of Stealth's diagnosis (SCRAPELOCK_STEALTH_DEBUG), and its folder when nothing else is in it.
+	$pncp_logs = trailingslashit( wp_upload_dir( null, false )['basedir'] ) . 'scrapelock';
+	foreach ( (array) glob( $pncp_logs . '/stealth-debug-????????????.log' ) as $pncp_log_file ) {
+		wp_delete_file( $pncp_log_file );
+	}
+	if ( is_dir( $pncp_logs ) ) {
+		@rmdir( $pncp_logs ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Only succeeds when empty.
+	}
+	unset( $pncp_logs, $pncp_log_file );
+
 	// "No PHP in the uploads folder": ScrapeLock's block in the .htaccess of the uploads folder (other content stays).
 	$pncp_htaccess = trailingslashit( wp_upload_dir( null, false )['basedir'] ) . '.htaccess';
 	if ( file_exists( $pncp_htaccess ) ) {
@@ -215,12 +227,15 @@ function pncp_uninstall_site() {
 	unset( $pncp_htaccess );
 
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Runs once, on uninstall.
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_log' ) );
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_bans' ) );
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_kv' ) ); // 3.6.1: short-lived values.
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_crowdsec' ) ); // 3.7: CrowdSec blocklist.
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_airef' ) ); // 3.7: visits from AI assistants.
-	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'pncp_attacks' ) ); // 3.8: the attack record.
+	// 3.6.1: kv = short-lived values. 3.7: CrowdSec blocklist, visits from AI assistants. 3.8: the attack record.
+	foreach ( array( 'pncp_log', 'pncp_bans', 'pncp_kv', 'pncp_crowdsec', 'pncp_airef', 'pncp_attacks' ) as $pncp_table ) {
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $pncp_table ) );
+		// 3.14.3: a database that ignored DROP keeps the table, but not its rows (visitors' IPs).
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . $pncp_table ) ) ) === $wpdb->prefix . $pncp_table ) {
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $wpdb->prefix . $pncp_table ) );
+		}
+	}
+	unset( $pncp_table );
 	delete_option( 'pncp_attacks_meta_purged' ); // 3.10: the one-time cleanup of site-metadata rows.
 	$wpdb->query(
 		$wpdb->prepare(

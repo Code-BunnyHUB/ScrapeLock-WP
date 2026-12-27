@@ -49,13 +49,35 @@ final class PNCP_Mark {
 	}
 
 	/**
-	 * The line of a signed-in user: the user name and the date and time in the site's time zone.
+	 * Does the mark show the site's name and a code (3.15.0) rather than the user name?
+	 *
+	 * @return bool
+	 */
+	private static function with_code() {
+		return 'code' === PNCP_Options::get()['user_mark_show'];
+	}
+
+	/**
+	 * The site's name for the end of a line, for a mark with a code: a screenshot says where it was taken. Last, so that
+	 * a narrow phone screen always shows the whole code and the time.
+	 *
+	 * @return string
+	 */
+	private static function site() {
+		$name = trim( wp_strip_all_tags( html_entity_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ) ) );
+		return self::with_code() && '' !== $name ? ' · ' . mb_substr( $name, 0, 40 ) : '';
+	}
+
+	/**
+	 * The line of a signed-in user: the user name, or since 3.15.0 a code that only this site can read
+	 * (PNCP_Mark_Code), the date and time in the site's time zone, and with a code the site's name.
 	 *
 	 * @param WP_User $user User.
 	 * @return string
 	 */
 	public static function user_line( $user ) {
-		$line = $user->user_login . ' · ' . wp_date( 'Y-m-d H:i' );
+		$who  = self::with_code() ? PNCP_Mark_Code::make( $user->ID ) : $user->user_login;
+		$line = ( '' !== $who ? $who . ' · ' : '' ) . wp_date( 'Y-m-d H:i' ) . self::site();
 		/**
 		 * Filters the line shown over the page to a signed-in user.
 		 *
@@ -71,7 +93,7 @@ final class PNCP_Mark {
 	 * @return string
 	 */
 	public static function guest_line() {
-		$line = PNCP_Ip::client_ip() . ' · ' . wp_date( 'Y-m-d H:i' );
+		$line = PNCP_Ip::client_ip() . ' · ' . wp_date( 'Y-m-d H:i' ) . self::site();
 		/**
 		 * Filters the line shown over the page to a visitor who is not signed in.
 		 *
@@ -101,6 +123,9 @@ final class PNCP_Mark {
 			 */
 			'blurredOpacity' => max( 2, min( 60, (int) apply_filters( 'pncp_mark_blurred_opacity', 35 ) ) ) / 100,
 		);
+		if ( self::with_code() ) {
+			$config['edge'] = true; // Letters with an edge: they show on light and dark pages.
+		}
 		if ( 'user' === $mode ) {
 			$config['text'] = self::user_line( wp_get_current_user() );
 		} else {
@@ -125,7 +150,11 @@ final class PNCP_Mark {
 	 * A page with a signed-in user's name in it must not be kept by a browser, proxy or CDN cache.
 	 */
 	public static function private_page() {
-		if ( 'user' === self::mode() && ! headers_sent() ) {
+		if ( 'user' !== self::mode() ) {
+			return;
+		}
+		PNCP_Bots::no_cache(); // 3.14.3: page cache plugins too: some can keep pages of signed-in users.
+		if ( ! headers_sent() ) {
 			header( 'Cache-Control: private, no-store, max-age=0' );
 		}
 	}

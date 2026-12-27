@@ -48,6 +48,30 @@ final class PNCP_Paths {
 	}
 
 	/**
+	 * 3.14.3: the folder of the home page (where .htaccess is). As get_home_path(), which reads SCRIPT_FILENAME when
+	 * WordPress is in a subfolder and gives "/" or another folder on the command line (WP-CLI, cron): then the
+	 * WordPress folder without that subfolder.
+	 *
+	 * @return string With a trailing slash.
+	 */
+	public static function home() {
+		if ( ! function_exists( 'get_home_path' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		$home = self::clean( get_home_path() );
+		$site = untrailingslashit( (string) wp_parse_url( site_url(), PHP_URL_PATH ) );
+		$base = untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+		$sub  = '' !== $site && $site !== $base && 0 === strpos( $site . '/', $base . '/' ) ? substr( $site, strlen( $base ) ) : '';
+		if ( '' !== $sub && ! is_file( $home . $sub . '/wp-settings.php' ) ) {
+			$core = self::core();
+			if ( substr( $core, -strlen( $sub ) ) === $sub ) {
+				$home = substr( $core, 0, -strlen( $sub ) );
+			}
+		}
+		return trailingslashit( $home );
+	}
+
+	/**
 	 * The content folder (wp-content, or wherever the site moved it): the folder of the themes folder.
 	 *
 	 * @return string Without a trailing slash.
@@ -132,6 +156,7 @@ final class PNCP_Paths {
 			'sitemap'        => '(?:wp-sitemap[a-z0-9_-]*|sitemaps?(?:_index|-index)?|sitemap[0-9]+|sitemap-[a-z0-9_-]+|[a-z0-9_-]+-sitemap[0-9]*|[a-z0-9_-]+_sitemap)\.(?:xml|xml\.gz|xsl)',
 			'icons'          => '(?:favicon(?:-[0-9x]+)?\.(?:ico|png|svg|gif|webp)|apple-touch-icon(?:-[0-9x]+)?(?:-precomposed)?\.png|android-chrome-[0-9x]+\.png|mstile-[0-9x]+\.png|safari-pinned-tab\.svg)',
 			'manifest'       => '(?:manifest\.json|site\.webmanifest|manifest\.webmanifest|browserconfig\.xml)',
+			'meta'           => 'meta\.json', // 3.14.2: asked for by Facebook's link preview crawler.
 			'service_worker' => '(?:[a-z0-9_-]*sdk[a-z0-9_-]*worker|sw|service-?worker|firebase-messaging-sw|[a-z0-9_-]+-sw)\.js',
 			'well_known'     => '\.well-known/(?!(?:.*/)?[^/]*\.(?:php[0-9]?|phtml|phar|asp|aspx|jsp|cgi|pl|py|sh|env|sql|bak|old|swp|zip|tar|gz|tgz|rar|7z)$)' . $segment . '(?:/' . $segment . ')*/?',
 		);

@@ -564,7 +564,8 @@ final class PNCP_Alerts {
 	 * @param int $until End.
 	 */
 	private static function emergency_started( $until ) {
-		$auto  = doing_action( 'pncp_defer_flush' ) || ( ! self::backend() && ! current_user_can( 'manage_options' ) );
+		// 3.14.3: a hub's signed request has no user, but a person asked for it.
+		$auto  = doing_action( 'pncp_defer_flush' ) || ( ! self::backend() && ! current_user_can( 'manage_options' ) && ! ( class_exists( 'PNCP_Hub', false ) && PNCP_Hub::answering() ) );
 		$lines = array(
 			/* translators: %s: date and time */
 			sprintf( __( 'Until %s.', 'scrapelock' ), wp_date( 'Y-m-d H:i', $until ) ),
@@ -881,8 +882,20 @@ final class PNCP_Alerts {
 			}
 		}
 		$updated = PNCP_Ip::lists_updated();
+		$missing = array();
+		$never   = array();
 		foreach ( array_unique( PNCP_Ip::needed_lists() ) as $list ) {
-			if ( ! empty( $updated[ $list ] ) && $now - $updated[ $list ] > DAY_IN_SECONDS + $hours * HOUR_IN_SECONDS ) {
+			if ( empty( $updated[ $list ] ) ) {
+				// 3.14.3: never downloaded: counted from when it was first seen missing.
+				$missing[ $list ] = ! empty( $state['lists_missing'][ $list ] ) ? (int) $state['lists_missing'][ $list ] : $now;
+				if ( $now - $missing[ $list ] > DAY_IN_SECONDS + $hours * HOUR_IN_SECONDS ) {
+					$failing[ $list ] = 1;
+					/* translators: %s: list name */
+					$never[ $list ] = sprintf( __( 'IP list “%s” was never downloaded.', 'scrapelock' ), $list );
+				}
+				continue;
+			}
+			if ( $now - $updated[ $list ] > DAY_IN_SECONDS + $hours * HOUR_IN_SECONDS ) {
 				$failing[ $list ] = 1;
 				/* translators: 1: list name, 2: date */
 				$names[ $list ] = sprintf( __( 'IP list “%1$s”: last updated %2$s.', 'scrapelock' ), $list, wp_date( 'Y-m-d H:i', $updated[ $list ] ) );
@@ -890,14 +903,19 @@ final class PNCP_Alerts {
 		}
 		$told  = is_array( $state['lists'] ) ? $state['lists'] : array();
 		$lines = array_values( array_diff_key( $names, $told ) );
-		if ( $lines && ! empty( $s['events']['lists'] ) ) {
+		if ( $lines ) {
 			/* translators: %d: hours */
 			array_unshift( $lines, sprintf( _n( 'Failing for more than %d hour (the previous copy is still used):', 'Failing for more than %d hours (the previous copy is still used):', $hours, 'scrapelock' ), $hours ) );
+		}
+		$never = array_values( array_diff_key( $never, $told ) );
+		$lines = $never ? array_merge( array( implode( ' ', $never ) ), $lines ) : $lines;
+		if ( $lines && ! empty( $s['events']['lists'] ) ) {
 			self::notify( 'lists', 'list_failing', __( 'List download failing', 'scrapelock' ), $lines );
 		}
 		return array(
-			'lists'        => $failing,
-			'cs_err_since' => $cs_err,
+			'lists'         => $failing,
+			'lists_missing' => $missing,
+			'cs_err_since'  => $cs_err,
 		);
 	}
 
@@ -965,19 +983,20 @@ final class PNCP_Alerts {
 	/**
 	 * What the last run saw.
 	 *
-	 * @return array{em_until:int, version:string, breaker_at:int, ban_since:int, lists:array<string, int>, cs_err_since:int, summary_next:int}
+	 * @return array{em_until:int, version:string, breaker_at:int, ban_since:int, lists:array<string, int>, lists_missing:array<string, int>, cs_err_since:int, summary_next:int}
 	 */
 	public static function state() {
 		$stored = get_option( self::STATE, array() );
 		$stored = is_array( $stored ) ? $stored : array();
 		return array(
-			'em_until'     => isset( $stored['em_until'] ) ? (int) $stored['em_until'] : 0,
-			'version'      => isset( $stored['version'] ) ? (string) $stored['version'] : '',
-			'breaker_at'   => isset( $stored['breaker_at'] ) ? (int) $stored['breaker_at'] : 0,
-			'ban_since'    => isset( $stored['ban_since'] ) ? (int) $stored['ban_since'] : 0,
-			'lists'        => isset( $stored['lists'] ) && is_array( $stored['lists'] ) ? array_map( 'intval', $stored['lists'] ) : array(),
-			'cs_err_since' => isset( $stored['cs_err_since'] ) ? (int) $stored['cs_err_since'] : 0,
-			'summary_next' => isset( $stored['summary_next'] ) ? (int) $stored['summary_next'] : 0,
+			'em_until'      => isset( $stored['em_until'] ) ? (int) $stored['em_until'] : 0,
+			'version'       => isset( $stored['version'] ) ? (string) $stored['version'] : '',
+			'breaker_at'    => isset( $stored['breaker_at'] ) ? (int) $stored['breaker_at'] : 0,
+			'ban_since'     => isset( $stored['ban_since'] ) ? (int) $stored['ban_since'] : 0,
+			'lists'         => isset( $stored['lists'] ) && is_array( $stored['lists'] ) ? array_map( 'intval', $stored['lists'] ) : array(),
+			'lists_missing' => isset( $stored['lists_missing'] ) && is_array( $stored['lists_missing'] ) ? array_map( 'intval', $stored['lists_missing'] ) : array(),
+			'cs_err_since'  => isset( $stored['cs_err_since'] ) ? (int) $stored['cs_err_since'] : 0,
+			'summary_next'  => isset( $stored['summary_next'] ) ? (int) $stored['summary_next'] : 0,
 		);
 	}
 
@@ -1046,7 +1065,8 @@ final class PNCP_Alerts {
 		}
 		$s      = self::settings();
 		$window = (int) $s['dedupe'] * MINUTE_IN_SECONDS;
-		$q      = self::queue();
+		wp_cache_delete( self::QUEUE, 'options' ); // 3.14.3: the queue as it is now, with what another request added since.
+		$q = self::queue();
 		foreach ( $rows as $row ) {
 			if ( empty( $row['g'] ) || empty( $row['k'] ) ) {
 				continue;
