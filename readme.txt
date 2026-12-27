@@ -4,7 +4,7 @@ Tags: ai crawlers, anti-scraping, bot protection, rate limit, content protection
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.14.3
+Stable tag: 3.14.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -190,6 +190,14 @@ CDN setups (Cloudflare, Bunny CDN), the server rules and aaPanel, the pre-cache 
 
 == Changelog ==
 
+= 3.14.4 =
+Cleanup and less work per page. What ScrapeLock does, its settings and the server rules stay the same.
+
+* Visitor pages: the options that most requests need are read in one database query instead of several (WordPress 6.4 or newer, without a persistent object cache), and the code of alerts, the attack report, countries and self-check is loaded only when it runs.
+* "Check a request" is loaded only for administrators, not for every signed-in customer.
+* Find copies: Google ends its Custom Search JSON API on 1 January 2027. From then on the automatic weekly search stops, sends nothing and says so; the free search links next to each phrase keep working.
+* Removed: an old attack screen that nothing opened any more, and a few unused functions and styles.
+
 = 3.14.3 =
 Only fixes, after a full review of the code. Settings kept.
 
@@ -246,6 +254,9 @@ Only fixes, after a full review of the code. Settings kept.
 The changes of 3.12.11 and earlier versions are in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 3.14.4 =
+Cleanup and fewer database queries on visitor pages. No setting or server rule changes, nothing to do after the update.
 
 = 3.14.3 =
 Only fixes, many of them important. Settings kept. After the update: install the Nginx or Apache rules again, and untick once more the alert events you do not want. Repeated offenders are now really blocked, so the log may show more blocks.
