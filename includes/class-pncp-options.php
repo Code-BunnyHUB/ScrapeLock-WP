@@ -2056,6 +2056,14 @@ final class PNCP_Options {
 				$stored[ $key ] = $default;
 			}
 		}
+		// 3.17.0: "off for 1 hour" (PNCP_Off) ends by the clock, also before the setting is written back. Read here and
+		// not by that class: the early check and the uninstall load this file on its own.
+		if ( isset( $stored['enabled'] ) && ! $stored['enabled'] ) {
+			$off = get_option( 'pncp_off' );
+			if ( is_array( $off ) && ! empty( $off['until'] ) && is_numeric( $off['until'] ) && time() >= (int) $off['until'] ) {
+				$stored['enabled'] = 1;
+			}
+		}
 		return array_merge( $defaults, $stored );
 	}
 

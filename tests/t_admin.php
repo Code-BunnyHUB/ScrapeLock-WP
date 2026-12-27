@@ -95,7 +95,7 @@ PNCP_Options::flush();
 wp_cache_delete( 'alloptions', 'options' );
 t( 'GET απενεργοποίησης (π.χ. κλικ στη μπάρα): πάει σε επιβεβαίωση, η προστασία μένει', 302 === $code && false !== strpos( $loc, 'pncp_confirm=disable' ) && ! empty( PNCP_Options::stored()['enabled'] ), "$code $loc" );
 list( , $body ) = http( $page . '&pncp_confirm=disable' );
-t( 'σελίδα επιβεβαίωσης με κουμπί POST', false !== strpos( $body, 'Yes, disable' ) && false !== strpos( $body, 'name="state" value="off"' ) );
+t( 'σελίδα επιβεβαίωσης με κουμπί POST', false !== strpos( $body, 'Turn off for 1 hour' ) && false !== strpos( $body, 'name="state" value="off"' ) );
 list( $code ) = http(
 	'/wp-admin/admin-post.php',
 	array(

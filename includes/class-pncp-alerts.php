@@ -190,7 +190,7 @@ final class PNCP_Alerts {
 			'ip_banned' => __( 'An IP added to “Always blocked IPs” (at most one message per waiting time)', 'scrapelock' ),
 			'lists'     => __( 'Download of CrowdSec or the official IP lists failing for hours', 'scrapelock' ),
 			'breaker'   => __( 'Circuit breaker tripped (a slow disk, Redis or DNS)', 'scrapelock' ),
-			'plugin'    => __( 'ScrapeLock deactivated or updated', 'scrapelock' ),
+			'plugin'    => __( 'ScrapeLock deactivated or updated, protection turned off', 'scrapelock' ),
 			'summary'   => __( 'Daily summary', 'scrapelock' ),
 		);
 	}
