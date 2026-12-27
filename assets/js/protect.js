@@ -432,8 +432,16 @@
 
 	/* ---------- Text selection ---------- */
 	if ( cfg.selection ) {
+		// 3.15.0: "select all" goes through where copying is blocked: the styles keep the text out of it, and onCopy()
+		// copies only the allowed parts (phones, emails…). With the other copy choices it stays blocked, as before.
+		var allAt = 0;
+		window.addEventListener( 'keydown', function ( e ) {
+			if ( cfg.copyMode === 'block' && ( e.ctrlKey || e.metaKey ) && ! e.altKey && letterOf( e ) === 'a' ) {
+				allAt = Date.now();
+			}
+		}, CAPTURE );
 		window.addEventListener( 'selectstart', function ( e ) {
-			if ( ! isAllowed( targetOf( e ) ) ) {
+			if ( ! isAllowed( targetOf( e ) ) && Date.now() - allAt > 500 ) {
 				stop( e );
 			}
 		}, CAPTURE );
