@@ -414,6 +414,7 @@ settings(
 		'enabled'       => 1,
 		'monitor_mode'  => 0,
 		'monitor_until' => 0,
+		'block_author_archives' => 0, // The other setting that hides them (it answers first, without a log row).
 	)
 );
 update_option(
@@ -601,6 +602,7 @@ if ( null === $saved_self ) {
 	update_option( PNCP_Server_Ips::OPTION, $saved_self );
 }
 wp_clear_scheduled_hook( PNCP_Server_Ips::CHANGED );
+delete_transient( PNCP_Server_Ips::OUTBOUND ); // 203.0.113.77 must be a visitor again for the tests after this one.
 
 // @@NEXT@@
 
