@@ -195,8 +195,7 @@ function on() {
 }
 /** Καθαρή αρχή: ανοιχτή, χωρίς προηγούμενο email. */
 function start( $more = array() ) {
-	global $keep;
-	update_option( PNCP_OPTION, array_merge( (array) $keep, array( 'enabled' => 1, 'monitor_mode' => 0, 'monitor_until' => 0 ), $more ) );
+	update_option( PNCP_OPTION, array_merge( PNCP_Options::defaults(), array( 'enabled' => 1, 'monitor_mode' => 0, 'monitor_until' => 0 ), $more ) );
 	delete_option( PNCP_Off::OPTION );
 	delete_transient( 'pncp_off_try' );
 	delete_transient( 'pncp_off_synced' );
@@ -249,6 +248,15 @@ $old && wp_delete_user( $old->ID );
 $maria = wp_insert_user( array( 'user_login' => 'maria', 'user_pass' => wp_generate_password(), 'user_email' => 'maria@example.com', 'role' => 'administrator' ) );
 as_user( $maria );
 $page = '/wp-admin/options-general.php?page=scrapelock';
+
+/* ---------- Ρυθμίσεις ίδιες με τις προεπιλογές: η πρώτη αλλαγή είναι αλλαγή, όχι νέα ρύθμιση ---------- */
+start();
+PNCP_Admin::register();
+$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->options, array( 'option_value' => serialize( PNCP_Options::defaults() ) ), array( 'option_name' => PNCP_OPTION ) );
+again();
+$before = did_action( 'update_option_' . PNCP_OPTION );
+PNCP_Off::turn_off( false );
+t( 'settings equal to the defaults: turning off is seen, with an email', $before + 1 === did_action( 'update_option_' . PNCP_OPTION ) && ! on() && 1 === count( mails() ) );
 
 /* ---------- Κλείσιμο χωρίς τέλος: το email ---------- */
 start();

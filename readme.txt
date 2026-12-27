@@ -196,6 +196,7 @@ You are told when protection is turned off, and it can be turned off for 1 hour 
 * When someone turns protection off, the site's administration email gets a message at once: which account (or WP-CLI, or another plugin), when, and a link to turn it on again. It also goes to the alert channels that are on (Telegram, Slack, webhook).
 * If it is still off after 24 hours, you get one reminder.
 * New button "Turn off for 1 hour": protection turns on again by itself, also where scheduled events run late. The page, the admin bar and Site Health show until when.
+* Fixed: on a site whose settings were exactly the defaults, the first change was saved but the cache, the early check and the pre-cache check did not follow it until the next change.
 * For developers: filter `pncp_off_email_to` (another address, or an empty text for no email).
 
 = 3.16.0 =

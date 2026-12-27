@@ -77,7 +77,9 @@ final class PNCP_Admin {
 	}
 
 	/**
-	 * Registers the option with the Settings API.
+	 * Registers the option with the Settings API. 3.17.0: without a default (PNCP_Options::stored() has them): where the
+	 * stored settings are the same as a registered default, WordPress saves the first change through add_option(), and
+	 * nothing that waits for update_option_pncp_settings runs (the early checks, the cache, the emails).
 	 */
 	public static function register() {
 		register_setting(
@@ -86,7 +88,6 @@ final class PNCP_Admin {
 			array(
 				'type'              => 'array',
 				'sanitize_callback' => array( 'PNCP_Options', 'sanitize' ),
-				'default'           => PNCP_Options::defaults(),
 				'show_in_rest'      => false,
 			)
 		);
