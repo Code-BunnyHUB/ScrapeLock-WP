@@ -1048,7 +1048,7 @@ final class PNCP_Admin {
 			<th scope="row"><label for="pncp-excluded_ids"><?php esc_html_e( 'Exceptions', 'scrapelock' ); ?></label></th>
 			<td>
 				<input type="text" class="regular-text" id="pncp-excluded_ids" name="<?php echo esc_attr( PNCP_OPTION ); ?>[excluded_ids]" value="<?php echo esc_attr( $s['excluded_ids'] ); ?>" aria-describedby="pncp-excluded_ids-help" inputmode="numeric">
-				<?php echo PNCP_Admin_Fields::description( 'pncp-excluded_ids-help', PNCP_Admin_Fields::help( __( 'Comma-separated page or post IDs, e.g. 12, 45. The same as “No copy protection on this page” in the editor.', 'scrapelock' ), __( 'For a single piece of text (phone, email, code), give it the CSS class pncp-allow.', 'scrapelock' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PNCP_Admin_Fields. ?>
+				<?php echo PNCP_Admin_Fields::description( 'pncp-excluded_ids-help', PNCP_Admin_Fields::help( __( 'Comma-separated page or post IDs, e.g. 12, 45. Also in the editor.', 'scrapelock' ), __( 'For a single piece of text (phone, email, code), give it the CSS class pncp-allow.', 'scrapelock' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PNCP_Admin_Fields. ?>
 			</td>
 		</tr>
 		<tr>

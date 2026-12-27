@@ -586,7 +586,7 @@ final class PNCP_People {
 		);
 		echo $intro; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PNCP_Admin_Fields.
 		if ( $waiting ) {
-			echo '<p class="description">' . esc_html__( 'The network names of some addresses are being looked up in the background. Reload in a minute: a few may change group.', 'scrapelock' ) . '</p>';
+			echo '<p class="description">' . esc_html__( 'Some network names are still being looked up. Reload in a minute: a few addresses may change group.', 'scrapelock' ) . '</p>';
 		}
 		if ( $allowed ) {
 			echo '<h3>' . esc_html__( 'Allowed for now', 'scrapelock' ) . '</h3><ul class="pncp-people-allowed">';

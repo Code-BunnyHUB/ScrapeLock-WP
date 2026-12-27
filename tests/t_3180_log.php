@@ -75,7 +75,7 @@ function http( $path, $post = null ) {
 /** Επισκέπτης από μια IP: ο κωδικός της απάντησης. */
 function visit( $ip, $ua = CHROME ) {
 	global $base;
-	$ch = curl_init( $base . '/' );
+	$ch = curl_init( $base . '/?n=' . uniqid() );
 	curl_setopt_array( $ch, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => array( 'X-Test-IP: ' . $ip, 'User-Agent: ' . $ua, 'Accept: text/html', 'Accept-Language: en', 'Accept-Encoding: gzip', 'Sec-Fetch-Mode: navigate' ), CURLOPT_TIMEOUT => 30 ) );
 	curl_exec( $ch );
 	return (int) curl_getinfo( $ch, CURLINFO_HTTP_CODE );
@@ -312,6 +312,7 @@ if ( null === $before[ PNCP_Traffic::DB_OPTION ] ) {
 	foreach ( array( 'raw', 'hour', 'day' ) as $w ) {
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', PNCP_Traffic::table( $w ) ) );
 	}
+	delete_option( PNCP_Traffic::STATE ); // Αλλιώς η επόμενη εκτέλεση θεωρεί τις ώρες ήδη μετρημένες.
 	wp_unschedule_hook( PNCP_Traffic::CRON );
 } else {
 	$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE ip = %s', PNCP_Traffic::table( 'raw' ), '198.51.100.12' ) );

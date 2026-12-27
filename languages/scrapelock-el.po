@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: Greek\n"
 "Last-Translator: George Tsoukakis\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-27T13:10:14+00:00\n"
+"PO-Revision-Date: 2026-12-27T13:19:26+00:00\n"
 "POT-Creation-Date: 2026-12-07T19:37:22+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: ScrapeLock – Content & AI Bot Protection 3.18.0\n"
@@ -2095,8 +2095,8 @@ msgid "Exceptions"
 msgstr "Εξαιρέσεις"
 
 #: includes/class-pncp-admin.php:1051
-msgid "Comma-separated page or post IDs, e.g. 12, 45. The same as “No copy protection on this page” in the editor."
-msgstr "ID σελίδων ή άρθρων με κόμμα, π.χ. 12, 45. Το ίδιο με το «Χωρίς προστασία αντιγραφής σε αυτή τη σελίδα» στον editor."
+msgid "Comma-separated page or post IDs, e.g. 12, 45. Also in the editor."
+msgstr "ID σελίδων ή άρθρων με κόμμα, π.χ. 12, 45. Υπάρχει και στον editor."
 
 #: includes/class-pncp-admin.php:1051
 msgid "For a single piece of text (phone, email, code), give it the CSS class pncp-allow."
@@ -5407,35 +5407,35 @@ msgstr "Ο αποκλεισμός άρθηκε."
 
 #: includes/class-pncp-admin.php:4131
 msgid "Allowed: the block was lifted, and the address is not checked until the time you chose."
-msgstr ""
+msgstr "Επιτράπηκε: ο αποκλεισμός άρθηκε και η διεύθυνση δεν ελέγχεται μέχρι την ώρα που επιλέξατε."
 
 #: includes/class-pncp-admin.php:4132
 msgid "The address is checked again like any other."
-msgstr ""
+msgstr "Η διεύθυνση ελέγχεται ξανά όπως κάθε άλλη."
 
 #: includes/class-pncp-admin.php:4133
 msgid "Not allowed: only part of this address is stored, so it cannot be told apart from others."
-msgstr ""
+msgstr "Δεν επιτράπηκε: κρατείται μόνο μέρος της διεύθυνσης και δεν ξεχωρίζει από άλλες."
 
 #: includes/class-pncp-admin.php:4134
 msgid "Not allowed: this is not a valid address or duration."
-msgstr ""
+msgstr "Δεν επιτράπηκε: μη έγκυρη διεύθυνση ή διάρκεια."
 
 #: includes/class-pncp-admin.php:4135
 msgid "Not allowed: this is an official address of a search engine, an AI service or a CDN. Many others come from it."
-msgstr ""
+msgstr "Δεν επιτράπηκε: είναι επίσημη διεύθυνση μηχανής αναζήτησης, υπηρεσίας AI ή CDN. Από αυτήν έρχονται και πολλοί άλλοι."
 
 #: includes/class-pncp-admin.php:4136
 msgid "Not allowed: the address is in the always-blocked IPs. Remove it there first (“Bots and limits” → “Always blocked”)."
-msgstr ""
+msgstr "Δεν επιτράπηκε: η διεύθυνση είναι στις IP που αποκλείονται πάντα. Αφαιρέστε την πρώτα από εκεί («Bots και όρια» → «Πάντα αποκλεισμένα»)."
 
 #: includes/class-pncp-admin.php:4137
 msgid "Not allowed: 100 addresses are already allowed for a time. Stop allowing one first."
-msgstr ""
+msgstr "Δεν επιτράπηκε: επιτρέπονται ήδη προσωρινά 100 διευθύνσεις. Σταματήστε πρώτα μία."
 
 #: includes/class-pncp-admin.php:4138
 msgid "Nothing changed: the site is locked. Unlock it first."
-msgstr ""
+msgstr "Δεν άλλαξε τίποτα: το site είναι κλειδωμένο. Ξεκλειδώστε το πρώτα."
 
 #: includes/class-pncp-admin.php:4139
 msgid "Log deleted."
@@ -9354,8 +9354,8 @@ msgstr "Έγινε reload: %s"
 #, php-format
 msgid "%d file renewed."
 msgid_plural "%d files renewed."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Ανανεώθηκε %d αρχείο."
+msgstr[1] "Ανανεώθηκαν %d αρχεία."
 
 #. translators: %d: number of files
 #: includes/class-pncp-cli-server.php:952
@@ -10047,7 +10047,7 @@ msgstr "στις «Πάντα επιτρεπόμενες IP»"
 #: includes/class-pncp-cli.php:631
 #: includes/class-pncp-tester.php:586
 msgid "allowed for a time under “Did I block a person?”"
-msgstr ""
+msgstr "επιτρέπεται προσωρινά στο «Μήπως έκοψα άνθρωπο;»"
 
 #: includes/class-pncp-cli.php:632
 #: includes/class-pncp-tester.php:587
@@ -16487,7 +16487,7 @@ msgstr "Όταν ένα συνδεδεμένο μέλος ξεπερνά ένα 
 
 #: includes/class-pncp-log.php:2327
 msgid "When the administrator opens “Did I block a person?”, the network names (reverse DNS) of some blocked IP addresses are looked up and kept no longer than the block log. An IP address the administrator allows for a time is kept until that time ends."
-msgstr ""
+msgstr "Όταν ο διαχειριστής ανοίγει το «Μήπως έκοψα άνθρωπο;», αναζητούνται τα ονόματα δικτύου (reverse DNS) μερικών αποκλεισμένων διευθύνσεων IP και κρατούνται όχι περισσότερο από την καταγραφή. Μια διεύθυνση IP που επιτρέπει προσωρινά ο διαχειριστής κρατείται μέχρι να λήξει."
 
 #: includes/class-pncp-log.php:2329
 msgid "When you are signed in, ScrapeLock sets a cookie named pncp_si with the value 1 in your browser, so that this site's pages can tell that you are signed in even when they come from a cache. It contains no personal data, is removed when you sign out and lasts no longer than your sign-in."
@@ -17439,90 +17439,90 @@ msgstr "Βοηθοί AI που ανακτούν μια σελίδα για έν�
 #: includes/class-pncp-people.php:368
 #, php-format
 msgid "Its User-Agent is not a browser: %s"
-msgstr ""
+msgstr "Το User-Agent δεν είναι browser: %s"
 
 #: includes/class-pncp-people.php:373
 msgid "The User-Agent is a normal browser"
-msgstr ""
+msgstr "Το User-Agent είναι κανονικός browser"
 
 #: includes/class-pncp-people.php:376
 msgid "Was signed in to an account"
-msgstr ""
+msgstr "Ήταν συνδεδεμένος σε λογαριασμό"
 
 #: includes/class-pncp-people.php:380
 msgid "Mistyped a password, as people do"
-msgstr ""
+msgstr "Έγραψε λάθος κωδικό, όπως κάνουν οι άνθρωποι"
 
 #: includes/class-pncp-people.php:383
 msgid "Few blocked requests"
-msgstr ""
+msgstr "Λίγα αποκλεισμένα αιτήματα"
 
 #: includes/class-pncp-people.php:385
 msgid "Very many blocked requests"
-msgstr ""
+msgstr "Πάρα πολλά αποκλεισμένα αιτήματα"
 
 #: includes/class-pncp-people.php:389
 msgid "On the CrowdSec blocklist"
-msgstr ""
+msgstr "Στη λίστα αποκλεισμού του CrowdSec"
 
 #. translators: %s: reverse DNS name
 #: includes/class-pncp-people.php:396
 #, php-format
 msgid "Its name looks like a home or mobile connection: %s"
-msgstr ""
+msgstr "Το όνομά της μοιάζει με οικιακή ή κινητή σύνδεση: %s"
 
 #. translators: %s: reverse DNS name
 #: includes/class-pncp-people.php:400
 #, php-format
 msgid "Its name looks like a server: %s"
-msgstr ""
+msgstr "Το όνομά της μοιάζει με διακομιστή: %s"
 
 #: includes/class-pncp-people.php:405
 msgid "Comes from a data center"
-msgstr ""
+msgstr "Έρχεται από κέντρο δεδομένων"
 
 #: includes/class-pncp-people.php:411
 msgid "From the same country as the site"
-msgstr ""
+msgstr "Από την ίδια χώρα με το site"
 
 #: includes/class-pncp-people.php:577
 #: includes/class-pncp-tester.php:966
 #: includes/class-pncp-wizard.php:766
 msgid "Did I block a person?"
-msgstr ""
+msgstr "Μήπως έκοψα άνθρωπο;"
 
 #. translators: %s: number of days
 #: includes/class-pncp-people.php:582
 #, php-format
 msgid "Blocked addresses of the last %s day that may be real visitors. A guess: read the reasons first."
 msgid_plural "Blocked addresses of the last %s days that may be real visitors. A guess: read the reasons first."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Αποκλεισμένες διευθύνσεις της τελευταίας %s ημέρας που ίσως είναι πραγματικοί επισκέπτες. Είναι εκτίμηση: διαβάστε πρώτα τους λόγους."
+msgstr[1] "Αποκλεισμένες διευθύνσεις των τελευταίων %s ημερών που ίσως είναι πραγματικοί επισκέπτες. Είναι εκτίμηση: διαβάστε πρώτα τους λόγους."
 
 #: includes/class-pncp-people.php:585
 msgid "“Allow them” lifts the block and stops checking the address until the time you choose: no limits and no bot checks. It ends by itself. Everyone who shares the address (a company, a mobile network) is allowed too. Sign-in protection stays on. Rules already in your Nginx or Apache refuse bots by their User-Agent and are not affected."
-msgstr ""
+msgstr "Το «Επίτρεψέ τον» αίρει τον αποκλεισμό και σταματά τον έλεγχο της διεύθυνσης μέχρι την ώρα που επιλέγετε: χωρίς όρια και ελέγχους bot. Λήγει μόνο του. Επιτρέπονται και όσοι μοιράζονται τη διεύθυνση (μια εταιρεία, ένα κινητό δίκτυο). Η προστασία σύνδεσης μένει ανοιχτή. Οι κανόνες που έχετε ήδη στον Nginx ή τον Apache απορρίπτουν bots με το User-Agent και δεν επηρεάζονται."
 
 #: includes/class-pncp-people.php:589
-msgid "The network names of some addresses are being looked up in the background. Reload in a minute: a few may change group."
-msgstr ""
+msgid "Some network names are still being looked up. Reload in a minute: a few addresses may change group."
+msgstr "Μερικά ονόματα δικτύου αναζητούνται ακόμη. Φορτώστε ξανά σε ένα λεπτό: λίγες διευθύνσεις ίσως αλλάξουν ομάδα."
 
 #: includes/class-pncp-people.php:592
 #: includes/class-pncp-people.php:718
 msgid "Allowed for now"
-msgstr ""
+msgstr "Επιτρέπεται προσωρινά"
 
 #. translators: %s: date and time
 #: includes/class-pncp-people.php:596
 #, php-format
 msgid "until %s"
-msgstr ""
+msgstr "έως %s"
 
 #. translators: %s: IP address
 #: includes/class-pncp-people.php:601
 #, php-format
 msgid "Stop allowing %s"
-msgstr ""
+msgstr "Να μην επιτρέπεται πια η %s"
 
 #: includes/class-pncp-people.php:602
 #: includes/class-pncp-plugin-bots.php:513
@@ -17531,45 +17531,45 @@ msgstr "Να μην επιτρέπεται πια"
 
 #: includes/class-pncp-people.php:607
 msgid "Maybe a visitor"
-msgstr ""
+msgstr "Ίσως επισκέπτης"
 
 #: includes/class-pncp-people.php:608
 msgid "Nobody: no blocked address looks like a real visitor."
-msgstr ""
+msgstr "Κανείς: καμία αποκλεισμένη διεύθυνση δεν μοιάζει με πραγματικό επισκέπτη."
 
 #. translators: %s: number of addresses
 #: includes/class-pncp-people.php:614
 #, php-format
 msgid "Surely a bot (the %s busiest)"
-msgstr ""
+msgstr "Σίγουρα bot (οι %s πιο δραστήριες)"
 
 #: includes/class-pncp-people.php:654
 msgid "Why this group"
-msgstr ""
+msgstr "Γιατί σε αυτή την ομάδα"
 
 #: includes/class-pncp-people.php:655
 msgid "Why it was blocked"
-msgstr ""
+msgstr "Γιατί αποκλείστηκε"
 
 #: includes/class-pncp-people.php:707
 msgid "Only part of this address is stored, so it cannot be allowed."
-msgstr ""
+msgstr "Κρατείται μόνο μέρος της διεύθυνσης, άρα δεν μπορεί να επιτραπεί."
 
 #. translators: %s: IP address
 #: includes/class-pncp-people.php:723
 #, php-format
 msgid "How long to allow %s"
-msgstr ""
+msgstr "Για πόσο να επιτραπεί η %s"
 
 #. translators: %s: IP address
 #: includes/class-pncp-people.php:730
 #, php-format
 msgid "Allow %s"
-msgstr ""
+msgstr "Να επιτραπεί η %s"
 
 #: includes/class-pncp-people.php:731
 msgid "Allow them"
-msgstr ""
+msgstr "Επίτρεψέ τον"
 
 #. translators: %s: plugin name, e.g. WP Rocket
 #: includes/class-pncp-plugin-bots.php:443
@@ -20539,7 +20539,7 @@ msgstr "Η IP βρίσκεται στις «Πάντα επιτρεπόμενε�
 
 #: includes/class-pncp-tester.php:963
 msgid "You allowed this IP for a time under “Did I block a person?”: no check applies to it until then."
-msgstr ""
+msgstr "Επιτρέψατε προσωρινά αυτή την IP στο «Μήπως έκοψα άνθρωπο;»: μέχρι τότε δεν της γίνεται κανένας έλεγχος."
 
 #: includes/class-pncp-tester.php:970
 msgid "Code on this site (a theme or plugin using the pncp_skip_guard filter) lets this request through."
@@ -21740,37 +21740,37 @@ msgstr "Το %s είναι συνδεδεμένο στο «Αποκλεισμό�
 #: includes/class-pncp-wizard.php:766
 #: includes/class-pncp-wizard.php:769
 msgid "Your log"
-msgstr ""
+msgstr "Η καταγραφή σας"
 
 #: includes/class-pncp-wizard.php:493
 msgid "They collect data for SEO tools, which competitors can buy, and bring no visitors. Block them? Not if you use one of these tools for your own site."
-msgstr ""
+msgstr "Μαζεύουν δεδομένα για εργαλεία SEO, που μπορούν να αγοράσουν και ανταγωνιστές, και δεν φέρνουν επισκέπτες. Να αποκλειστούν; Όχι αν χρησιμοποιείτε τέτοιο εργαλείο για το δικό σας site."
 
 #: includes/class-pncp-wizard.php:494
 msgid "They list the software your site runs and bring no visitors. Block them?"
-msgstr ""
+msgstr "Καταγράφουν το λογισμικό του site σας και δεν φέρνουν επισκέπτες. Να αποκλειστούν;"
 
 #: includes/class-pncp-wizard.php:495
 msgid "These are programs, not browsers. Block them? Not if an app or a service of yours reads the site this way."
-msgstr ""
+msgstr "Είναι προγράμματα, όχι browsers. Να αποκλειστούν; Όχι αν κάποια εφαρμογή ή υπηρεσία σας διαβάζει έτσι το site."
 
 #: includes/class-pncp-wizard.php:499
 msgid "They are AI crawlers, copying tools and other bots of the built-in list. Block them?"
-msgstr ""
+msgstr "Είναι AI crawlers, εργαλεία αντιγραφής και άλλα bots της έτοιμης λίστας. Να αποκλειστούν;"
 
 #. translators: %s: number of further bots
 #: includes/class-pncp-wizard.php:516
 #, php-format
 msgid "%s more"
-msgstr ""
+msgstr "%s ακόμη"
 
 #. translators: 1: number of requests, 2: number of days, 3: bots with their requests, e.g. "SemrushBot (180), MJ12bot (40)"
 #: includes/class-pncp-wizard.php:523
 #, php-format
 msgid "%1$s request in the last %2$s day: %3$s."
 msgid_plural "%1$s requests in the last %2$s days: %3$s."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%1$s αιτήματα την τελευταία ημέρα (%2$s): %3$s."
+msgstr[1] "%1$s αιτήματα τις τελευταίες %2$s ημέρες: %3$s."
 
 #. translators: %d: number of lines
 #: includes/class-pncp-wizard.php:585
@@ -21886,12 +21886,12 @@ msgstr "Σταματήσατε να επιτρέπετε το bot υπηρεσί
 #, php-format
 msgid "%s blocked address may belong to a real visitor."
 msgid_plural "%s blocked addresses may belong to real visitors."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%s αποκλεισμένη διεύθυνση ίσως ανήκει σε πραγματικό επισκέπτη."
+msgstr[1] "%s αποκλεισμένες διευθύνσεις ίσως ανήκουν σε πραγματικούς επισκέπτες."
 
 #: includes/class-pncp-wizard.php:769
 msgid "The block log holds only refused requests, so bots that were let through are not counted here. Turn on Traffic to see them too."
-msgstr ""
+msgstr "Η καταγραφή κρατά μόνο αιτήματα που απορρίφθηκαν, άρα όσα bots πέρασαν δεν μετριούνται εδώ. Ανοίξτε την Κίνηση για να φαίνονται κι αυτά."
 
 #. translators: %s: why it is not running, e.g. "the loader is not in wp-config.php"
 #: includes/class-pncp-wizard.php:776

@@ -256,7 +256,7 @@ t( 'panel: a single key is named in the singular', false !== strpos( $panel, 'ar
 t( 'panel: the "?" buttons are reachable by keyboard (no tabindex="-1", not disabled) and do not submit', 0 === preg_match( '#<button[^>]*pncp-key-hint[^>]*(tabindex="-1"|disabled)#', $panel ) && 0 === preg_match( '#<button(?![^>]*type="button")[^>]*pncp-key-hint#', $panel ) );
 t( 'panel: the "?" itself is hidden from screen readers (the aria-label is read)', false !== strpos( $panel, '<span aria-hidden="true">?</span></button>' ) );
 // The Now / Proposed cells.
-preg_match_all( '#<tr class="pncp-wizard-row[^"]*">.*?</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>#s', $panel, $cells );
+preg_match_all( '#<tr class="pncp-wizard-row[^"]*">.*?</td>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>#s', $panel, $cells );
 $cell_hits = keys_in( implode( ' | ', array_merge( $cells[1], $cells[2] ) ), $snake_keys );
 t( 'panel: the Now / Proposed cells: values in words, no key', count( $cells[1] ) === count( $proposals ) && ! $cell_hits, count( $cells[1] ) . ' ' . implode( ',', $cell_hits ) );
 $css = (string) file_get_contents( PNCP_DIR . 'assets/css/admin.css' );

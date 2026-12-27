@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-27T13:10:26+00:00\n"
+"POT-Creation-Date: 2026-12-27T13:19:22+00:00\n"
 "Project-Id-Version: ScrapeLock – Content & AI Bot Protection 3.18.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/scrapelock-wp\n"
 "X-Domain: scrapelock\n"
@@ -2095,7 +2095,7 @@ msgid "Exceptions"
 msgstr ""
 
 #: includes/class-pncp-admin.php:1051
-msgid "Comma-separated page or post IDs, e.g. 12, 45. The same as “No copy protection on this page” in the editor."
+msgid "Comma-separated page or post IDs, e.g. 12, 45. Also in the editor."
 msgstr ""
 
 #: includes/class-pncp-admin.php:1051
@@ -17487,7 +17487,7 @@ msgid "“Allow them” lifts the block and stops checking the address until the
 msgstr ""
 
 #: includes/class-pncp-people.php:589
-msgid "The network names of some addresses are being looked up in the background. Reload in a minute: a few may change group."
+msgid "Some network names are still being looked up. Reload in a minute: a few addresses may change group."
 msgstr ""
 
 #: includes/class-pncp-people.php:592
