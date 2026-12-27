@@ -112,6 +112,10 @@ function pncp_uninstall_site() {
 	}
 	wp_unschedule_hook( 'pncp_bunny_purge' );
 	wp_unschedule_hook( 'pncp_refresh_bunny_edges' ); // 3.13.0: Bunny's edge list, asked for by a new edge.
+	delete_option( 'pncp_allowed' ); // 3.18.0: the addresses allowed for a time, and the names of blocked ones.
+	delete_option( 'pncp_people_dns' );
+	wp_unschedule_hook( 'pncp_people_dns' );
+	wp_unschedule_hook( 'pncp_people_expire' );
 	delete_option( 'pncp_off' ); // 3.17.0: who turned protection off, and until when.
 	wp_unschedule_hook( 'pncp_off_tick' );
 	delete_option( 'pncp_trap_rotates' ); // 3.16.0: whether the trap's address may change.

@@ -1292,6 +1292,50 @@ final class PNCP_Options {
 	}
 
 	/**
+	 * 3.18.0: the option with the addresses allowed for a time ("Did I block a person?", PNCP_People): address or IPv6
+	 * network => array{until: int, at: int}. Autoloaded.
+	 */
+	const ALLOWED = 'pncp_allowed';
+
+	/**
+	 * 3.18.0: the addresses allowed for a time, as stored. Read from the autoloaded options, so that a site that
+	 * never allowed one makes no query for it.
+	 *
+	 * @return array<string, array{until: int, at: int}>
+	 */
+	public static function allowed_stored() {
+		$all = wp_load_alloptions();
+		$raw = isset( $all[ self::ALLOWED ] ) ? maybe_unserialize( $all[ self::ALLOWED ] ) : array();
+		$out = array();
+		foreach ( is_array( $raw ) ? $raw : array() as $range => $row ) {
+			if ( is_array( $row ) && isset( $row['until'] ) ) {
+				$out[ (string) $range ] = array(
+					'until' => (int) $row['until'],
+					'at'    => isset( $row['at'] ) ? (int) $row['at'] : 0,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 3.18.0: is the address allowed for a time, now? (An entry whose time is up counts for nothing, also before it is
+	 * deleted.)
+	 *
+	 * @param string $ip IP.
+	 * @return bool
+	 */
+	public static function allowed_for_now( $ip ) {
+		$now = time();
+		foreach ( self::allowed_stored() as $range => $row ) {
+			if ( $row['until'] > $now && PNCP_Ip::in_any( $ip, array( (string) $range ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * 3.14.3: an IPv6 network written as PNCP_Ip::limit_key() writes it (2001:db8:1:2::/64), which is how a
 	 * temporary block of an IPv6 address is stored and listed; '' for anything else.
 	 *

@@ -805,6 +805,10 @@ final class PNCP_Bots {
 		if ( PNCP_Ip::reliable() && PNCP_Ip::in_any( $ip, PNCP_Options::parse_list( $s['allow_ips'] ) ) ) {
 			return self::pass( 'allow_ip' );
 		}
+		// 3.18.0: allowed for a time under "Did I block a person?" (PNCP_People).
+		if ( PNCP_Ip::reliable() && PNCP_Options::allowed_for_now( $ip ) ) {
+			return self::pass( 'allow_time' );
+		}
 
 		/**
 		 * Filter to let a request skip all checks.
@@ -2522,11 +2526,13 @@ final class PNCP_Bots {
 	 * 3.4.3: reverse DNS that tells "no PTR record" apart from a failed lookup (gethostbyaddr() returns the IP
 	 * for both). Used only for the families with an official IP list, where "no PTR" is a verdict.
 	 *
-	 * @param string $ip IP.
+	 * @param string $ip    IP.
+	 * @param bool   $guard 3.18.0: under the circuit breaker. False only for the background lookups of PNCP_People: a slow
+	 *                      name server of a blocked address must not suspend the check of search engines.
 	 * @return string|null The hostname; null when DNS answered that there is no PTR record; '' when the lookup
 	 *                     failed (timeout, server error), which is no verdict.
 	 */
-	private static function reverse_dns( $ip ) {
+	public static function reverse_dns( $ip, $guard = true ) {
 		$packed = @inet_pton( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid IP = no lookup.
 		if ( false === $packed ) {
 			return '';
@@ -2539,14 +2545,10 @@ final class PNCP_Bots {
 		// dns_get_record() returns false on a failed lookup, and an empty array for NXDOMAIN / no data.
 		// 3.12.9: under the circuit breaker: a lookup slower than 1 s suspends DNS verification for 10 minutes (a
 		// failed lookup meanwhile: no verdict, retried later), so a stalled resolver cannot hold every PHP worker.
-		$records = PNCP_Breaker::guard(
-			'dns',
-			static function () use ( $name ) {
-				return function_exists( 'dns_get_record' ) ? @dns_get_record( $name, DNS_PTR ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
-			},
-			false,
-			'PTR lookup'
-		);
+		$lookup  = static function () use ( $name ) {
+			return function_exists( 'dns_get_record' ) ? @dns_get_record( $name, DNS_PTR ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
+		};
+		$records = $guard ? PNCP_Breaker::guard( 'dns', $lookup, false, 'PTR lookup' ) : $lookup();
 		if ( false === $records ) {
 			return '';
 		}
@@ -3535,7 +3537,7 @@ final class PNCP_Bots {
 		if ( '' === $ip || PNCP_Options::user_is_exempt( $s ) || PNCP_Ip::is_local( $ip ) || ! PNCP_Ip::reliable() || self::is_official_crawler_ip( $ip ) || PNCP_Server_Ips::is_request() ) {
 			return false;
 		}
-		if ( PNCP_Ip::in_any( $ip, PNCP_Options::parse_list( $s['allow_ips'] ) ) ) {
+		if ( PNCP_Ip::in_any( $ip, PNCP_Options::parse_list( $s['allow_ips'] ) ) || PNCP_Options::allowed_for_now( $ip ) ) {
 			return false;
 		}
 		$ua     = self::user_agent();

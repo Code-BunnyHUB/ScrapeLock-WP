@@ -91,6 +91,7 @@ if ( $pncp_backend ) {
 	PNCP_Breaker_Status::init(); // 3.12.9: the circuit breaker's notice, "Resume counting" and hourly tidy-up.
 	PNCP_Report::init(); // 3.14.0 report: the weekly or monthly report (email, Report tab), never on a visitor's request.
 	PNCP_Review::init(); // 3.14.0 review: the review request on ScrapeLock's page (admin only), hourly tracking.
+	PNCP_People::init(); // 3.18.0: "Did I block a person?" (Log tab), its background lookups.
 	PNCP_Hub::init(); // 3.14.0 hub: ScrapeLock Sites (its page, its 15-minute refresh, wp scrapelock hub).
 	PNCP_Compat_Wordfence::init(); // 3.14.0 wordfence: the "Wordfence detected" card, its Site Health test, the sign-in limits handed over.
 } else {
@@ -114,7 +115,7 @@ add_action( 'rest_api_init', array( 'PNCP_Hub', 'rest' ) );
 add_filter(
 	'pncp_lockdown_protected_options',
 	static function ( $names ) {
-		return array_merge( (array) $names, array( 'pncp_hub_site', 'pncp_hub_sites', 'pncp_paycrawl', 'pncp_paycrawl_tokens', 'pncp_webbotauth', 'pncp_alerts', 'pncp_alerts_secrets', 'pncp_dc_asn_settings', 'pncp_report', 'pncp_copyfind', 'pncp_copyfind_key', 'pncp_wordfence', 'pncp_bunny_shield' ) );
+		return array_merge( (array) $names, array( 'pncp_hub_site', 'pncp_hub_sites', 'pncp_paycrawl', 'pncp_paycrawl_tokens', 'pncp_webbotauth', 'pncp_alerts', 'pncp_alerts_secrets', 'pncp_dc_asn_settings', 'pncp_report', 'pncp_copyfind', 'pncp_copyfind_key', 'pncp_wordfence', 'pncp_bunny_shield', 'pncp_allowed' ) ); // 3.18.0: pncp_allowed.
 	}
 );
 if ( function_exists( 'wp_register_ability' ) ) {
@@ -285,6 +286,8 @@ function pncp_deactivate_site() {
 	wp_unschedule_hook( 'pncp_copyfind_scan' ); // 3.14.0 copyfind: the weekly search.
 	wp_unschedule_hook( PNCP_Asn::CRON ); // 3.14.0 asn: the weekly download of the providers' networks.
 	// 3.14.0 review fix: the alerts' events here too: PNCP_Alerts::on_deactivate() returns early while locked.
+	wp_unschedule_hook( 'pncp_people_dns' ); // 3.18.0: "Did I block a person?".
+	wp_unschedule_hook( 'pncp_people_expire' );
 	wp_unschedule_hook( 'pncp_off_tick' ); // 3.17.0: the reminder and the end of "off for 1 hour".
 	wp_unschedule_hook( 'pncp_alerts_tick' );
 	wp_unschedule_hook( 'pncp_alerts_send' );
