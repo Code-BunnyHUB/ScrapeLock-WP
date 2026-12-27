@@ -278,6 +278,9 @@ $lapi    = array( 'new' => $new( array( '45.10.0.1', '45.10.0.2' ) ), 'deleted' 
 $startup = array();
 $http['127.0.0.1'] = static function ( $url ) use ( &$lapi, &$startup ) {
 	parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
+	if ( ! isset( $q['startup'] ) ) {
+		return answer( 200, array() ); // The site is on 127.0.0.1 too: WordPress starting its own WP-Cron, not CrowdSec.
+	}
 	$startup[] = $q['startup'];
 	return is_wp_error( $lapi ) ? $lapi : answer( 200, $lapi );
 };
