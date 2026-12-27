@@ -460,7 +460,9 @@
 				return;
 			}
 			var key = letterOf( e );
-			if ( keys.indexOf( key ) === -1 || isAllowed( targetOf( e ) ) ) {
+			// Not isAllowed(): a phone link that has the focus must not open Ctrl+U or Ctrl+S.
+			var at = elementOf( targetOf( e ) );
+			if ( keys.indexOf( key ) === -1 || isField( at ) || ( at && at.closest && at.closest( '.pncp-allow' ) ) ) {
 				return;
 			}
 			// Copying text from .pncp-allow (phone, coupon) with the keyboard.

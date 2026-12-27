@@ -35,6 +35,7 @@ const one = async ( who, type ) => {
 	put( 'drag the image', who, await drag( '#pic' ) ); put( 'drag selected text', who, await drag( '#needle' ) );
 	const key = ( k ) => page.evaluate( ( k ) => { const e = new KeyboardEvent( 'keydown', { key: k, code: 'Key' + k.toUpperCase(), ctrlKey: true, bubbles: true, cancelable: true } ); document.body.dispatchEvent( e ); return ! e.defaultPrevented; }, k );
 	put( 'Ctrl+P', who, await key( 'p' ) ); put( 'Ctrl+S', who, await key( 's' ) ); put( 'Ctrl+U', who, await key( 'u' ) );
+	put( 'Ctrl+U with the focus on a phone link', who, await page.evaluate( () => { const a = document.querySelector( '#tel' ), e = new KeyboardEvent( 'keydown', { key: 'u', code: 'KeyU', ctrlKey: true, bubbles: true, cancelable: true } ); a.focus(); a.dispatchEvent( e ); a.blur(); return ! e.defaultPrevented; } ) );
 	await page.emulateMedia( { media: 'print' } ); put( 'print or PDF from the menu', who, await p.isVisible() ); await page.emulateMedia( { media: 'screen' } );
 	for ( const [ l, s, want ] of [ [ 'phone', '#tel', '210' ], [ 'email', '#mail', 'info@' ], [ 'postal address', '#addr', 'Ermou' ], [ 'own selector (.contact)', '#own', 'GR12' ] ] ) {
 		await wipe(); await page.locator( s ).scrollIntoViewIfNeeded(); const got = await page.evaluate( ( q ) => { getSelection().selectAllChildren( document.querySelector( q ) ); return getSelection().toString(); }, s ); await page.keyboard.press( 'Control+c' );
