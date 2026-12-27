@@ -220,6 +220,11 @@ $make = static function ( $n, $extra = array() ) use ( &$posts ) {
 register_post_type( 'pncp_t_copy', array( 'public' => true ) );
 $type   = array( 'post_type' => 'pncp_t_copy' );
 $cf     = array_merge( PNCP_Copyfind::defaults(), array( 'post_types' => array( 'pncp_t_copy' ), 'auto' => 1, 'cx' => 'cx', 'per_run' => 1 ) );
+// 3.14.4: η υπηρεσία της Google τελείωσε την 1/1/2027· τα τεστ ρωτούν μια συμβατή, για να περνούν και μετά.
+$other = static function () {
+	return 'https://search.example/v1';
+};
+add_filter( 'pncp_copyfind_api_endpoint', $other );
 delete_option( 'pncp_copyfind_state' );
 delete_option( 'pncp_copyfind_findings' );
 PNCP_Copyfind::set_api_key( 'test-key' );
@@ -256,6 +261,18 @@ foreach ( PNCP_Copyfind::findings() as $row ) {
 	$bad += wp_check_invalid_utf8( $row['title'] ) === $row['title'] && mb_strlen( $row['title'] ) <= 300 && mb_strlen( $row['title'] ) > 200 ? 0 : 1;
 }
 t( 'copies: a long Greek title is cut between letters', PNCP_Copyfind::findings() && 0 === $bad );
+// 3.14.4: μετά το τέλος της υπηρεσίας της Google δεν στέλνεται τίποτα, ούτε από το WP-CLI.
+$end = strtotime( '2027-01-02 00:00:00 UTC' );
+t( 'copies: a compatible service keeps working after the end of Google\'s', PNCP_Copyfind::auto_ready( null, $end ) );
+remove_filter( 'pncp_copyfind_api_endpoint', $other );
+t( 'copies: Google is asked until its end', PNCP_Copyfind::auto_ready( null, $end - 1 ) );
+delete_option( 'pncp_copyfind_state' );
+$asked = array();
+$r     = PNCP_Copyfind::scan( true, $end );
+t( 'copies: after the end nothing is sent to Google and the reason is told', ! $asked && 0 === $r['queries'] && false !== strpos( $r['message'], '2027' ) && ! PNCP_Copyfind::auto_ready( null, $end ), wp_json_encode( $r ) );
+$all = PNCP_Copyfind::settings();
+t( 'copies: the stored choices and the key stay', 1 === (int) $all['auto'] && 'cx' === $all['cx'] && '' !== PNCP_Copyfind::api_key() );
+add_filter( 'pncp_copyfind_api_endpoint', $other );
 $http = null;
 
 // Παλιό αποτύπωμα (έκδοση 1) που έχασε μια φράση: υπολογίζεται ξανά.
@@ -473,7 +490,8 @@ if ( $cli ) {
 	$wp( 'plugin deactivate scrapelock' );
 	t( 'deactivation removes both events', ! $has( PNCP_Copyfind::CRON ) && ! $has( PNCP_Hub::CRON ) );
 	$wp( 'plugin activate scrapelock' );
-	t( 'activation: the weekly copy search is back', $has( PNCP_Copyfind::CRON ) );
+	remove_filter( 'pncp_copyfind_api_endpoint', $other ); // Το WP-CLI ρωτά τη Google: μετά το τέλος της δεν προγραμματίζεται τίποτα.
+	t( 'activation: the weekly copy search is back (until the end of Google\'s service)', PNCP_Copyfind::api_ended() !== $has( PNCP_Copyfind::CRON ) );
 	t( 'activation: the refresh of ScrapeLock Sites is back, every 15 minutes', $has( PNCP_Hub::CRON ) && PNCP_Hub::INTERVAL === wp_get_schedule( PNCP_Hub::CRON ) );
 	$cf['auto'] = 0;
 	PNCP_Copyfind::save_settings( $cf );
