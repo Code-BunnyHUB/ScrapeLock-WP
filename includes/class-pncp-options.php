@@ -642,6 +642,24 @@ final class PNCP_Options {
 	}
 
 	/**
+	 * 3.14.4: reads the options that most requests ask for one by one in a single query. Several of them usually do
+	 * not exist (no verification file, a site that was never locked): without a persistent object cache each of those
+	 * is a query of its own on every request. With one, or with APCu (PNCP_Defer::pre_option()), nothing is needed.
+	 * What WordPress has already loaded is left out by WordPress itself.
+	 */
+	public static function prime() {
+		if ( ! function_exists( 'wp_prime_option_caches' ) || '' !== PNCP_Defer::store() ) { // WordPress 6.4+.
+			return;
+		}
+		$names = array( 'pncp_verify_files', 'pncp_ip_lists_cloudflare', 'pncp_ip_lists_bunny', 'pncp_dc_groups', '_transient_pncp_server_outbound', '_transient_timeout_pncp_server_outbound' );
+		if ( ! is_multisite() ) { // On a network Lockdown's state is a network option.
+			$names[] = 'pncp_lockdown';
+			$names[] = 'pncp_lockdown_snap';
+		}
+		wp_prime_option_caches( $names );
+	}
+
+	/**
 	 * Defaults.
 	 *
 	 * @return array<string, mixed>
