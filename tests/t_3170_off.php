@@ -241,6 +241,7 @@ if ( 0 === http( '/' )[0] ) {
 	exit( 1 );
 }
 clean_lock();
+delete_option( 'pncp_server_ips' ); // Άλλες δοκιμές αφήνουν εκεί τη διεύθυνση του «bot».
 $keep = get_option( PNCP_OPTION );
 $old  = get_user_by( 'login', 'maria' );
 $old && wp_delete_user( $old->ID );
