@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-26T23:49:40+00:00\n"
-"Project-Id-Version: ScrapeLock – Content & AI Bot Protection 3.14.3\n"
+"POT-Creation-Date: 2026-12-27T00:55:15+00:00\n"
+"Project-Id-Version: ScrapeLock – Content & AI Bot Protection 3.14.4\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/scrapelock-wp\n"
 "X-Domain: scrapelock\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -29,83 +29,83 @@ msgstr ""
 msgid "CodeBunny"
 msgstr ""
 
-#: includes/class-pncp-abilities.php:45
+#: includes/class-pncp-abilities.php:34
 msgid "Content and bot protection: blocked requests, temporary IP blocks and Emergency Mode."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:56
+#: includes/class-pncp-abilities.php:45
 msgid "IPv4 or IPv6 address. An IPv6 address counts as its /64 network."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:63
+#: includes/class-pncp-abilities.php:52
 msgid "ScrapeLock summary"
 msgstr ""
 
-#: includes/class-pncp-abilities.php:64
+#: includes/class-pncp-abilities.php:53
 msgid "Whether protection, Emergency Mode and Lockdown are on, how many IPs are blocked now, and the blocked requests of a period per reason, with the IPs blocked most often."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:72
+#: includes/class-pncp-abilities.php:61
 msgid "Period in hours (1 to 168). Longer periods are counted as 168 hours (7 days)."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:86
+#: includes/class-pncp-abilities.php:75
 msgid "Unix time when Emergency Mode ends, 0 = off."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:94
+#: includes/class-pncp-abilities.php:83
 msgid "Monitor only: requests are logged as “would block” and let through; blocked_requests then counts those."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:124
+#: includes/class-pncp-abilities.php:113
 msgid "Block an IP temporarily"
 msgstr ""
 
-#: includes/class-pncp-abilities.php:125
+#: includes/class-pncp-abilities.php:114
 msgid "Blocks an IP (IPv6: its /64) for a number of minutes, like the automatic temporary block. Google and Bing addresses are never blocked."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:133
+#: includes/class-pncp-abilities.php:122
 msgid "Minutes (1 to 43200, i.e. 30 days)."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:158
+#: includes/class-pncp-abilities.php:147
 msgid "Lift a temporary IP block"
 msgstr ""
 
-#: includes/class-pncp-abilities.php:159
+#: includes/class-pncp-abilities.php:148
 msgid "Lifts the temporary block on an IP (IPv6: its /64). The always-blocked list in the settings is not changed."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:185
+#: includes/class-pncp-abilities.php:174
 msgid "Start or stop Emergency Mode"
 msgstr ""
 
-#: includes/class-pncp-abilities.php:186
+#: includes/class-pncp-abilities.php:175
 msgid "Emergency Mode applies stricter limits and checks for a few hours, e.g. during a scraping attack: real visitors and services can notice it (excerpts instead of full text in lists, stricter limits for data centers). At most 24 hours from here; 0 hours stops it."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:193
+#: includes/class-pncp-abilities.php:182
 msgid "Hours (1 to 24), or 0 to stop."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:233
+#: includes/class-pncp-abilities.php:222
 msgid "The address or IPv6 network the block applies to."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:301
-#: includes/class-pncp-abilities.php:330
+#: includes/class-pncp-abilities.php:290
+#: includes/class-pncp-abilities.php:319
 #: includes/class-pncp-cli.php:238
-#: includes/class-pncp-options.php:1325
+#: includes/class-pncp-options.php:1343
 msgid "Not a valid IP address."
 msgstr ""
 
-#: includes/class-pncp-abilities.php:304
+#: includes/class-pncp-abilities.php:293
 msgid "Minutes must be between 1 and 43200."
 msgstr ""
 
 #. translators: %d: hours
-#: includes/class-pncp-abilities.php:353
+#: includes/class-pncp-abilities.php:342
 #, php-format
 msgid "Hours must be between 0 and %d."
 msgstr ""
@@ -151,7 +151,7 @@ msgid "Stricter page limit for visitors who have not shown they are people"
 msgstr ""
 
 #: includes/class-pncp-admin-fields.php:83
-#: includes/class-pncp-options.php:2636
+#: includes/class-pncp-options.php:2654
 msgid "Countries with a stricter page limit"
 msgstr ""
 
@@ -360,7 +360,7 @@ msgid "Done"
 msgstr ""
 
 #: includes/class-pncp-admin-tabs.php:94
-#: includes/class-pncp-lockdown.php:5239
+#: includes/class-pncp-lockdown.php:5226
 msgid "Content"
 msgstr ""
 
@@ -369,7 +369,7 @@ msgid "Bots & limits"
 msgstr ""
 
 #: includes/class-pncp-admin-tabs.php:102
-#: includes/class-pncp-attacks.php:1929
+#: includes/class-pncp-attacks.php:1462
 #: includes/class-pncp-bunny.php:5589
 #: includes/class-pncp-compat-wordfence.php:1026
 #: includes/class-pncp-hardening.php:2819
@@ -378,8 +378,8 @@ msgstr ""
 #: includes/class-pncp-rules-state.php:636
 #: includes/class-pncp-site-files.php:615
 #: includes/class-pncp-stealth.php:3334
-#: includes/class-pncp-traffic-alerts.php:1128
-#: includes/class-pncp-traffic-alerts.php:1145
+#: includes/class-pncp-traffic-alerts.php:1123
+#: includes/class-pncp-traffic-alerts.php:1140
 msgid "Security"
 msgstr ""
 
@@ -388,15 +388,14 @@ msgid "Records"
 msgstr ""
 
 #. translators: 1: the tab name from the address, 2: name of the tab shown instead
-#: includes/class-pncp-admin-tabs.php:236
+#: includes/class-pncp-admin-tabs.php:220
 #, php-format
 msgid "Unknown tab “%1$s”: showing %2$s"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:201
 #: includes/class-pncp-admin.php:1388
-#: includes/class-pncp-attack-report.php:162
-#: includes/class-pncp-attacks.php:1556
+#: includes/class-pncp-attack-report.php:157
 msgid "24 hours"
 msgstr ""
 
@@ -404,8 +403,7 @@ msgstr ""
 #: includes/class-pncp-admin.php:2343
 #: includes/class-pncp-admin.php:3308
 #: includes/class-pncp-admin.php:3350
-#: includes/class-pncp-attack-report.php:163
-#: includes/class-pncp-attacks.php:1557
+#: includes/class-pncp-attack-report.php:158
 msgid "7 days"
 msgstr ""
 
@@ -413,16 +411,14 @@ msgstr ""
 #: includes/class-pncp-admin.php:2344
 #: includes/class-pncp-admin.php:3309
 #: includes/class-pncp-admin.php:3351
-#: includes/class-pncp-attack-report.php:164
-#: includes/class-pncp-attacks.php:1558
+#: includes/class-pncp-attack-report.php:159
 #: includes/class-pncp-hardening.php:2559
 msgid "30 days"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:204
 #: includes/class-pncp-admin.php:3352
-#: includes/class-pncp-attack-report.php:165
-#: includes/class-pncp-attacks.php:1559
+#: includes/class-pncp-attack-report.php:160
 msgid "90 days"
 msgstr ""
 
@@ -433,7 +429,7 @@ msgstr ""
 #. translators: %s: time span, e.g. "5 mins"
 #. translators: %s: time difference, e.g. "5 mins"
 #: includes/class-pncp-admin-traffic.php:366
-#: includes/class-pncp-attack-report.php:1691
+#: includes/class-pncp-attack-report.php:1686
 #: includes/class-pncp-hub-admin.php:300
 #, php-format
 msgid "%s ago"
@@ -441,26 +437,26 @@ msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:416
 #: includes/class-pncp-admin-traffic.php:1533
-#: includes/class-pncp-traffic-alerts.php:830
-#: includes/class-pncp-traffic-alerts.php:983
+#: includes/class-pncp-traffic-alerts.php:825
+#: includes/class-pncp-traffic-alerts.php:978
 msgid "(no User-Agent)"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:454
 #: includes/class-pncp-admin.php:1757
-#: includes/class-pncp-traffic-alerts.php:697
+#: includes/class-pncp-traffic-alerts.php:692
 msgid "Bunny CDN logs"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:455
-#: includes/class-pncp-traffic-alerts.php:698
+#: includes/class-pncp-traffic-alerts.php:693
 msgid "Web server access log"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:456
 #: includes/class-pncp-hardening.php:500
-#: includes/class-pncp-lockdown.php:5227
-#: includes/class-pncp-traffic-alerts.php:699
+#: includes/class-pncp-lockdown.php:5214
+#: includes/class-pncp-traffic-alerts.php:694
 msgid "WordPress"
 msgstr ""
 
@@ -537,7 +533,7 @@ msgstr ""
 #: includes/class-pncp-admin-traffic.php:2219
 #: includes/class-pncp-admin.php:3117
 #: includes/class-pncp-admin.php:3381
-#: includes/class-pncp-attack-report.php:1802
+#: includes/class-pncp-attack-report.php:1797
 #: includes/class-pncp-bunny.php:4950
 #: includes/class-pncp-bunny.php:5448
 #: includes/class-pncp-report-html.php:361
@@ -562,7 +558,7 @@ msgid "Filters"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:712
-#: includes/class-pncp-attack-report.php:1106
+#: includes/class-pncp-attack-report.php:1101
 #: includes/class-pncp-report-admin.php:105
 msgid "Period"
 msgstr ""
@@ -653,7 +649,7 @@ msgstr ""
 #: includes/class-pncp-admin-traffic.php:1532
 #: includes/class-pncp-admin-traffic.php:2237
 #: includes/class-pncp-admin.php:3119
-#: includes/class-pncp-attack-report.php:1802
+#: includes/class-pncp-attack-report.php:1797
 #: includes/class-pncp-cli.php:575
 #: includes/class-pncp-tester-view.php:67
 #: includes/class-pncp-tester.php:713
@@ -673,14 +669,13 @@ msgstr ""
 #: includes/class-pncp-admin.php:3068
 #: includes/class-pncp-admin.php:3115
 #: includes/class-pncp-admin.php:3549
-#: includes/class-pncp-attack-report.php:1647
-#: includes/class-pncp-attack-report.php:1738
-#: includes/class-pncp-attacks.php:1745
+#: includes/class-pncp-attack-report.php:1642
+#: includes/class-pncp-attack-report.php:1733
 #: includes/class-pncp-bunny.php:5003
 #: includes/class-pncp-cli.php:574
 #: includes/class-pncp-lockdown-activity.php:231
-#: includes/class-pncp-lockdown.php:3337
-#: includes/class-pncp-lockdown.php:5642
+#: includes/class-pncp-lockdown.php:3324
+#: includes/class-pncp-lockdown.php:5629
 #: includes/class-pncp-login.php:1716
 #: includes/class-pncp-tester.php:712
 msgid "IP"
@@ -689,8 +684,8 @@ msgstr ""
 #: includes/class-pncp-admin-traffic.php:760
 #: includes/class-pncp-admin-traffic.php:2087
 #: includes/class-pncp-admin-traffic.php:2125
-#: includes/class-pncp-attack-report.php:1648
-#: includes/class-pncp-attack-report.php:1739
+#: includes/class-pncp-attack-report.php:1643
+#: includes/class-pncp-attack-report.php:1734
 msgid "Country"
 msgstr ""
 
@@ -842,7 +837,7 @@ msgid "no data yet"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:966
-#: includes/class-pncp-lockdown.php:6027
+#: includes/class-pncp-lockdown.php:6014
 #: includes/class-pncp-status-state.php:258
 #: includes/class-pncp-webbotauth-cli.php:99
 msgid "on"
@@ -850,7 +845,7 @@ msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:966
 #: includes/class-pncp-compat-wordfence.php:856
-#: includes/class-pncp-lockdown.php:6027
+#: includes/class-pncp-lockdown.php:6014
 #: includes/class-pncp-status-state.php:264
 #: includes/class-pncp-webbotauth-cli.php:99
 msgid "off"
@@ -926,7 +921,7 @@ msgstr ""
 #: includes/class-pncp-admin.php:1250
 #: includes/class-pncp-admin.php:1285
 #: includes/class-pncp-bunny.php:4857
-#: includes/class-pncp-lockdown.php:5349
+#: includes/class-pncp-lockdown.php:5336
 msgid "Cancel"
 msgstr ""
 
@@ -1054,17 +1049,17 @@ msgid "4xx and 5xx"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:1377
-#: includes/class-pncp-attack-report.php:1308
+#: includes/class-pncp-attack-report.php:1303
 msgid "Show the numbers"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:1378
-#: includes/class-pncp-attack-report.php:1310
+#: includes/class-pncp-attack-report.php:1305
 msgid "Hour"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:1378
-#: includes/class-pncp-attack-report.php:1310
+#: includes/class-pncp-attack-report.php:1305
 #: includes/class-pncp-report-html.php:233
 #: includes/class-pncp-trace.php:200
 msgid "Day"
@@ -1079,7 +1074,6 @@ msgid "Families"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:1422
-#: includes/class-pncp-attacks.php:1590
 #: includes/class-pncp-copyfind-admin.php:322
 msgid "All"
 msgstr ""
@@ -1090,14 +1084,12 @@ msgstr ""
 #: includes/class-pncp-admin-traffic.php:2004
 #: includes/class-pncp-admin-traffic.php:2125
 #: includes/class-pncp-admin.php:3382
-#: includes/class-pncp-attack-report.php:1380
-#: includes/class-pncp-attack-report.php:1456
-#: includes/class-pncp-attack-report.php:1599
-#: includes/class-pncp-attack-report.php:1633
-#: includes/class-pncp-attack-report.php:1802
-#: includes/class-pncp-attack-report.php:1877
-#: includes/class-pncp-attacks.php:1711
-#: includes/class-pncp-attacks.php:1822
+#: includes/class-pncp-attack-report.php:1375
+#: includes/class-pncp-attack-report.php:1451
+#: includes/class-pncp-attack-report.php:1594
+#: includes/class-pncp-attack-report.php:1628
+#: includes/class-pncp-attack-report.php:1797
+#: includes/class-pncp-attack-report.php:1872
 #: includes/class-pncp-bunny.php:5448
 #: includes/class-pncp-login.php:1755
 msgid "IPs"
@@ -1109,9 +1101,8 @@ msgstr ""
 #: includes/class-pncp-admin-traffic.php:1874
 #: includes/class-pncp-admin-traffic.php:2091
 #: includes/class-pncp-admin.php:3553
-#: includes/class-pncp-attack-report.php:1653
-#: includes/class-pncp-attack-report.php:1745
-#: includes/class-pncp-attacks.php:1748
+#: includes/class-pncp-attack-report.php:1648
+#: includes/class-pncp-attack-report.php:1740
 #: includes/class-pncp-hub-admin.php:473
 msgid "Last seen"
 msgstr ""
@@ -1333,7 +1324,7 @@ msgstr ""
 #: includes/class-pncp-admin.php:2917
 #: includes/class-pncp-copyfind-admin.php:333
 #: includes/class-pncp-hardening.php:2739
-#: includes/class-pncp-lockdown.php:5100
+#: includes/class-pncp-lockdown.php:5087
 #: includes/class-pncp-stealth-status.php:788
 #: includes/class-pncp-tester-view.php:114
 msgid "Copy"
@@ -1417,10 +1408,9 @@ msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:1865
 #: includes/class-pncp-admin-traffic.php:2237
-#: includes/class-pncp-attack-report.php:1453
-#: includes/class-pncp-attack-report.php:1622
-#: includes/class-pncp-attack-report.php:1865
-#: includes/class-pncp-attacks.php:1708
+#: includes/class-pncp-attack-report.php:1448
+#: includes/class-pncp-attack-report.php:1617
+#: includes/class-pncp-attack-report.php:1860
 #: includes/class-pncp-cli.php:576
 #: includes/class-pncp-tester.php:714
 #: includes/class-pncp-verify-files.php:671
@@ -1506,14 +1496,14 @@ msgid "Create redirect in Rank Math"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:2056
-#: includes/class-pncp-attack-report.php:1532
+#: includes/class-pncp-attack-report.php:1527
 msgid "Blocked now"
 msgstr ""
 
 #: includes/class-pncp-admin-traffic.php:2059
 #: includes/class-pncp-admin.php:1438
 #: includes/class-pncp-admin.php:1538
-#: includes/class-pncp-attack-report.php:1514
+#: includes/class-pncp-attack-report.php:1509
 #: includes/class-pncp-tester.php:814
 msgid "Always blocked"
 msgstr ""
@@ -1521,7 +1511,7 @@ msgstr ""
 #: includes/class-pncp-admin-traffic.php:2062
 #: includes/class-pncp-admin.php:1437
 #: includes/class-pncp-admin.php:1531
-#: includes/class-pncp-attack-report.php:1522
+#: includes/class-pncp-attack-report.php:1517
 #: includes/class-pncp-tester.php:813
 msgid "Always allowed"
 msgstr ""
@@ -1559,7 +1549,7 @@ msgstr ""
 
 #. translators: %s: IP address
 #: includes/class-pncp-admin-traffic.php:2196
-#: includes/class-pncp-attack-report.php:951
+#: includes/class-pncp-attack-report.php:946
 #, php-format
 msgid "Add %s to “Always-blocked IPs”? Every request from it will be refused until you remove it."
 msgstr ""
@@ -1632,7 +1622,7 @@ msgstr ""
 
 #: includes/class-pncp-admin.php:142
 #: includes/class-pncp-copyfind-admin.php:502
-#: includes/class-pncp-lockdown.php:5235
+#: includes/class-pncp-lockdown.php:5222
 #: includes/class-pncp-status.php:557
 #: includes/class-pncp-status.php:633
 msgid "Settings"
@@ -1674,13 +1664,13 @@ msgid "Log"
 msgstr ""
 
 #: includes/class-pncp-admin.php:160
-#: includes/class-pncp-attack-report.php:1310
-#: includes/class-pncp-attack-report.php:1379
-#: includes/class-pncp-attack-report.php:1455
-#: includes/class-pncp-attack-report.php:1622
-#: includes/class-pncp-attack-report.php:1743
-#: includes/class-pncp-attack-report.php:1865
-#: includes/class-pncp-attack-report.php:1877
+#: includes/class-pncp-attack-report.php:1305
+#: includes/class-pncp-attack-report.php:1374
+#: includes/class-pncp-attack-report.php:1450
+#: includes/class-pncp-attack-report.php:1617
+#: includes/class-pncp-attack-report.php:1738
+#: includes/class-pncp-attack-report.php:1860
+#: includes/class-pncp-attack-report.php:1872
 #: includes/class-pncp-report-html.php:382
 #: includes/class-pncp-report-html.php:392
 #: includes/class-pncp-report-html.php:402
@@ -1708,7 +1698,7 @@ msgstr ""
 #: includes/class-pncp-health.php:1998
 #: includes/class-pncp-hub-admin.php:473
 #: includes/class-pncp-integrity.php:2127
-#: includes/class-pncp-lockdown.php:4376
+#: includes/class-pncp-lockdown.php:4363
 #: includes/class-pncp-status.php:603
 msgid "Lockdown"
 msgstr ""
@@ -1909,7 +1899,7 @@ msgstr ""
 #: includes/class-pncp-admin.php:864
 #: includes/class-pncp-admin.php:1434
 #: includes/class-pncp-admin.php:1459
-#: includes/class-pncp-attack-report.php:1101
+#: includes/class-pncp-attack-report.php:1096
 #: includes/class-pncp-cli.php:586
 #: includes/class-pncp-hub-admin.php:359
 msgid "Monitor only"
@@ -2012,7 +2002,7 @@ msgid "Protection is active"
 msgstr ""
 
 #: includes/class-pncp-admin.php:985
-#: includes/class-pncp-lockdown.php:5243
+#: includes/class-pncp-lockdown.php:5230
 msgid "Where it applies"
 msgstr ""
 
@@ -2534,8 +2524,8 @@ msgid "Duration:"
 msgstr ""
 
 #: includes/class-pncp-admin.php:1386
-#: includes/class-pncp-lockdown.php:4590
-#: includes/class-pncp-lockdown.php:5428
+#: includes/class-pncp-lockdown.php:4577
+#: includes/class-pncp-lockdown.php:5415
 msgid "1 hour"
 msgstr ""
 
@@ -2593,7 +2583,7 @@ msgstr ""
 
 #: includes/class-pncp-admin.php:1443
 #: includes/class-pncp-admin.php:1612
-#: includes/class-pncp-attack-report.php:1741
+#: includes/class-pncp-attack-report.php:1736
 #: includes/class-pncp-tester.php:910
 msgid "Reputation"
 msgstr ""
@@ -3975,7 +3965,7 @@ msgid "Many themes print the whole text of every article on the home page, in ca
 msgstr ""
 
 #: includes/class-pncp-admin.php:2211
-#: includes/class-pncp-attack-report.php:1652
+#: includes/class-pncp-attack-report.php:1647
 msgid "XML-RPC"
 msgstr ""
 
@@ -4333,7 +4323,7 @@ msgid "Remove watermark"
 msgstr ""
 
 #: includes/class-pncp-admin.php:2495
-#: includes/class-pncp-attack-report.php:522
+#: includes/class-pncp-attack-report.php:517
 #: includes/class-pncp-attacks.php:1393
 #: includes/class-pncp-breaker-status.php:346
 #: includes/class-pncp-compat-wordfence.php:796
@@ -4359,7 +4349,7 @@ msgid "Password guessing on wp-login.php, XML-RPC and the REST API; the sign-in 
 msgstr ""
 
 #: includes/class-pncp-admin.php:2562
-#: includes/class-pncp-attack-report.php:1649
+#: includes/class-pncp-attack-report.php:1644
 #: includes/class-pncp-login.php:1754
 msgid "Failed sign-ins"
 msgstr ""
@@ -4522,7 +4512,6 @@ msgid "Delete the whole attack record? This cannot be undone."
 msgstr ""
 
 #: includes/class-pncp-admin.php:2633
-#: includes/class-pncp-attacks.php:1875
 msgid "Delete the attack record"
 msgstr ""
 
@@ -4893,13 +4882,12 @@ msgstr ""
 
 #: includes/class-pncp-admin.php:3062
 #: includes/class-pncp-admin.php:3539
-#: includes/class-pncp-attack-report.php:1619
+#: includes/class-pncp-attack-report.php:1614
 msgid "None."
 msgstr ""
 
 #: includes/class-pncp-admin.php:3069
 #: includes/class-pncp-admin.php:3116
-#: includes/class-pncp-attacks.php:1794
 msgid "Reason"
 msgstr ""
 
@@ -5512,10 +5500,6 @@ msgstr ""
 
 #: includes/class-pncp-alerts-admin.php:108
 #: includes/class-pncp-alerts-admin.php:109
-#: includes/class-pncp-attacks.php:1674
-#: includes/class-pncp-attacks.php:1710
-#: includes/class-pncp-attacks.php:1746
-#: includes/class-pncp-attacks.php:1821
 msgid "Events"
 msgstr ""
 
@@ -5904,7 +5888,6 @@ msgstr ""
 
 #. translators: %s: number
 #: includes/class-pncp-alerts.php:974
-#: includes/class-pncp-attacks.php:1906
 #, php-format
 msgid "Failed sign-ins: %s"
 msgstr ""
@@ -5935,7 +5918,7 @@ msgstr ""
 #: includes/class-pncp-alerts.php:1314
 #: includes/class-pncp-integrity.php:986
 #: includes/class-pncp-integrity.php:1455
-#: includes/class-pncp-lockdown.php:4864
+#: includes/class-pncp-lockdown.php:4851
 #, php-format
 msgid "… and %d more."
 msgid_plural "… and %d more."
@@ -6197,51 +6180,51 @@ msgstr ""
 msgid "The file is not the expected ZIP file."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:686
+#: includes/class-pncp-attack-report.php:681
 msgid "Monitor only is on: requests from it are logged as “Would block” and still let through."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:689
+#: includes/class-pncp-attack-report.php:684
 msgid "The site is locked with Lockdown: unlock it to change “Always-blocked IPs”."
 msgstr ""
 
 #. translators: %s: IP address
-#: includes/class-pncp-attack-report.php:694
+#: includes/class-pncp-attack-report.php:689
 #, php-format
 msgid "%s was added to “Always-blocked IPs”."
 msgstr ""
 
 #. translators: %s: IP address
-#: includes/class-pncp-attack-report.php:696
+#: includes/class-pncp-attack-report.php:691
 #, php-format
 msgid "%s is already in “Always-blocked IPs”."
 msgstr ""
 
 #. translators: %s: IP address
-#: includes/class-pncp-attack-report.php:698
+#: includes/class-pncp-attack-report.php:693
 #, php-format
 msgid "“Always-blocked IPs” is full (200 lines): %s was not added. Remove old lines on the Bots and limits tab, or use a range."
 msgstr ""
 
 #. translators: %s: IP address
-#: includes/class-pncp-attack-report.php:700
+#: includes/class-pncp-attack-report.php:695
 #, php-format
 msgid "%s cannot be blocked."
 msgstr ""
 
 #. translators: %s: IP address
-#: includes/class-pncp-attack-report.php:709
+#: includes/class-pncp-attack-report.php:704
 #, php-format
 msgid "%s is blocked for 24 hours."
 msgstr ""
 
 #. translators: %s: IP address
-#: includes/class-pncp-attack-report.php:712
+#: includes/class-pncp-attack-report.php:707
 #, php-format
 msgid "%s could not be blocked (the block table may be missing, or the address is shared by many visitors)."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:714
+#: includes/class-pncp-attack-report.php:709
 #: includes/class-pncp-bunny-check.php:710
 #: includes/class-pncp-bunny-shield.php:915
 #: includes/class-pncp-bunny.php:5125
@@ -6254,279 +6237,269 @@ msgstr ""
 msgid "Unknown action."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:725
+#: includes/class-pncp-attack-report.php:720
 msgid "That is not a valid IP address."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:726
+#: includes/class-pncp-attack-report.php:721
 msgid "A private or local address (this server, your network) is never blocked."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:727
+#: includes/class-pncp-attack-report.php:722
 msgid "That is your own address: blocking it would lock you out."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:728
+#: includes/class-pncp-attack-report.php:723
 msgid "The address is in “Always-allowed IPs”. Remove it there first."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:729
+#: includes/class-pncp-attack-report.php:724
 msgid "The address belongs to a search engine, an AI search service or a CDN: blocking it would stop their crawlers or every visitor behind the CDN."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:731
+#: includes/class-pncp-attack-report.php:726
 msgid "This address cannot be blocked."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:741
+#: includes/class-pncp-attack-report.php:736
 msgid "No valid recipient: set the Administration Email Address under Settings → General."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:748
+#: includes/class-pncp-attack-report.php:743
 #: includes/class-pncp-report.php:530
 #, php-format
 msgid "The report was sent to %s."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:749
+#: includes/class-pncp-attack-report.php:744
 #: includes/class-pncp-report.php:531
 msgid "The email could not be sent. Check that this site can send email (an SMTP plugin helps)."
 msgstr ""
 
 #. translators: 1: site name, 2: number of attacks, 3: number of failed sign-ins
-#: includes/class-pncp-attack-report.php:825
+#: includes/class-pncp-attack-report.php:820
 #, php-format
 msgid "[%1$s] Weekly attack report: %2$s attacks, %3$s failed sign-ins"
 msgstr ""
 
 #. translators: 1: site address, 2: first day, 3: last day
-#: includes/class-pncp-attack-report.php:833
+#: includes/class-pncp-attack-report.php:828
 #, php-format
 msgid "ScrapeLock attack report for %1$s, %2$s to %3$s."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:840
+#: includes/class-pncp-attack-report.php:835
 msgid "The attack record is not available (it is off, or its table does not exist yet)."
 msgstr ""
 
 #. translators: 1: attacks, 2: refused, 3: percent refused, 4: addresses
-#: includes/class-pncp-attack-report.php:843
+#: includes/class-pncp-attack-report.php:838
 #, php-format
 msgid "Attacks: %1$s, refused: %2$s (%3$s%%), from %4$s addresses."
 msgstr ""
 
 #. translators: 1: total, 2: failed sign-ins, 3: wp-admin requests, 4: XML-RPC calls, 5: addresses
-#: includes/class-pncp-attack-report.php:845
+#: includes/class-pncp-attack-report.php:840
 #, php-format
 msgid "wp-admin and sign-in: %1$s attempts (%2$s failed sign-ins, %3$s wp-admin requests while logged out, %4$s XML-RPC calls) from %5$s addresses."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:847
-#: includes/class-pncp-attack-report.php:1813
+#: includes/class-pncp-attack-report.php:842
+#: includes/class-pncp-attack-report.php:1808
 msgid "Monitor only is on: nothing is refused, “refused” counts what would be."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:852
+#: includes/class-pncp-attack-report.php:847
 msgid "Kinds of attack:"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:861
+#: includes/class-pncp-attack-report.php:856
 msgid "Addresses attacked most:"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:864
-#: includes/class-pncp-attack-report.php:993
-#: includes/class-pncp-attack-report.php:1463
-#: includes/class-pncp-attack-report.php:1625
-#: includes/class-pncp-attack-report.php:1868
-#: includes/class-pncp-attacks.php:1716
+#: includes/class-pncp-attack-report.php:859
+#: includes/class-pncp-attack-report.php:988
+#: includes/class-pncp-attack-report.php:1458
+#: includes/class-pncp-attack-report.php:1620
+#: includes/class-pncp-attack-report.php:1863
 #: includes/class-pncp-bunny.php:5450
 #: includes/class-pncp-report-data.php:262
 msgid "(many addresses)"
 msgstr ""
 
 #. translators: %s: name of the hardening point
-#: includes/class-pncp-attack-report.php:867
+#: includes/class-pncp-attack-report.php:862
 #, php-format
 msgid "[can be locked: %s]"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:875
+#: includes/class-pncp-attack-report.php:870
 msgid "IPs that attacked most:"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:884
+#: includes/class-pncp-attack-report.php:879
 msgid "Usernames tried:"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:887
+#: includes/class-pncp-attack-report.php:882
 msgid "(a real account on this site: give it a strong password and two-factor sign-in)"
 msgstr ""
 
 #. translators: %s: number
-#: includes/class-pncp-attack-report.php:894
+#: includes/class-pncp-attack-report.php:889
 #, php-format
 msgid "Seen at the Bunny CDN edge: %s attacks."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:902
+#: includes/class-pncp-attack-report.php:897
 msgid "Full report, with “Lock this” and “Block IP” buttons:"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:905
+#: includes/class-pncp-attack-report.php:900
 msgid "You get this email because “Weekly attack report by email” is on in ScrapeLock (Log tab). Turn it off there."
 msgstr ""
 
 #. translators: 1: rows shown, 2: rows in total
-#: includes/class-pncp-attack-report.php:949
+#: includes/class-pncp-attack-report.php:944
 #, php-format
 msgid "%1$s of %2$s rows"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:964
+#: includes/class-pncp-attack-report.php:959
 msgid "ScrapeLock: attacks in the last 7 days"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:977
+#: includes/class-pncp-attack-report.php:972
 msgid "The attack record is not available yet: it starts with the next admin page."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:980
-#: includes/class-pncp-attack-report.php:1117
+#: includes/class-pncp-attack-report.php:975
+#: includes/class-pncp-attack-report.php:1112
 #: includes/class-pncp-report-html.php:308
 msgid "attacks"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:981
-#: includes/class-pncp-attack-report.php:1120
+#: includes/class-pncp-attack-report.php:976
+#: includes/class-pncp-attack-report.php:1115
 msgid "wp-admin and sign-in attempts"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:982
-#: includes/class-pncp-attack-report.php:1125
-#: includes/class-pncp-attack-report.php:1583
-#: includes/class-pncp-attacks.php:1531
+#: includes/class-pncp-attack-report.php:977
+#: includes/class-pncp-attack-report.php:1120
+#: includes/class-pncp-attack-report.php:1578
 msgid "failed sign-ins"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:983
-#: includes/class-pncp-attacks.php:1530
+#: includes/class-pncp-attack-report.php:978
 msgid "addresses"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:986
+#: includes/class-pncp-attack-report.php:981
 msgid "Attacks per day, last 7 days"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:989
+#: includes/class-pncp-attack-report.php:984
 msgid "Attacked most"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1004
+#: includes/class-pncp-attack-report.php:999
 msgid "Full attack report"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1099
+#: includes/class-pncp-attack-report.php:1094
 msgid "Attack report"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1104
+#: includes/class-pncp-attack-report.php:1099
 msgid "Where bots hit this site. “Lock this” closes a point, “Block” stops an IP."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1104
+#: includes/class-pncp-attack-report.php:1099
 msgid "Where bots and attackers hit this site, how many try wp-admin and the sign-in, and from where. Recorded on this server, also when nothing was refused. Use “Lock this” next to an address to close that point, and “Block” next to an IP."
 msgstr ""
 
 #. translators: %s: number of addresses
-#: includes/class-pncp-attack-report.php:1123
+#: includes/class-pncp-attack-report.php:1118
 #, php-format
 msgid "from %s address"
 msgid_plural "from %s addresses"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-attack-report.php:1126
-#: includes/class-pncp-attack-report.php:1586
-#: includes/class-pncp-attack-report.php:1857
+#: includes/class-pncp-attack-report.php:1121
+#: includes/class-pncp-attack-report.php:1581
+#: includes/class-pncp-attack-report.php:1852
 msgid "different IPs"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1129
+#: includes/class-pncp-attack-report.php:1124
 msgid "would be refused"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1129
-#: includes/class-pncp-attacks.php:1529
+#: includes/class-pncp-attack-report.php:1124
 msgid "refused"
 msgstr ""
 
 #. translators: %s: number of requests
-#: includes/class-pncp-attack-report.php:1132
+#: includes/class-pncp-attack-report.php:1127
 #, php-format
 msgid "%s requests"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1146
+#: includes/class-pncp-attack-report.php:1141
 msgid "The attack record is missing from this installation."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1150
-#: includes/class-pncp-attacks.php:1523
+#: includes/class-pncp-attack-report.php:1145
 msgid "The table of the attack record does not exist yet. It is created on the next admin page, if the database user may create tables."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1153
+#: includes/class-pncp-attack-report.php:1148
 msgid "Not recording: “Record where bots and attackers hit the site” (Log tab) is off, or the protection is disabled. The figures below are from before."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1167
+#: includes/class-pncp-attack-report.php:1162
 msgid "When they attack"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1169
-#: includes/class-pncp-attack-report.php:1263
-#: includes/class-pncp-attack-report.php:1368
-#: includes/class-pncp-attack-report.php:1448
-#: includes/class-pncp-attack-report.php:1733
-#: includes/class-pncp-attacks.php:1614
-#: includes/class-pncp-attacks.php:1670
-#: includes/class-pncp-attacks.php:1705
-#: includes/class-pncp-attacks.php:1742
-#: includes/class-pncp-attacks.php:1842
+#: includes/class-pncp-attack-report.php:1164
+#: includes/class-pncp-attack-report.php:1258
+#: includes/class-pncp-attack-report.php:1363
+#: includes/class-pncp-attack-report.php:1443
+#: includes/class-pncp-attack-report.php:1728
 msgid "Nothing recorded in this period."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1172
+#: includes/class-pncp-attack-report.php:1167
 msgid "Chart"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1174
+#: includes/class-pncp-attack-report.php:1169
 msgid "Per day"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1176
+#: includes/class-pncp-attack-report.php:1171
 msgid "Per hour"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1177
+#: includes/class-pncp-attack-report.php:1172
 msgid "Hour of the day"
 msgstr ""
 
 #. translators: %s: number of days
-#: includes/class-pncp-attack-report.php:1185
+#: includes/class-pncp-attack-report.php:1180
 #, php-format
 msgid "Attacks per day, last %s days"
 msgstr ""
 
 #. translators: %s: number of hours
-#: includes/class-pncp-attack-report.php:1196
+#: includes/class-pncp-attack-report.php:1191
 #, php-format
 msgid "Attacks per hour, last %s hours"
 msgstr ""
 
 #. translators: %s: number of days
-#: includes/class-pncp-attack-report.php:1206
+#: includes/class-pncp-attack-report.php:1201
 #, php-format
 msgid "Attacks by hour of the day (site time), last %s day"
 msgid_plural "Attacks by hour of the day (site time), last %s days"
@@ -6534,367 +6507,355 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: number of attacks, 2: highest value of one bar, 3: label of that bar
-#: includes/class-pncp-attack-report.php:1254
+#: includes/class-pncp-attack-report.php:1249
 #, php-format
 msgid "%1$s attacks in total; the most, %2$s, at %3$s."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1366
+#: includes/class-pncp-attack-report.php:1361
 msgid "Kinds of attack"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1370
+#: includes/class-pncp-attack-report.php:1365
 msgid "Choose a kind to see only its addresses and IPs below."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1372
+#: includes/class-pncp-attack-report.php:1367
 msgid "Show all kinds"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1377
-#: includes/class-pncp-attack-report.php:1454
-#: includes/class-pncp-attacks.php:1588
-#: includes/class-pncp-attacks.php:1673
-#: includes/class-pncp-attacks.php:1709
+#: includes/class-pncp-attack-report.php:1372
+#: includes/class-pncp-attack-report.php:1449
 #: includes/class-pncp-report-html.php:402
 #: includes/class-pncp-report-html.php:654
 msgid "Kind of attack"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1378
-#: includes/class-pncp-attacks.php:1675
+#: includes/class-pncp-attack-report.php:1373
 msgid "Share"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1381
-#: includes/class-pncp-attack-report.php:1457
-#: includes/class-pncp-attacks.php:1712
+#: includes/class-pncp-attack-report.php:1376
+#: includes/class-pncp-attack-report.php:1452
 #: includes/class-pncp-report-html.php:449
 #: includes/class-pncp-report-html.php:657
 msgid "Refused"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1382
+#: includes/class-pncp-attack-report.php:1377
 msgid "What it means, how to close it"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1412
+#: includes/class-pncp-attack-report.php:1407
 msgid "No point covers this address, or it is already locked."
 msgstr ""
 
 #. translators: %s: name of the hardening point
-#: includes/class-pncp-attack-report.php:1427
+#: includes/class-pncp-attack-report.php:1422
 #, php-format
 msgid "Covered by: %s"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1442
+#: includes/class-pncp-attack-report.php:1437
 msgid "Where they hit: addresses attacked most"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1450
+#: includes/class-pncp-attack-report.php:1445
 msgid "Filter addresses"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1458
+#: includes/class-pncp-attack-report.php:1453
 msgid "Close this point"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1476
+#: includes/class-pncp-attack-report.php:1471
 msgid "“Lock this” closes the point on the Vulnerable points tab, after asking."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1478
+#: includes/class-pncp-attack-report.php:1473
 msgid "The Vulnerable points are not available in this installation, so there is no “Lock this”."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1484
+#: includes/class-pncp-attack-report.php:1479
 msgid "“Lock this” closes the point on the Vulnerable points tab (what may stop working is asked first). A dash: no point covers that address, or it is already locked."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1520
+#: includes/class-pncp-attack-report.php:1515
 msgid "Your address"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1521
+#: includes/class-pncp-attack-report.php:1516
 msgid "Local address"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1523
+#: includes/class-pncp-attack-report.php:1518
 msgid "Search engine or CDN"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1525
+#: includes/class-pncp-attack-report.php:1520
 msgid "Cannot be blocked"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1534
+#: includes/class-pncp-attack-report.php:1529
 msgid "Block 24 h"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1537
-#: includes/class-pncp-attacks.php:1770
+#: includes/class-pncp-attack-report.php:1532
 msgid "Always block"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1579
+#: includes/class-pncp-attack-report.php:1574
 msgid "wp-admin and sign-in"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1582
+#: includes/class-pncp-attack-report.php:1577
 msgid "wp-login.php without signing in"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1584
+#: includes/class-pncp-attack-report.php:1579
 #: includes/class-pncp-attacks.php:259
 msgid "wp-admin while logged out"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1585
-#: includes/class-pncp-attacks.php:1534
+#: includes/class-pncp-attack-report.php:1580
 msgid "XML-RPC calls"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1590
+#: includes/class-pncp-attack-report.php:1585
 msgid "Nobody tried wp-admin, the sign-in or XML-RPC in this period."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1594
-#: includes/class-pncp-attacks.php:1790
+#: includes/class-pncp-attack-report.php:1589
 msgid "Usernames tried"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1596
+#: includes/class-pncp-attack-report.php:1591
 msgid "No failed sign-in."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1599
-#: includes/class-pncp-attacks.php:1790
+#: includes/class-pncp-attack-report.php:1594
 #: includes/class-pncp-login.php:1733
 #: includes/class-pncp-login.php:1753
 msgid "Username"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1599
+#: includes/class-pncp-attack-report.php:1594
 msgid "Tries"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1605
+#: includes/class-pncp-attack-report.php:1600
 msgid "This account exists: give it a long, unique password and two-factor sign-in."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1605
+#: includes/class-pncp-attack-report.php:1600
 msgid "Real account"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1617
+#: includes/class-pncp-attack-report.php:1612
 msgid "wp-admin addresses asked for"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1622
-#: includes/class-pncp-attack-report.php:1865
+#: includes/class-pncp-attack-report.php:1617
+#: includes/class-pncp-attack-report.php:1860
 msgid "Close"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1631
-#: includes/class-pncp-attacks.php:1791
+#: includes/class-pncp-attack-report.php:1626
 msgid "XML-RPC methods called"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1633
-#: includes/class-pncp-attacks.php:1791
+#: includes/class-pncp-attack-report.php:1628
 msgid "Method"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1633
+#: includes/class-pncp-attack-report.php:1628
 msgid "Calls"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1644
+#: includes/class-pncp-attack-report.php:1639
 msgid "Addresses that tried wp-admin and the sign-in most"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1650
+#: includes/class-pncp-attack-report.php:1645
 msgid "wp-login.php"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1651
+#: includes/class-pncp-attack-report.php:1646
 msgid "wp-admin"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1654
-#: includes/class-pncp-attack-report.php:1746
+#: includes/class-pncp-attack-report.php:1649
+#: includes/class-pncp-attack-report.php:1741
 msgid "Block"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1672
+#: includes/class-pncp-attack-report.php:1667
 msgid "A real account tried here needs a long password and two-factor sign-in."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1672
+#: includes/class-pncp-attack-report.php:1667
 msgid "A real account among the usernames tried is a target: give it a long, unique password and two-factor sign-in, and turn on “Hide usernames from visitors”. If only a few people sign in, lock wp-login.php and XML-RPC on the Vulnerable points tab."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1704
+#: includes/class-pncp-attack-report.php:1699
 msgid "Unknown: turn on the country database (Bots and limits tab) to see the country of every IP."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1721
+#: includes/class-pncp-attack-report.php:1716
 msgid "Good"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1722
+#: includes/class-pncp-attack-report.php:1717
 msgid "Neutral"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1723
+#: includes/class-pncp-attack-report.php:1718
 msgid "Bad"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1727
+#: includes/class-pncp-attack-report.php:1722
 msgid "IPs that attacked most"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1735
+#: includes/class-pncp-attack-report.php:1730
 msgid "Filter IPs"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1744
-#: includes/class-pncp-attacks.php:1747
+#: includes/class-pncp-attack-report.php:1739
 msgid "What it tried"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1776
+#: includes/class-pncp-attack-report.php:1771
 msgid "“Block 24 h” blocks the IP for a day; “Always block” blocks it permanently."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1778
+#: includes/class-pncp-attack-report.php:1773
 msgid "Monitor only is on: a blocked IP is logged as “Would block” and still let through."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1781
+#: includes/class-pncp-attack-report.php:1776
 msgid "“Block 24 h” blocks the IP (IPv6: its /64) for a day; “Always block” adds it to “Always-blocked IPs” (Bots and limits tab). Home connections change hands: prefer “Always block” for data centers and addresses that keep coming back. Search engines, CDN edges, your own and always-allowed addresses cannot be blocked here."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1797
+#: includes/class-pncp-attack-report.php:1792
 msgid "User-Agents of the refused requests"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1799
+#: includes/class-pncp-attack-report.php:1794
 msgid "No refused request in the Log for this period."
 msgstr ""
 
 #. translators: %s: number of days
-#: includes/class-pncp-attack-report.php:1818
+#: includes/class-pncp-attack-report.php:1813
 #, php-format
 msgid "From the Log, kept %s day. Block by User-Agent only as a bot-list line."
 msgid_plural "From the Log, kept %s days. Block by User-Agent only as a bot-list line."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-attack-report.php:1824
+#: includes/class-pncp-attack-report.php:1819
 msgid "The Log keeps the User-Agent of every refused request; the attack record does not keep User-Agents. A User-Agent is easy to fake: block by it only on the Bots and limits tab, as a bot-list line."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1842
+#: includes/class-pncp-attack-report.php:1837
 msgid "Seen at the Bunny CDN edge"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1847
+#: includes/class-pncp-attack-report.php:1842
 msgid "Nothing from the CDN in this period."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1849
+#: includes/class-pncp-attack-report.php:1844
 msgid "Bunny CDN is not connected. With Bunny connected (Bots and limits tab, CDN), the attacks it sees in its logs are added here, also those that never reached this server."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1856
+#: includes/class-pncp-attack-report.php:1851
 msgid "attacks at the edge"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1858
+#: includes/class-pncp-attack-report.php:1853
 msgid "refused at the edge"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1863
+#: includes/class-pncp-attack-report.php:1858
 #: includes/class-pncp-cli.php:1105
 msgid "Addresses"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1875
+#: includes/class-pncp-attack-report.php:1870
 msgid "What the CDN saw"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1877
+#: includes/class-pncp-attack-report.php:1872
 msgid "Detail"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1906
+#: includes/class-pncp-attack-report.php:1901
 msgid "Export"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1907
+#: includes/class-pncp-attack-report.php:1902
 msgid "The report of this period as CSV, or every row of the record."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1907
+#: includes/class-pncp-attack-report.php:1902
 msgid "The report of the period shown, as a spreadsheet (CSV): key figures, kinds of attack, addresses with the point that locks them, IPs with country, usernames tried, User-Agents and the CDN edge. Or every row of the record: one line per hour, kind, address and IP."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1913
+#: includes/class-pncp-attack-report.php:1908
 msgid "Download the report (CSV)"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1920
+#: includes/class-pncp-attack-report.php:1915
 msgid "Download every row (CSV)"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1922
+#: includes/class-pncp-attack-report.php:1917
 msgid "The files contain IP addresses and the usernames tried (personal data): keep them safe."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1925
+#: includes/class-pncp-attack-report.php:1920
 msgid "Weekly email"
 msgstr ""
 
 #. translators: 1: email addresses, 2: date and time
-#: includes/class-pncp-attack-report.php:1935
+#: includes/class-pncp-attack-report.php:1930
 #, php-format
 msgid "Every Monday a 7-day summary goes to %1$s. Next: %2$s."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1941
+#: includes/class-pncp-attack-report.php:1936
 msgid "Off: turn on “Weekly attack report by email” on the Log tab."
 msgstr ""
 
 #. translators: %s: date and time
-#: includes/class-pncp-attack-report.php:1947
+#: includes/class-pncp-attack-report.php:1942
 #: includes/class-pncp-report-admin.php:189
 #, php-format
 msgid "Last sent: %s."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1958
+#: includes/class-pncp-attack-report.php:1953
 msgid "Send the weekly report now"
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1960
+#: includes/class-pncp-attack-report.php:1955
 msgid "Email setting (Log tab)"
 msgstr ""
 
 #. translators: %s: email addresses
-#: includes/class-pncp-attack-report.php:1981
+#: includes/class-pncp-attack-report.php:1976
 #: includes/class-pncp-report-cli.php:68
 #, php-format
 msgid "Sent to %s."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1984
+#: includes/class-pncp-attack-report.php:1979
 #: includes/class-pncp-report-cli.php:71
 msgid "The email could not be sent."
 msgstr ""
 
-#: includes/class-pncp-attack-report.php:1991
+#: includes/class-pncp-attack-report.php:1986
 msgid "Unknown --format. Use: text or csv."
 msgstr ""
 
@@ -6991,227 +6952,60 @@ msgstr ""
 msgid "The site is locked: unlock it on the Lockdown tab to delete the attack record."
 msgstr ""
 
-#. translators: %s: number of days
-#: includes/class-pncp-attacks.php:1513
-#, php-format
-msgid "Attacks on this site (last %s day)"
-msgid_plural "Attacks on this site (last %s days)"
-msgstr[0] ""
-msgstr[1] ""
-
-#: includes/class-pncp-attacks.php:1520
-msgid "Not recording: “Record where bots and attackers hit the site” is off, or the protection is disabled."
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1528
-msgid "events"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1532
-msgid "visits to the sign-in without signing in"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1533
-msgid "wp-admin requests while logged out"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1543
-msgid "Recorded on this server, also when nothing was refused: one row per hour, kind of attack, address and IP, with a count. Exempt staff, verified search engines and the server itself are not recorded. A normal page view writes nothing."
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1595
-msgid "Show"
-msgstr ""
-
-#. translators: 1: number of events, 2: highest value of one bar
-#: includes/class-pncp-attacks.php:1624
-#, php-format
-msgid "%1$s events, at most %2$s in one bar"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1668
-msgid "Where they hit, and how to close it"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1676
-msgid "What it means"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1703
-#: includes/class-pncp-report-html.php:416
-msgid "Addresses attacked most"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1740
-msgid "Addresses that attacked most"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1749
-#: includes/class-pncp-copyfind-admin.php:333
-#: includes/class-pncp-hub-admin.php:473
-#: includes/class-pncp-login.php:1718
-#: includes/class-pncp-login.php:1736
-#: includes/class-pncp-paycrawl-admin.php:284
-msgid "Actions"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1777
-msgid "“Always block” adds the address to “Always-blocked IPs”. Addresses of home connections change hands: prefer it for data centers and for addresses that keep coming back."
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1792
-msgid "Plugins and themes looked for"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1792
-msgid "Plugin or theme"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1793
-msgid "Attack patterns"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1793
-msgid "Pattern"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1794
-msgid "Why ScrapeLock refused"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1797
-msgid "SQL injection"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1798
-msgid "Script injection (XSS)"
-msgstr ""
-
-#. translators: %s: examples of such paths (the parent folder and the password file of Linux).
-#: includes/class-pncp-attacks.php:1802
-#, php-format
-msgid "File path traversal (%s)"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1803
-msgid "Code or command injection"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1808
-msgid "What they tried"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1845
-msgid "A real username in this list is a target: give that account a long, unique password and two-factor sign-in."
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1860
-msgid "Export or delete the attack record"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1865
-#: includes/class-pncp-lockdown-activity.php:247
-msgid "Download as CSV"
-msgstr ""
-
-#. translators: %s: number of days
-#: includes/class-pncp-attacks.php:1883
-#, php-format
-msgid "The CSV has the period shown above, one line per hour, kind of attack, address and IP. The record keeps IP addresses and the usernames tried, and is deleted automatically after %s day."
-msgid_plural "The CSV has the period shown above, one line per hour, kind of attack, address and IP. The record keeps IP addresses and the usernames tried, and is deleted automatically after %s days."
-msgstr[0] ""
-msgstr[1] ""
-
-#: includes/class-pncp-attacks.php:1889
-msgid "While the site is locked it cannot be deleted."
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1904
-msgid "Attacks in the last 24 hours"
-msgstr ""
-
-#. translators: %s: number
-#: includes/class-pncp-attacks.php:1907
-#, php-format
-msgid "wp-admin requests while logged out: %s"
-msgstr ""
-
-#. translators: %s: number
-#: includes/class-pncp-attacks.php:1908
-#, php-format
-msgid "XML-RPC calls: %s"
-msgstr ""
-
-#. translators: %s: number
-#: includes/class-pncp-attacks.php:1909
-#, php-format
-msgid "Scanner and plugin probes: %s"
-msgstr ""
-
-#. translators: %s: number
-#: includes/class-pncp-attacks.php:1910
-#, php-format
-msgid "Different addresses: %s"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1912
-msgid "Full report"
-msgstr ""
-
-#: includes/class-pncp-attacks.php:1926
+#: includes/class-pncp-attacks.php:1459
 msgid "No password guessing in the last 24 hours"
 msgstr ""
 
-#: includes/class-pncp-attacks.php:1932
+#: includes/class-pncp-attacks.php:1465
 msgid "ScrapeLock records failed sign-ins and XML-RPC calls. Fewer than 50 failed sign-ins in a day is normal background noise."
 msgstr ""
 
-#: includes/class-pncp-attacks.php:1937
+#: includes/class-pncp-attacks.php:1470
 msgid "ScrapeLock does not record attacks"
 msgstr ""
 
-#: includes/class-pncp-attacks.php:1938
+#: includes/class-pncp-attacks.php:1471
 msgid "Without the attack record you cannot see where bots try to sign in or what they look for. Turn on “Record where bots and attackers hit the site”."
 msgstr ""
 
 #. translators: 1: number of failed sign-ins, 2: number of XML-RPC calls
-#: includes/class-pncp-attacks.php:1947
+#: includes/class-pncp-attacks.php:1480
 #, php-format
 msgid "Failed sign-ins in the last 24 hours: %1$s, XML-RPC calls: %2$s (normal background noise)"
 msgstr ""
 
-#: includes/class-pncp-attacks.php:1951
-#: includes/class-pncp-attacks.php:1965
+#: includes/class-pncp-attacks.php:1484
+#: includes/class-pncp-attacks.php:1498
 msgid "See the attack report"
 msgstr ""
 
-#: includes/class-pncp-attacks.php:1955
+#: includes/class-pncp-attacks.php:1488
 msgid "Bots are guessing passwords on this site"
 msgstr ""
 
 #. translators: 1: number of failed sign-ins, 2: number of addresses, 3: number of XML-RPC calls
-#: includes/class-pncp-attacks.php:1959
+#: includes/class-pncp-attacks.php:1492
 #, php-format
 msgid "In the last 24 hours: %1$s failed sign-ins from %2$s addresses, and %3$s XML-RPC calls. Use strong passwords and two-factor sign-in, hide usernames from visitors, and block xmlrpc.php if nothing uses it."
 msgstr ""
 
 #. translators: %s: list of categories
-#: includes/class-pncp-attacks.php:2044
+#: includes/class-pncp-attacks.php:1577
 #, php-format
 msgid "Unknown --category. Use: %s."
 msgstr ""
 
-#: includes/class-pncp-attacks.php:2047
+#: includes/class-pncp-attacks.php:1580
 msgid "Unknown --top. Use: paths, ips, users or details."
 msgstr ""
 
-#: includes/class-pncp-attacks.php:2050
+#: includes/class-pncp-attacks.php:1583
 #: includes/class-pncp-bunny.php:5692
 msgid "Unknown --format. Use: table, json, csv, yaml or count."
 msgstr ""
 
 #. translators: 1: days, 2: events, 3: refused, 4: addresses, 5: failed sign-ins
-#: includes/class-pncp-attacks.php:2057
+#: includes/class-pncp-attacks.php:1590
 #, php-format
 msgid "Last %1$d days: %2$d events, %3$d refused, %4$d addresses, %5$d failed sign-ins."
 msgstr ""
@@ -8187,7 +7981,7 @@ msgid "“Allowed IPs for the login page at Bunny” was not changed: the new li
 msgstr ""
 
 #: includes/class-pncp-bunny.php:2401
-#: includes/class-pncp-options.php:2638
+#: includes/class-pncp-options.php:2656
 msgid "Allowed IPs for the login page at Bunny"
 msgstr ""
 
@@ -8782,7 +8576,7 @@ msgid "The number in the pull zone's address in the bunny.net dashboard."
 msgstr ""
 
 #: includes/class-pncp-bunny.php:5333
-#: includes/class-pncp-copyfind-admin.php:527
+#: includes/class-pncp-copyfind-admin.php:538
 msgid "API key"
 msgstr ""
 
@@ -9348,137 +9142,137 @@ msgid "Could not put %1$s in place; the files were put back.%2$s"
 msgstr ""
 
 #. translators: %s: command
-#: includes/class-pncp-cli-server.php:797
+#: includes/class-pncp-cli-server.php:798
 #, php-format
 msgid "The files were put back, but this command failed: %s. Reload that server by hand."
 msgstr ""
 
 #. translators: 1: what failed, 2: files
-#: includes/class-pncp-cli-server.php:805
+#: includes/class-pncp-cli-server.php:806
 #, php-format
 msgid "%1$s failed, and these files could not be put back from their .old copy: %2$s"
 msgstr ""
 
 #. translators: %s: what failed
-#: includes/class-pncp-cli-server.php:808
+#: includes/class-pncp-cli-server.php:809
 #, php-format
 msgid "%s failed: every file was put back as it was."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:815
+#: includes/class-pncp-cli-server.php:816
 msgid "The test"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:815
+#: includes/class-pncp-cli-server.php:816
 msgid "The reload"
 msgstr ""
 
 #. translators: %s: command
-#: includes/class-pncp-cli-server.php:821
+#: includes/class-pncp-cli-server.php:822
 #, php-format
 msgid "The test (%s)"
 msgstr ""
 
 #. translators: %s: command
-#: includes/class-pncp-cli-server.php:824
+#: includes/class-pncp-cli-server.php:825
 #, php-format
 msgid "Test passed: %s"
 msgstr ""
 
 #. translators: %s: command
-#: includes/class-pncp-cli-server.php:839
+#: includes/class-pncp-cli-server.php:840
 #, php-format
 msgid "The reload (%s)"
 msgstr ""
 
 #. translators: %s: command
-#: includes/class-pncp-cli-server.php:843
+#: includes/class-pncp-cli-server.php:844
 #, php-format
 msgid "Reloaded: %s"
 msgstr ""
 
 #. translators: %d: number of files
-#: includes/class-pncp-cli-server.php:851
+#: includes/class-pncp-cli-server.php:852
 #, php-format
 msgid "%d file installed."
 msgid_plural "%d files installed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-cli-server.php:884
+#: includes/class-pncp-cli-server.php:885
 msgid "Give the content with --content=<text> or --from=<file> (one of the two)."
 msgstr ""
 
 #. translators: 1: file, 2: kilobytes
-#: includes/class-pncp-cli-server.php:891
+#: includes/class-pncp-cli-server.php:892
 #, php-format
 msgid "Cannot read %1$s (a readable file of at most %2$d KB)."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:904
-#: includes/class-pncp-cli-server.php:1400
+#: includes/class-pncp-cli-server.php:905
+#: includes/class-pncp-cli-server.php:1401
 #: includes/class-pncp-verify-files.php:257
 #: includes/class-pncp-verify-files.php:550
 #: includes/class-pncp-webbotauth.php:1304
 msgid "The site is locked: nothing can be changed until it is unlocked (with the authenticator app)."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:911
+#: includes/class-pncp-cli-server.php:912
 #: includes/class-pncp-verify-files.php:569
 msgid "There is no such verification file."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:914
+#: includes/class-pncp-cli-server.php:915
 #: includes/class-pncp-verify-files.php:573
 msgid "The file in the root folder was changed since ScrapeLock wrote it, so it was left there."
 msgstr ""
 
 #. translators: %s: path
-#: includes/class-pncp-cli-server.php:918
+#: includes/class-pncp-cli-server.php:919
 #: includes/class-pncp-verify-files.php:569
 #, php-format
 msgid "%s was removed."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:921
+#: includes/class-pncp-cli-server.php:922
 msgid "Unknown action. Use: add, list or remove."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:953
+#: includes/class-pncp-cli-server.php:954
 msgid "Unknown action. Use: purge."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:958
-#: includes/class-pncp-cli-server.php:1112
+#: includes/class-pncp-cli-server.php:959
+#: includes/class-pncp-cli-server.php:1113
 msgid "Give addresses or --all, not both."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:961
-#: includes/class-pncp-cli-server.php:1115
+#: includes/class-pncp-cli-server.php:962
+#: includes/class-pncp-cli-server.php:1116
 msgid "Give the addresses to purge, or --all."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:969
-#: includes/class-pncp-cli-server.php:984
+#: includes/class-pncp-cli-server.php:970
+#: includes/class-pncp-cli-server.php:985
 msgid "No CDN connection is set (Bunny CDN or Cloudflare under \"Blocking at the CDN\", or the Bunny card)."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:974
+#: includes/class-pncp-cli-server.php:975
 msgid "Purge the whole CDN cache of this site, and its pages in the server's fastcgi cache?"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:974
+#: includes/class-pncp-cli-server.php:975
 msgid "Purge the whole CDN cache of this site?"
 msgstr ""
 
 #. translators: %s: CDN name
-#: includes/class-pncp-cli-server.php:992
+#: includes/class-pncp-cli-server.php:993
 #, php-format
 msgid "%s: the whole cache was purged."
 msgstr ""
 
 #. translators: 1: CDN name, 2: number of addresses
-#: includes/class-pncp-cli-server.php:995
+#: includes/class-pncp-cli-server.php:996
 #, php-format
 msgid "%1$s: %2$d address purged."
 msgid_plural "%1$s: %2$d addresses purged."
@@ -9486,298 +9280,298 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: CDN name, 2: number of addresses purged before the error, 3: error message
-#: includes/class-pncp-cli-server.php:1001
+#: includes/class-pncp-cli-server.php:1002
 #, php-format
 msgid "%1$s: not purged (%2$d done before the error): %3$s"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1018
+#: includes/class-pncp-cli-server.php:1019
 msgid "--minify needs --all: the CDN would keep the old minified files."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1022
+#: includes/class-pncp-cli-server.php:1023
 msgid "--minify empties the cache plugins' files: not with --no-plugin-cache."
 msgstr ""
 
 #. translators: %s: names of cache plugins
-#: includes/class-pncp-cli-server.php:1037
+#: includes/class-pncp-cli-server.php:1038
 #, php-format
 msgid "First the page caches of: %s."
 msgstr ""
 
 #. translators: %s: name of a cache plugin
-#: includes/class-pncp-cli-server.php:1052
+#: includes/class-pncp-cli-server.php:1053
 #, php-format
 msgid "%s page cache: cleaned"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1052
+#: includes/class-pncp-cli-server.php:1053
 #, php-format
 msgid "%s: cleaned"
 msgstr ""
 
 #. translators: %s: name of a cache plugin
-#: includes/class-pncp-cli-server.php:1055
+#: includes/class-pncp-cli-server.php:1056
 #, php-format
 msgid "%s page cache: not cleaned (it cannot empty single addresses; use --all)"
 msgstr ""
 
 #. translators: %s: name of a cache plugin
-#: includes/class-pncp-cli-server.php:1058
+#: includes/class-pncp-cli-server.php:1059
 #, php-format
 msgid "%s: kept (--minify empties them)"
 msgstr ""
 
 #. translators: %s: name of a cache plugin
-#: includes/class-pncp-cli-server.php:1061
+#: includes/class-pncp-cli-server.php:1062
 #, php-format
 msgid "%s page cache: not active"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1061
+#: includes/class-pncp-cli-server.php:1062
 #, php-format
 msgid "%s: not active"
 msgstr ""
 
 #. translators: %s: addresses
-#: includes/class-pncp-cli-server.php:1086
+#: includes/class-pncp-cli-server.php:1087
 #, php-format
 msgid "Not an address of this site (nothing was purged): %s"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1107
+#: includes/class-pncp-cli-server.php:1108
 msgid "Unknown action. Use: status or purge."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1120
+#: includes/class-pncp-cli-server.php:1121
 msgid "Delete every page of this site from the server's fastcgi cache?"
 msgstr ""
 
 #. translators: %s: file
-#: includes/class-pncp-cli-server.php:1161
+#: includes/class-pncp-cli-server.php:1162
 #, php-format
 msgid "Cannot read the Nginx configuration file %s."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1167
+#: includes/class-pncp-cli-server.php:1168
 msgid "nginx was not found on PATH: give --nginx-conf=<file> or --cache-dir=<dir>, or set SCRAPELOCK_FASTCGI_CACHE_PATH."
 msgstr ""
 
 #. translators: %s: output of nginx -T
-#: includes/class-pncp-cli-server.php:1175
+#: includes/class-pncp-cli-server.php:1176
 #, php-format
 msgid "nginx -T printed no configuration (run WP-CLI as root?): %s"
 msgstr ""
 
 #. translators: %s: host names
-#: includes/class-pncp-cli-server.php:1185
+#: includes/class-pncp-cli-server.php:1186
 #, php-format
 msgid "No server { } block with server_name %s in the Nginx configuration."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1187
+#: includes/class-pncp-cli-server.php:1188
 msgid "This site's server { } block uses no fastcgi_cache."
 msgstr ""
 
 #. translators: 1: where it was read, 2: cache zone
-#: includes/class-pncp-cli-server.php:1193
+#: includes/class-pncp-cli-server.php:1194
 #, php-format
 msgid "%1$s, zone %2$s"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1229
+#: includes/class-pncp-cli-server.php:1230
 msgid "No fastcgi cache folder is known for this site."
 msgstr ""
 
 #. translators: 1: folder, 2: how it was found
-#: includes/class-pncp-cli-server.php:1244
+#: includes/class-pncp-cli-server.php:1245
 #, php-format
 msgid "Folder: %1$s (from %2$s)"
 msgstr ""
 
 #. translators: %s: fastcgi_cache_key
-#: includes/class-pncp-cli-server.php:1247
+#: includes/class-pncp-cli-server.php:1248
 #, php-format
 msgid "Cache key: %s"
 msgstr ""
 
 #. translators: 1: files of this site, 2: files looked at
-#: includes/class-pncp-cli-server.php:1254
+#: includes/class-pncp-cli-server.php:1255
 #, php-format
 msgid "This site's cached pages: %1$d (of %2$d files)."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1255
+#: includes/class-pncp-cli-server.php:1256
 msgid "Writable by this user: yes."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1255
+#: includes/class-pncp-cli-server.php:1256
 msgid "Writable by this user: no (run WP-CLI as root or as the web server's user)."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1260
+#: includes/class-pncp-cli-server.php:1261
 msgid "Not saved: no folder the purge accepts."
 msgstr ""
 
 #. translators: 1: date and time, 2: number of files, 3: number of files
-#: includes/class-pncp-cli-server.php:1271
+#: includes/class-pncp-cli-server.php:1272
 #, php-format
 msgid "Last purge: %1$s, %2$d files removed, %3$d could not be deleted."
 msgstr ""
 
 #. translators: %s: command
-#: includes/class-pncp-cli-server.php:1285
+#: includes/class-pncp-cli-server.php:1286
 #, php-format
 msgid "So that ScrapeLock's automatic purges (settings, Stealth) empty it too: %s"
 msgstr ""
 
 #. translators: %s: value of the constant
-#: includes/class-pncp-cli-server.php:1357
+#: includes/class-pncp-cli-server.php:1358
 #, php-format
 msgid "SCRAPELOCK_FASTCGI_CACHE_PATH is defined (%s); the Nginx configuration gave no folder to compare it with."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1359
-#: includes/class-pncp-cli-server.php:1366
+#: includes/class-pncp-cli-server.php:1360
+#: includes/class-pncp-cli-server.php:1367
 msgid "Nothing to save."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1364
+#: includes/class-pncp-cli-server.php:1365
 msgid "SCRAPELOCK_FASTCGI_CACHE_PATH is defined and matches the folder found."
 msgstr ""
 
 #. translators: 1: value of the constant, 2: folders
-#: includes/class-pncp-cli-server.php:1371
+#: includes/class-pncp-cli-server.php:1372
 #, php-format
 msgid "SCRAPELOCK_FASTCGI_CACHE_PATH is defined (%1$s) but the folder found is %2$s. To change it:"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1373
+#: includes/class-pncp-cli-server.php:1374
 msgid "SCRAPELOCK_FASTCGI_CACHE_PATH is not defined; Nginx Helper's folder is used. To name it anyway:"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1375
+#: includes/class-pncp-cli-server.php:1376
 msgid "SCRAPELOCK_FASTCGI_CACHE_PATH is not defined. So that ScrapeLock's automatic purges (settings, Stealth) empty this folder too, add it:"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1378
+#: includes/class-pncp-cli-server.php:1379
 msgid "(The anchor: WP-CLI's default anchor \"/* That's all, stop editing! */\" is missing in some wp-config.php files.)"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1382
+#: includes/class-pncp-cli-server.php:1383
 msgid "Or run \"wp scrapelock cache status --save-constant\" to add it (checked on a copy of wp-config.php first)."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1403
+#: includes/class-pncp-cli-server.php:1404
 msgid "Not saved: SCRAPELOCK_FASTCGI_CACHE_PATH is already defined. Change it with the command above, or by hand."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1406
+#: includes/class-pncp-cli-server.php:1407
 msgid "Not saved: Nginx Helper's folder is already used by the automatic purges."
 msgstr ""
 
 #. translators: %s: why the folder is refused
-#: includes/class-pncp-cli-server.php:1411
+#: includes/class-pncp-cli-server.php:1412
 #, php-format
 msgid "Not saved: %s"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1416
+#: includes/class-pncp-cli-server.php:1417
 msgid "Not saved: wp-config.php was not found."
 msgstr ""
 
 #. translators: %s: file
-#: includes/class-pncp-cli-server.php:1420
+#: includes/class-pncp-cli-server.php:1421
 #, php-format
 msgid "Not saved: %s is not writable by this user (or is a link). Run the command above as its owner."
 msgstr ""
 
 #. translators: %s: line of wp-config.php
-#: includes/class-pncp-cli-server.php:1426
+#: includes/class-pncp-cli-server.php:1427
 #, php-format
 msgid "Not saved: wp-config.php has no line %s. Add the constant by hand, before wp-settings.php is loaded."
 msgstr ""
 
 #. translators: %s: error
-#: includes/class-pncp-cli-server.php:1441
+#: includes/class-pncp-cli-server.php:1442
 #, php-format
 msgid "Not saved: the trial on a copy of wp-config.php failed: %s"
 msgstr ""
 
 #. translators: 1: file, 2: value
-#: includes/class-pncp-cli-server.php:1444
+#: includes/class-pncp-cli-server.php:1445
 #, php-format
 msgid "Trial on a copy of %1$s: passed. It adds SCRAPELOCK_FASTCGI_CACHE_PATH = %2$s."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1446
+#: includes/class-pncp-cli-server.php:1447
 msgid "Add it to wp-config.php now?"
 msgstr ""
 
 #. translators: %s: error
-#: includes/class-pncp-cli-server.php:1460
+#: includes/class-pncp-cli-server.php:1461
 #, php-format
 msgid "Not saved (wp-config.php put back as it was): %s"
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1462
+#: includes/class-pncp-cli-server.php:1463
 msgid "SCRAPELOCK_FASTCGI_CACHE_PATH added to wp-config.php: the automatic purges (settings, Stealth) empty this folder too."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1499
+#: includes/class-pncp-cli-server.php:1500
 msgid "the file is empty."
 msgstr ""
 
 #. translators: %s: PHP parse error
-#: includes/class-pncp-cli-server.php:1503
+#: includes/class-pncp-cli-server.php:1504
 #, php-format
 msgid "the file no longer parses as PHP (%s)."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1509
+#: includes/class-pncp-cli-server.php:1510
 msgid "the line of the constant is not in the file once."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1512
+#: includes/class-pncp-cli-server.php:1513
 msgid "the constant is not before the line that loads wp-settings.php."
 msgstr ""
 
-#: includes/class-pncp-cli-server.php:1531
+#: includes/class-pncp-cli-server.php:1532
 msgid "Server cache: no fastcgi cache folder is known for this site (nothing purged there)."
 msgstr ""
 
 #. translators: %s: error
-#: includes/class-pncp-cli-server.php:1539
+#: includes/class-pncp-cli-server.php:1540
 #, php-format
 msgid "Server cache: %s"
 msgstr ""
 
 #. translators: 1: folder, 2: number of files, 3: files of other sites or other pages
-#: includes/class-pncp-cli-server.php:1545
+#: includes/class-pncp-cli-server.php:1546
 #, php-format
 msgid "Server cache (%1$s): %2$d files would be removed, %3$d other files kept."
 msgstr ""
 
 #. translators: 1: folder, 2: number of files, 3: files of other sites or other pages
-#: includes/class-pncp-cli-server.php:1548
+#: includes/class-pncp-cli-server.php:1549
 #, php-format
 msgid "Server cache (%1$s): %2$d files removed, %3$d other files kept."
 msgstr ""
 
 #. translators: %d: number of files
-#: includes/class-pncp-cli-server.php:1553
+#: includes/class-pncp-cli-server.php:1554
 #, php-format
 msgid "Server cache: %d files could not be deleted (no permission): run WP-CLI as root or as the web server's user."
 msgstr ""
 
 #. translators: %d: number of links
-#: includes/class-pncp-cli-server.php:1557
+#: includes/class-pncp-cli-server.php:1558
 #, php-format
 msgid "Server cache: %d symbolic links skipped (never followed)."
 msgstr ""
 
 #. translators: %d: number of files
-#: includes/class-pncp-cli-server.php:1562
+#: includes/class-pncp-cli-server.php:1563
 #, php-format
 msgid "Server cache: stopped after %d files: run it again."
 msgstr ""
@@ -9871,7 +9665,7 @@ msgstr ""
 #: includes/class-pncp-cli.php:390
 #: includes/class-pncp-cli.php:436
 #: includes/class-pncp-health.php:1884
-#: includes/class-pncp-traffic-alerts.php:1162
+#: includes/class-pncp-traffic-alerts.php:1157
 msgid "No"
 msgstr ""
 
@@ -9917,7 +9711,7 @@ msgstr ""
 #: includes/class-pncp-health.php:1930
 #: includes/class-pncp-hub-admin.php:362
 #: includes/class-pncp-lockdown.php:2050
-#: includes/class-pncp-lockdown.php:5610
+#: includes/class-pncp-lockdown.php:5597
 #: includes/class-pncp-status.php:586
 msgid "Locked"
 msgstr ""
@@ -9927,7 +9721,7 @@ msgstr ""
 #. translators: %s: time
 #: includes/class-pncp-cli.php:447
 #: includes/class-pncp-health.php:1933
-#: includes/class-pncp-lockdown.php:5397
+#: includes/class-pncp-lockdown.php:5384
 #, php-format
 msgid "Unlocked until %s"
 msgstr ""
@@ -10840,8 +10634,16 @@ msgstr ""
 msgid "First seen"
 msgstr ""
 
+#: includes/class-pncp-copyfind-admin.php:333
+#: includes/class-pncp-hub-admin.php:473
+#: includes/class-pncp-login.php:1718
+#: includes/class-pncp-login.php:1736
+#: includes/class-pncp-paycrawl-admin.php:284
+msgid "Actions"
+msgstr ""
+
 #: includes/class-pncp-copyfind-admin.php:357
-#: includes/class-pncp-copyfind-admin.php:574
+#: includes/class-pncp-copyfind-admin.php:586
 msgid "DMCA notice"
 msgstr ""
 
@@ -10955,115 +10757,116 @@ msgstr ""
 msgid "Automatic weekly search"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:525
-msgid "Search the fingerprints once a week with my own Google Programmable Search key"
-msgstr ""
-
-#: includes/class-pncp-copyfind-admin.php:526
-msgid "Off by default. The phrases of your posts are sent to Google (googleapis.com) with your key; the pages found are listed above. Google has closed its Custom Search JSON API to new customers and announced its end on 1 January 2027; Bing’s search API ended in August 2025. With no working key, use the search links above."
-msgstr ""
-
-#: includes/class-pncp-copyfind-admin.php:530
+#: includes/class-pncp-copyfind-admin.php:533
+#: includes/class-pncp-copyfind-admin.php:541
 msgid "Remove the key"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:533
+#: includes/class-pncp-copyfind-admin.php:536
+msgid "Search the fingerprints once a week with my own Google Programmable Search key"
+msgstr ""
+
+#: includes/class-pncp-copyfind-admin.php:537
+msgid "Off by default. The phrases of your posts are sent to Google (googleapis.com) with your key; the pages found are listed above. Google has closed its Custom Search JSON API to new customers and announced its end on 1 January 2027; Bing’s search API ended in August 2025. With no working key, use the search links above."
+msgstr ""
+
+#: includes/class-pncp-copyfind-admin.php:544
 msgid "Search engine ID (cx)"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:534
+#: includes/class-pncp-copyfind-admin.php:545
 msgid "Queries per week"
 msgstr ""
 
 #. translators: 1: date and time, 2: message
-#: includes/class-pncp-copyfind-admin.php:541
+#: includes/class-pncp-copyfind-admin.php:553
 #, php-format
 msgid "Last search: %1$s. %2$s"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:551
+#: includes/class-pncp-copyfind-admin.php:563
 #: includes/class-pncp-hub-admin.php:518
 #: includes/class-pncp-report-admin.php:257
 msgid "Save"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:553
+#: includes/class-pncp-copyfind-admin.php:565
 msgid "Search now"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:573
+#: includes/class-pncp-copyfind-admin.php:585
 msgid "Back to the copies found"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:575
+#: includes/class-pncp-copyfind-admin.php:587
 msgid "Read it, change what is needed, copy it and send it yourself (by email or the host’s form). ScrapeLock sends nothing. This is not legal advice."
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:577
+#: includes/class-pncp-copyfind-admin.php:589
 msgid "Your name and postal address are missing: add them under Settings on the main view, a notice needs them."
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:579
+#: includes/class-pncp-copyfind-admin.php:591
 msgid "Notice"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:595
+#: includes/class-pncp-copyfind-admin.php:607
 msgid "Mark the notice as sent"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:609
+#: includes/class-pncp-copyfind-admin.php:621
 msgid "Mark as removed"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:611
+#: includes/class-pncp-copyfind-admin.php:623
 msgid "Where to send it"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:613
+#: includes/class-pncp-copyfind-admin.php:625
 msgid "The hosting company of the site (its abuse address) and the registrar of the domain: look them up below."
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:614
+#: includes/class-pncp-copyfind-admin.php:626
 msgid "The site itself: its contact page or the copyright agent it names."
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:615
+#: includes/class-pncp-copyfind-admin.php:627
 msgid "Google’s form to remove the copy from its search results"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:630
+#: includes/class-pncp-copyfind-admin.php:642
 msgid "Look up the abuse contacts"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:631
+#: includes/class-pncp-copyfind-admin.php:643
 msgid "Asks rdap.org (and the registry it points to) about the domain and the address of the copy, on this click only."
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:638
+#: includes/class-pncp-copyfind-admin.php:650
 msgid "Domain"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:639
+#: includes/class-pncp-copyfind-admin.php:651
 msgid "Registrar"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:640
+#: includes/class-pncp-copyfind-admin.php:652
 msgid "Abuse contact of the registrar"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:641
+#: includes/class-pncp-copyfind-admin.php:653
 msgid "Server address"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:642
+#: includes/class-pncp-copyfind-admin.php:654
 msgid "Network (hosting)"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:643
+#: includes/class-pncp-copyfind-admin.php:655
 msgid "Abuse contact of the hosting"
 msgstr ""
 
-#: includes/class-pncp-copyfind-admin.php:653
+#: includes/class-pncp-copyfind-admin.php:665
 msgid "A site behind a CDN (Cloudflare and the like) shows the CDN as its hosting: the CDN forwards abuse reports to the real host."
 msgstr ""
 
@@ -11101,119 +10904,123 @@ msgstr ""
 msgid "Added as #%d."
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:111
+#: includes/class-pncp-copyfind.php:116
 msgid "New"
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:112
+#: includes/class-pncp-copyfind.php:117
 msgid "Ignored"
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:113
+#: includes/class-pncp-copyfind.php:118
 msgid "Notice sent"
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:114
+#: includes/class-pncp-copyfind.php:119
 msgid "Removed"
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:916
+#: includes/class-pncp-copyfind.php:918
+msgid "Google ended its Custom Search JSON API on 1 January 2027, so the automatic search no longer runs and nothing is sent. Use the search links next to each phrase, they are free and open in your browser."
+msgstr ""
+
+#: includes/class-pncp-copyfind.php:951
 msgid "The automatic search is off or has no API key and search engine ID."
 msgstr ""
 
 #. translators: %s: date and time
-#: includes/class-pncp-copyfind.php:922
+#: includes/class-pncp-copyfind.php:961
 #, php-format
 msgid "Paused after an error until %s."
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:929
+#: includes/class-pncp-copyfind.php:968
 msgid "Another search is running."
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:996
+#: includes/class-pncp-copyfind.php:1035
 msgid "No query left for today, or no post with a fingerprint."
 msgstr ""
 
 #. translators: 1: HTTP status, 2: the message of the API
-#: includes/class-pncp-copyfind.php:1044
+#: includes/class-pncp-copyfind.php:1082
 #, php-format
 msgid "The search API answered %1$d. %2$s"
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1111
-#: includes/class-pncp-copyfind.php:1233
+#: includes/class-pncp-copyfind.php:1149
+#: includes/class-pncp-copyfind.php:1271
 msgid "Not a web address."
 msgstr ""
 
 #. translators: %d: HTTP status
-#: includes/class-pncp-copyfind.php:1127
+#: includes/class-pncp-copyfind.php:1165
 #, php-format
 msgid "The page answered %d."
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1151
+#: includes/class-pncp-copyfind.php:1189
 msgid "Subject: DMCA copyright infringement notice"
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1153
+#: includes/class-pncp-copyfind.php:1191
 msgid "To whom it may concern,"
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1155
+#: includes/class-pncp-copyfind.php:1193
 msgid "I am the owner of the copyright in the work described below, which is being used without my permission."
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1157
+#: includes/class-pncp-copyfind.php:1195
 msgid "1. The copyrighted work:"
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1161
+#: includes/class-pncp-copyfind.php:1199
 msgid "2. The infringing material, which I ask you to remove or disable access to:"
 msgstr ""
 
 #. translators: %s: a phrase copied from the original
-#: includes/class-pncp-copyfind.php:1167
+#: includes/class-pncp-copyfind.php:1205
 #, php-format
 msgid "For example, this text was copied word for word: \"%s\""
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1175
+#: includes/class-pncp-copyfind.php:1213
 msgid "3. My contact information:"
 msgstr ""
 
 #. translators: %s: phone number
-#: includes/class-pncp-copyfind.php:1186
+#: includes/class-pncp-copyfind.php:1224
 #, php-format
 msgid "Phone: %s"
 msgstr ""
 
 #. translators: %s: email address
-#: includes/class-pncp-copyfind.php:1189
+#: includes/class-pncp-copyfind.php:1227
 #, php-format
 msgid "Email: %s"
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1194
+#: includes/class-pncp-copyfind.php:1232
 msgid "I have a good faith belief that use of the material in the manner complained of is not authorized by the copyright owner, its agent, or the law."
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1196
+#: includes/class-pncp-copyfind.php:1234
 msgid "I swear, under penalty of perjury, that the information in this notification is accurate and that I am the copyright owner, or am authorized to act on behalf of the owner, of an exclusive right that is allegedly infringed."
 msgstr ""
 
-#: includes/class-pncp-copyfind.php:1198
+#: includes/class-pncp-copyfind.php:1236
 msgid "Signature:"
 msgstr ""
 
 #. translators: %s: date
-#: includes/class-pncp-copyfind.php:1201
+#: includes/class-pncp-copyfind.php:1239
 #, php-format
 msgid "Date: %s"
 msgstr ""
 
 #. translators: %d: HTTP status
-#: includes/class-pncp-copyfind.php:1299
+#: includes/class-pncp-copyfind.php:1337
 #, php-format
 msgid "RDAP answered %d."
 msgstr ""
@@ -11849,21 +11656,21 @@ msgstr ""
 msgid "Unavailable"
 msgstr ""
 
-#: includes/class-pncp-fluent-community.php:164
+#: includes/class-pncp-fluent-community.php:153
 msgid "FluentCommunity: members' portal reads count per account, at 4× this limit."
 msgstr ""
 
-#: includes/class-pncp-fluent-community.php:165
+#: includes/class-pncp-fluent-community.php:154
 msgid "Signed-in members' reads of /wp-json/fluent-community/ count per account, not per IP address, up to four times this limit per minute, and toward “Pages per minute per signed-in account”, four reads as one page. Over it, only that account gets “Too many requests” and the log shows its username. Guests count toward this limit as usual."
 msgstr ""
 
 #. translators: %s: a path prefix, e.g. /hub
-#: includes/class-pncp-fluent-community.php:183
+#: includes/class-pncp-fluent-community.php:172
 #, php-format
 msgid "Also counted: %s, because FluentCommunity is active."
 msgstr ""
 
-#: includes/class-pncp-fluent-community.php:186
+#: includes/class-pncp-fluent-community.php:175
 msgid "Your list above is not changed. Its REST reads by signed-in members count per account, at four times the REST API limit."
 msgstr ""
 
@@ -12665,7 +12472,7 @@ msgstr ""
 
 #: includes/class-pncp-hardening.php:2775
 #: includes/class-pncp-lockdown-activity.php:231
-#: includes/class-pncp-lockdown.php:5642
+#: includes/class-pncp-lockdown.php:5629
 msgid "When"
 msgstr ""
 
@@ -12738,7 +12545,7 @@ msgid "ScrapeLock pre-cache check"
 msgstr ""
 
 #: includes/class-pncp-health.php:64
-#: includes/class-pncp-lockdown.php:4571
+#: includes/class-pncp-lockdown.php:4558
 msgid "ScrapeLock Lockdown"
 msgstr ""
 
@@ -13723,7 +13530,7 @@ msgid "WooCommerce limits per minute (cart / checkout, coupons)"
 msgstr ""
 
 #: includes/class-pncp-health.php:1959
-#: includes/class-pncp-options.php:2635
+#: includes/class-pncp-options.php:2653
 msgid "Blocked countries"
 msgstr ""
 
@@ -13953,7 +13760,7 @@ msgid "custom"
 msgstr ""
 
 #: includes/class-pncp-hub-admin.php:363
-#: includes/class-pncp-lockdown.php:5611
+#: includes/class-pncp-lockdown.php:5598
 msgid "Unlocked"
 msgstr ""
 
@@ -14364,7 +14171,7 @@ msgid "The site is locked again. These code files were added, changed or removed
 msgstr ""
 
 #: includes/class-pncp-integrity.php:1462
-#: includes/class-pncp-lockdown.php:5624
+#: includes/class-pncp-lockdown.php:5611
 msgid "Changed files found"
 msgstr ""
 
@@ -14427,9 +14234,9 @@ msgstr ""
 
 #: includes/class-pncp-integrity.php:2106
 #: includes/class-pncp-lockdown-activity.php:272
-#: includes/class-pncp-lockdown.php:4556
-#: includes/class-pncp-lockdown.php:4919
-#: includes/class-pncp-lockdown.php:5698
+#: includes/class-pncp-lockdown.php:4543
+#: includes/class-pncp-lockdown.php:4906
+#: includes/class-pncp-lockdown.php:5685
 msgid "Only administrators can lock and unlock the site."
 msgstr ""
 
@@ -14557,7 +14364,7 @@ msgid "Take a new fingerprint"
 msgstr ""
 
 #. translators: 1: number of entries, 2: date
-#: includes/class-pncp-ip.php:594
+#: includes/class-pncp-ip.php:586
 #, php-format
 msgid "%1$s entry, updated %2$s"
 msgid_plural "%1$s entries, updated %2$s"
@@ -14565,7 +14372,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: IP ranges, e.g. 160.79.104.0/21
-#: includes/class-pncp-ip.php:601
+#: includes/class-pncp-ip.php:593
 #, php-format
 msgid "(plus %s)"
 msgstr ""
@@ -14633,7 +14440,7 @@ msgid "Nothing was blocked so far."
 msgstr ""
 
 #: includes/class-pncp-lockdown-activity.php:231
-#: includes/class-pncp-lockdown.php:5642
+#: includes/class-pncp-lockdown.php:5629
 msgid "User"
 msgstr ""
 
@@ -14648,6 +14455,10 @@ msgid "%d row in total."
 msgid_plural "%d rows in total."
 msgstr[0] ""
 msgstr[1] ""
+
+#: includes/class-pncp-lockdown-activity.php:247
+msgid "Download as CSV"
+msgstr ""
 
 #. translators: %s: time of day
 #: includes/class-pncp-lockdown-auto.php:146
@@ -14698,12 +14509,12 @@ msgid "Unlocked until %s, then it locks again by itself"
 msgstr ""
 
 #: includes/class-pncp-lockdown-auto.php:252
-#: includes/class-pncp-lockdown.php:4414
+#: includes/class-pncp-lockdown.php:4401
 msgid "Lock now"
 msgstr ""
 
 #: includes/class-pncp-lockdown-auto.php:260
-#: includes/class-pncp-lockdown.php:4607
+#: includes/class-pncp-lockdown.php:4594
 msgid "Lockdown page"
 msgstr ""
 
@@ -14859,7 +14670,7 @@ msgid "Addresses, one per line"
 msgstr ""
 
 #: includes/class-pncp-lockdown-panel.php:180
-#: includes/class-pncp-lockdown.php:4909
+#: includes/class-pncp-lockdown.php:4896
 msgid "Code from the authenticator app"
 msgstr ""
 
@@ -15077,190 +14888,190 @@ msgstr ""
 msgid "This site is locked: plugins, themes and WordPress cannot be installed, updated or deleted until it is unlocked on the Lockdown page."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:2195
+#: includes/class-pncp-lockdown.php:2182
 msgid "the files were not taken into the fingerprint: no genuine fingerprint, or no official checksums for the new version"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:2197
+#: includes/class-pncp-lockdown.php:2184
 msgid "a new fingerprint is being taken"
 msgstr ""
 
 #. translators: 1: number of files, 2: number of files
-#: includes/class-pncp-lockdown.php:2200
+#: includes/class-pncp-lockdown.php:2187
 #, php-format
 msgid "%1$d files taken into the fingerprint, %2$d removed from it"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:2402
+#: includes/class-pncp-lockdown.php:2389
 msgid "The site is locked with ScrapeLock Lockdown: the email address and password of staff accounts are kept as they are. To change them, unlock first (or add SCRAPELOCK_UNLOCK to wp-config.php: wp config set SCRAPELOCK_UNLOCK true --raw --type=constant)."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:2465
-#: includes/class-pncp-lockdown.php:2550
+#: includes/class-pncp-lockdown.php:2452
+#: includes/class-pncp-lockdown.php:2537
 msgid "This site is locked: account details of staff cannot be changed until an administrator unlocks it."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:2508
+#: includes/class-pncp-lockdown.php:2495
 msgid "Someone asked for a password reset of your account. Password resets of staff accounts are off while the site is locked with ScrapeLock Lockdown, so no reset link was sent. If it was not you, you can ignore this email."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:2509
+#: includes/class-pncp-lockdown.php:2496
 msgid "If you still know your password, sign in: you can always reach the Dashboard and the Lockdown page while the site is locked, and unlock it with your authenticator app or a recovery code."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:2511
+#: includes/class-pncp-lockdown.php:2498
 msgid "Password reset while the site is locked"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:2539
+#: includes/class-pncp-lockdown.php:2526
 msgid "This application password was added while the site was locked and cannot be used."
 msgstr ""
 
 #. translators: %s: length of time, e.g. "15 mins"
-#: includes/class-pncp-lockdown.php:3326
+#: includes/class-pncp-lockdown.php:3313
 #, php-format
 msgid "Someone typed several wrong authenticator codes on the Lockdown page. Further codes from that account and IP are refused for %s. If it was not you, change that account's password and sign out its other sessions on the Lockdown page."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:3327
+#: includes/class-pncp-lockdown.php:3314
 msgid "account and IP"
 msgstr ""
 
 #. translators: %s: length of time, e.g. "1 hour"
-#: includes/class-pncp-lockdown.php:3331
+#: includes/class-pncp-lockdown.php:3318
 #, php-format
 msgid "Many wrong authenticator codes were typed on the Lockdown page with the same account. Further app codes from that account are refused for %s; recovery codes still work. If it was not you, change that account's password and sign out its other sessions on the Lockdown page."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:3332
+#: includes/class-pncp-lockdown.php:3319
 msgid "account"
 msgstr ""
 
 #. translators: %s: length of time, e.g. "1 hour"
-#: includes/class-pncp-lockdown.php:3336
+#: includes/class-pncp-lockdown.php:3323
 #, php-format
 msgid "Many wrong codes on the Lockdown page came from the same IP. Further codes from that IP are refused for %s."
 msgstr ""
 
 #. translators: %s: length of time, e.g. "1 hour"
-#: includes/class-pncp-lockdown.php:3341
+#: includes/class-pncp-lockdown.php:3328
 #, php-format
 msgid "Many wrong codes were typed on the Lockdown page, from several accounts or IPs. App codes are refused on the whole site for up to %s; recovery codes still work. Check who has administrator access to the site."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:3342
+#: includes/class-pncp-lockdown.php:3329
 msgid "whole site"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:3345
+#: includes/class-pncp-lockdown.php:3332
 msgid "Too many wrong lockdown codes"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:3449
+#: includes/class-pncp-lockdown.php:3436
 msgid "A lockdown recovery code was used"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:3449
+#: includes/class-pncp-lockdown.php:3436
 msgid "A recovery code was used on the Lockdown page. If it was not you, change the administrators' passwords and create new recovery codes."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:3972
+#: includes/class-pncp-lockdown.php:3959
 #, php-format
 msgid "database connection %d"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:3973
+#: includes/class-pncp-lockdown.php:3960
 msgid "unknown database connection"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:3978
+#: includes/class-pncp-lockdown.php:3965
 msgid "The lock for Lockdown codes was held from outside"
 msgstr ""
 
 #. translators: %s: e.g. "database connection 42"
-#: includes/class-pncp-lockdown.php:3980
+#: includes/class-pncp-lockdown.php:3967
 #, php-format
 msgid "A connection to the database (%s) held the lock that Lockdown uses while it checks a code, for longer than any code check takes. Codes are now checked with ScrapeLock's own lock instead, so they still work. Only someone with the database password can do this: change that password (and the keys in wp-config.php), and check who has access to the database."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4294
+#: includes/class-pncp-lockdown.php:4281
 #, php-format
 msgid "User: %s"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4296
+#: includes/class-pncp-lockdown.php:4283
 #, php-format
 msgid "IP: %s"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4353
+#: includes/class-pncp-lockdown.php:4340
 msgid "Please wait…"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4368
+#: includes/class-pncp-lockdown.php:4355
 msgid "ScrapeLock Lockdown is off from the server: SCRAPELOCK_UNLOCK is set in wp-config.php. Remove that line as soon as you can."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4376
+#: includes/class-pncp-lockdown.php:4363
 msgid "The ScrapeLock lock is not protected yet."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4376
+#: includes/class-pncp-lockdown.php:4363
 msgid "Add the lock line shown on the Lockdown page to wp-config.php."
 msgstr ""
 
 #. translators: %d: number of updates
-#: includes/class-pncp-lockdown.php:4387
+#: includes/class-pncp-lockdown.php:4374
 #, php-format
 msgid "%d update is waiting and cannot be installed while the site is locked."
 msgid_plural "%d updates are waiting and cannot be installed while the site is locked."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-lockdown.php:4389
+#: includes/class-pncp-lockdown.php:4376
 msgid "One of them is a security and maintenance release of WordPress: install it soon."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4391
+#: includes/class-pncp-lockdown.php:4378
 msgid "Unlock for a while, update, then lock again."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4391
-#: includes/class-pncp-lockdown.php:4402
-#: includes/class-pncp-lockdown.php:4598
-#: includes/class-pncp-lockdown.php:5436
+#: includes/class-pncp-lockdown.php:4378
+#: includes/class-pncp-lockdown.php:4389
+#: includes/class-pncp-lockdown.php:4585
+#: includes/class-pncp-lockdown.php:5423
 #: includes/class-pncp-login.php:1743
 msgid "Unlock"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4395
+#: includes/class-pncp-lockdown.php:4382
 msgid "You can keep working on orders, products, coupons, reports and content. Plugins, themes, menus and widgets, users, settings, import and export stay frozen until an administrator unlocks the site with the authenticator app."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4395
+#: includes/class-pncp-lockdown.php:4382
 msgid "Changes from wp-admin are disabled until an administrator unlocks the site with the authenticator app."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4398
+#: includes/class-pncp-lockdown.php:4385
 msgid "You can look at your profile; changes to it are not saved while the site is locked."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4400
+#: includes/class-pncp-lockdown.php:4387
 msgid "This site is locked."
 msgstr ""
 
 #. translators: %s: time
-#: includes/class-pncp-lockdown.php:4410
+#: includes/class-pncp-lockdown.php:4397
 #, php-format
 msgid "The site is unlocked until %s, then it locks again by itself."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4424
+#: includes/class-pncp-lockdown.php:4411
 msgid "What you change through WordPress in this browser session is kept when it locks again: plugins you activate or deactivate, the theme, the site address, the administration email, roles, administrators you add and ScrapeLock settings. Changes made any other way (directly in the database, from another session or with WP-CLI) are put back."
 msgstr ""
 
 #. translators: %d: number of accounts
-#: includes/class-pncp-lockdown.php:4430
+#: includes/class-pncp-lockdown.php:4417
 #, php-format
 msgid "%d new administrator"
 msgid_plural "%d new administrators"
@@ -15268,957 +15079,957 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: list of settings
-#: includes/class-pncp-lockdown.php:4433
+#: includes/class-pncp-lockdown.php:4420
 #, php-format
 msgid "Kept so far: %s."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4435
+#: includes/class-pncp-lockdown.php:4422
 msgid "Nothing changed so far."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4518
+#: includes/class-pncp-lockdown.php:4505
 msgid "Lost the phone? Type one of your recovery codes instead of an app code."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4519
+#: includes/class-pncp-lockdown.php:4506
 msgid "No recovery code left? With access to the server files, add define( 'SCRAPELOCK_UNLOCK', true ); to wp-config.php (FTP, the hosting file manager, or over SSH: wp config set SCRAPELOCK_UNLOCK true --raw --type=constant). The lock is off while the line is there: remove the app on the Lockdown page, connect a new one and lock again, then remove the line (wp config delete SCRAPELOCK_UNLOCK)."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4521
+#: includes/class-pncp-lockdown.php:4508
 #, php-format
 msgid "wp-admin does not open (another plugin or the theme sends accounts without administrator rights away from it)? Sign in and unlock at %s"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4532
+#: includes/class-pncp-lockdown.php:4519
 msgid "Lost the phone? Type one of your recovery codes in the unlock field instead of an app code."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4533
+#: includes/class-pncp-lockdown.php:4520
 msgid "No recovery code left? With access to the server files, add this line to wp-config.php (FTP, the hosting file manager, or over SSH with WP-CLI):"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4535
+#: includes/class-pncp-lockdown.php:4522
 msgid "The lock is off while the line is there: remove the app on the Lockdown page, connect a new one and lock again, then remove the line."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4536
+#: includes/class-pncp-lockdown.php:4523
 msgid "wp-admin does not open, because another plugin or the theme sends accounts without administrator rights away from it?"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4537
+#: includes/class-pncp-lockdown.php:4524
 msgid "Unlock on the sign-in page"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4538
+#: includes/class-pncp-lockdown.php:4525
 msgid "Deleting the guard file in wp-content/mu-plugins does not unlock the site: the lock is kept in the database too."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4569
-#: includes/class-pncp-lockdown.php:4707
+#: includes/class-pncp-lockdown.php:4556
+#: includes/class-pncp-lockdown.php:4694
 msgid "Unlock the site"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4574
+#: includes/class-pncp-lockdown.php:4561
 msgid "Another plugin or the theme sent you away from wp-admin: while the site is locked your account has no administrator rights, and it keeps such accounts out. Unlock here; with the site unlocked, wp-admin opens again."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4579
+#: includes/class-pncp-lockdown.php:4566
 msgid "SCRAPELOCK_UNLOCK is set in wp-config.php, so the lock is not applied."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4581
+#: includes/class-pncp-lockdown.php:4568
 msgid "The site is locked: plugins, themes, users, settings and content are frozen until it is unlocked with the code from your authenticator app or a recovery code."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4585
-#: includes/class-pncp-lockdown.php:4909
+#: includes/class-pncp-lockdown.php:4572
+#: includes/class-pncp-lockdown.php:4896
 msgid "Code from the authenticator app (or a recovery code)"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4586
-#: includes/class-pncp-lockdown.php:5424
+#: includes/class-pncp-lockdown.php:4573
+#: includes/class-pncp-lockdown.php:5411
 msgid "Unlock for"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4588
-#: includes/class-pncp-lockdown.php:5426
+#: includes/class-pncp-lockdown.php:4575
+#: includes/class-pncp-lockdown.php:5413
 msgid "15 minutes"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4589
-#: includes/class-pncp-lockdown.php:5427
+#: includes/class-pncp-lockdown.php:4576
+#: includes/class-pncp-lockdown.php:5414
 msgid "30 minutes"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4591
-#: includes/class-pncp-lockdown.php:5429
+#: includes/class-pncp-lockdown.php:4578
+#: includes/class-pncp-lockdown.php:5416
 msgid "2 hours"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4592
-#: includes/class-pncp-lockdown.php:5430
+#: includes/class-pncp-lockdown.php:4579
+#: includes/class-pncp-lockdown.php:5417
 msgid "Until I lock it again"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4597
-#: includes/class-pncp-lockdown.php:5435
+#: includes/class-pncp-lockdown.php:4584
+#: includes/class-pncp-lockdown.php:5422
 msgid "Also sign out all other sessions of this account"
 msgstr ""
 
 #. translators: %s: time
-#: includes/class-pncp-lockdown.php:4603
+#: includes/class-pncp-lockdown.php:4590
 #, php-format
 msgid "Unlocked until %s, then it locks again by itself."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4605
+#: includes/class-pncp-lockdown.php:4592
 msgid "The site is not locked."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4607
+#: includes/class-pncp-lockdown.php:4594
 msgid "Dashboard"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4609
-#: includes/class-pncp-lockdown.php:4711
+#: includes/class-pncp-lockdown.php:4596
+#: includes/class-pncp-lockdown.php:4698
 msgid "Cannot use the app?"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4664
-#: includes/class-pncp-lockdown.php:4697
-#: includes/class-pncp-lockdown.php:5391
+#: includes/class-pncp-lockdown.php:4651
+#: includes/class-pncp-lockdown.php:4684
+#: includes/class-pncp-lockdown.php:5378
 msgid "The site is locked"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4699
+#: includes/class-pncp-lockdown.php:4686
 msgid "The site is unlocked for a while, but only in the browser session that unlocked it. This session (another browser, another device, or a new sign-in) stays locked until then."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4701
+#: includes/class-pncp-lockdown.php:4688
 msgid "ScrapeLock Lockdown is on: you can keep working on orders, products, coupons, reports and content, but plugins, themes, menus and widgets, users, settings, import and export are frozen. This keeps the site safe even if someone has stolen a password."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4702
+#: includes/class-pncp-lockdown.php:4689
 msgid "ScrapeLock Lockdown is on, so nothing can be changed right now: plugins, themes, users, settings and content are frozen. This keeps the site safe even if someone has stolen a password."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4704
+#: includes/class-pncp-lockdown.php:4691
 msgid "To make this change, unlock the site with the code from your authenticator app, then lock it again when you are done."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4705
+#: includes/class-pncp-lockdown.php:4692
 msgid "To make this change, ask an administrator to unlock the site."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4708
+#: includes/class-pncp-lockdown.php:4695
 msgid "Back to the Dashboard"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4714
+#: includes/class-pncp-lockdown.php:4701
 msgid "Technical detail"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4846
+#: includes/class-pncp-lockdown.php:4833
 msgid "WordPress security and maintenance release (install it soon):"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4847
+#: includes/class-pncp-lockdown.php:4834
 msgid "WordPress:"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4848
+#: includes/class-pncp-lockdown.php:4835
 msgid "Plugins:"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4849
+#: includes/class-pncp-lockdown.php:4836
 msgid "Themes:"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4867
+#: includes/class-pncp-lockdown.php:4854
 msgid "These updates are waiting, and WordPress cannot install them while the site is locked: not even its own security releases. To install them, unlock the site for a while on the Lockdown page (30 minutes is usually enough), install the updates, then lock it again (or let it lock again by itself)."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4870
+#: includes/class-pncp-lockdown.php:4857
 msgid "The filter pncp_lockdown_allow_core_minor is on: WordPress may install its security and maintenance release by itself, if its automatic updates are on. Plugins and themes still wait for an unlock."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4872
+#: includes/class-pncp-lockdown.php:4859
 msgid "Updates are waiting while the site is locked"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4926
+#: includes/class-pncp-lockdown.php:4913
 msgid "While the site is locked, nobody can change it from wp-admin, the REST API or XML-RPC, not even an administrator or someone who stole a password: no plugins, themes or updates, no file editing, no new users or role changes, no settings, no content changes. Visitors and customers are not affected. Locking and unlocking need a code from your authenticator app."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4930
+#: includes/class-pncp-lockdown.php:4917
 msgid "Unlocked from the server."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4930
+#: includes/class-pncp-lockdown.php:4917
 msgid "SCRAPELOCK_UNLOCK is set in wp-config.php, so the lock is not applied. You can remove the authenticator below and connect a new one; then remove that line from wp-config.php."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4933
+#: includes/class-pncp-lockdown.php:4920
 msgid "The app secret cannot be read: the security keys in wp-config.php have changed. Unlock with a recovery code, or from the server, then connect the app again."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4953
-#: includes/class-pncp-lockdown.php:4998
+#: includes/class-pncp-lockdown.php:4940
+#: includes/class-pncp-lockdown.php:4985
 msgid "The Lockdown data in the database was changed outside WordPress, so its code cannot be trusted and the site stays locked. To unlock, add define( 'SCRAPELOCK_UNLOCK', true ); to wp-config.php, remove the app on this page, set it up again and lock. Then remove the line."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4982
+#: includes/class-pncp-lockdown.php:4969
 msgid "The authenticator app is connected. You can lock the site now."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4983
+#: includes/class-pncp-lockdown.php:4970
 msgid "The site is locked."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4984
+#: includes/class-pncp-lockdown.php:4971
 msgid "The site is unlocked."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4985
+#: includes/class-pncp-lockdown.php:4972
 msgid "New recovery codes created. The old ones no longer work."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4986
+#: includes/class-pncp-lockdown.php:4973
 msgid "The authenticator app was removed and the lock is off."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4987
+#: includes/class-pncp-lockdown.php:4974
 msgid "Setup cancelled."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4988
+#: includes/class-pncp-lockdown.php:4975
 msgid "Wrong or expired code. Wait for a new code in the app and try again."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4990
+#: includes/class-pncp-lockdown.php:4977
 msgid "Another code was being checked at the same moment. Try again. If this keeps coming back, something is holding the lock for code checks (see the events below); to get in anyway, add define( 'SCRAPELOCK_UNLOCK', true ); to wp-config.php."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4991
+#: includes/class-pncp-lockdown.php:4978
 msgid "All other sessions of your account were signed out. You are still signed in here."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4992
+#: includes/class-pncp-lockdown.php:4979
 msgid "The site is unlocked, and all other sessions of your account were signed out."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4993
+#: includes/class-pncp-lockdown.php:4980
 msgid "That action is not possible right now."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4994
+#: includes/class-pncp-lockdown.php:4981
 msgid "The frozen roles were saved."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4995
+#: includes/class-pncp-lockdown.php:4982
 msgid "The file integrity check is done."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4996
+#: includes/class-pncp-lockdown.php:4983
 msgid "The quarantine setting was saved."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4997
+#: includes/class-pncp-lockdown.php:4984
 msgid "Tick the box to confirm that you have saved your recovery codes and understand how to unlock the site."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:4999
+#: includes/class-pncp-lockdown.php:4986
 msgid "The site was not locked: the guard file wp-content/mu-plugins/scrapelock-lockdown-guard.php could not be written, because WordPress cannot write files to that folder directly. Without it, someone who can change the database directly (for example through a vulnerable plugin) could unlock the site. Let the web server write to wp-content/mu-plugins (create the folder if it is missing), then lock again. Or tick \"Lock without the guard file (weaker)\"."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5000
+#: includes/class-pncp-lockdown.php:4987
 msgid "The change could not be saved: the database refused the write. Nothing was changed; your code was not used up and the site is as it was. Try again in a moment; if it keeps failing, check the database (disk space, read-only mode) or the PHP error log."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5001
+#: includes/class-pncp-lockdown.php:4988
 msgid "The site was not unlocked: the guard file wp-content/mu-plugins/scrapelock-lockdown-guard.php could not be changed. Check that the web server may write to that folder, or unlock from the server with SCRAPELOCK_UNLOCK."
 msgstr ""
 
 #. translators: %s: list of accounts, e.g. "bob (#5), eve (#7)"
-#: includes/class-pncp-lockdown.php:5024
+#: includes/class-pncp-lockdown.php:5011
 #, php-format
 msgid "Check these accounts: they got administrator rights directly in the database while the site was locked, and can sign in and administer the site now that it is unlocked. Remove their rights or delete them if you did not give them: %s"
 msgstr ""
 
 #. translators: %s: date and time
-#: includes/class-pncp-lockdown.php:5037
+#: includes/class-pncp-lockdown.php:5024
 #, php-format
 msgid "Too many wrong codes from this IP. Try again after %s."
 msgstr ""
 
 #. translators: %s: date and time
-#: includes/class-pncp-lockdown.php:5041
+#: includes/class-pncp-lockdown.php:5028
 #, php-format
 msgid "Too many wrong codes. App codes are refused until %s. You can still unlock with a recovery code."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5043
+#: includes/class-pncp-lockdown.php:5030
 msgid "Too many wrong codes. Try again later."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5052
+#: includes/class-pncp-lockdown.php:5039
 msgid "wp-config.php still has the lock line define( 'SCRAPELOCK_LOCKED', ... ); of a lock that has ended. Remove that line now: while it is there, if the Lockdown data is deleted from the database, the site locks again, and only SCRAPELOCK_UNLOCK or removing the line opens it."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5072
+#: includes/class-pncp-lockdown.php:5059
 msgid "wp-config.php has the lock line of this lock: if the Lockdown data in the database is deleted, changed or put back from an older copy, the site stays locked."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5074
+#: includes/class-pncp-lockdown.php:5061
 msgid "It is the only copy of the lock outside the database: keep it until you unlock \"until I lock it again\", then remove it. An unlock for a while does not need any change to it."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5085
+#: includes/class-pncp-lockdown.php:5072
 msgid "The SCRAPELOCK_LOCKED line in wp-config.php is from an earlier lock: replace it with this one."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5087
+#: includes/class-pncp-lockdown.php:5074
 msgid "The SCRAPELOCK_LOCKED line in wp-config.php does not belong to this site (the line of another site, changed by hand, or the keys in wp-config.php were changed since), so it is not used: replace it with this one."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5090
+#: includes/class-pncp-lockdown.php:5077
 msgid "The lock is not protected yet: add this line to wp-config.php"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5091
+#: includes/class-pncp-lockdown.php:5078
 msgid "WordPress cannot write to any folder of wp-content on this server, so neither the guard file nor the lock file could be written: for now everything about the lock is in the database only, and someone who can change the database directly could delete it so that the site looks as if it had never been locked. Add this line to wp-config.php by hand (FTP or your hosting panel), above the line \"That's all, stop editing!\". It is signed with this site's keys and only says that this site is locked: while it is there, the site stays locked whatever the database says, until you unlock it with the app."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5093
+#: includes/class-pncp-lockdown.php:5080
 msgid "Optional: a second copy of the lock in wp-config.php"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5094
+#: includes/class-pncp-lockdown.php:5081
 msgid "The guard file or the lock file already keeps the lock outside the database. For one more copy that the web server cannot change, add this line to wp-config.php: if someone deletes those files and the Lockdown data in the database, the site still stays locked."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5099
+#: includes/class-pncp-lockdown.php:5086
 msgid "Line for wp-config.php"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5101
+#: includes/class-pncp-lockdown.php:5088
 msgid "An unlock for a while needs no change to the line. When you unlock \"until I lock it again\", remove it; the next lock gets a new one. Lost the phone and the recovery codes? SCRAPELOCK_UNLOCK still works as described below."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5103
+#: includes/class-pncp-lockdown.php:5090
 msgid "Multisite: one line for the whole network, as the lock covers every site."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5115
+#: includes/class-pncp-lockdown.php:5102
 msgid "Important: there is only one way to unlock"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5118
+#: includes/class-pncp-lockdown.php:5105
 msgid "The 6-digit code from the authenticator app on your phone unlocks the site, and, as you chose below, a code emailed to the addresses you set. There is no \"forgot code\" link, and no other administrator, your hosting company or ScrapeLock support can unlock it from WordPress."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5120
+#: includes/class-pncp-lockdown.php:5107
 msgid "Only the 6-digit code from the authenticator app on your phone unlocks the site. There is no reset by email or SMS, no \"forgot code\" link, and no other administrator, your hosting company or ScrapeLock support can unlock it from WordPress."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5122
+#: includes/class-pncp-lockdown.php:5109
 msgid "Backup: the 10 recovery codes shown once when you connect the app. Print them and keep them away from the phone; each one unlocks the site once."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5123
+#: includes/class-pncp-lockdown.php:5110
 msgid "Lost both the phone and the recovery codes? Only someone with access to the server files (FTP or your hosting panel) can unlock the site, by adding a line to wp-config.php."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5124
+#: includes/class-pncp-lockdown.php:5111
 msgid "While locked, password resets for staff are frozen too: if you forget your WordPress password, the same line in wp-config.php is the way back."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5126
+#: includes/class-pncp-lockdown.php:5113
 msgid "The app is tied to the security keys in wp-config.php (AUTH_KEY, AUTH_SALT). Some security plugins and hosting companies change them automatically, for example after a scan: the app codes then stop working and only a recovery code or the wp-config.php line unlocks the site. To avoid this, add a key of ScrapeLock's own to wp-config.php BEFORE you connect the app:"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5128
+#: includes/class-pncp-lockdown.php:5115
 msgid "The app is tied to the security keys in wp-config.php (AUTH_KEY, AUTH_SALT), which some security plugins and hosting companies change automatically. To tie it to a key of ScrapeLock's own instead: first remove the app below, then add SCRAPELOCK_KEY to wp-config.php, then connect the app again. Adding the key while the app is connected makes its codes stop working."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5142
+#: includes/class-pncp-lockdown.php:5129
 msgid "Multisite network"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5144
+#: includes/class-pncp-lockdown.php:5131
 msgid "The lock covers the whole network: locking or unlocking here does it for every site."
 msgstr ""
 
 #. translators: %d: number of sites
-#: includes/class-pncp-lockdown.php:5150
+#: includes/class-pncp-lockdown.php:5137
 #, php-format
 msgid "When you lock, ScrapeLock saves a signed copy of the plugins active on the whole network, the super admins, the network admin email and the registration setting, and of the protected settings and administrators of every site where ScrapeLock is active (up to %d sites). Each site checks its own copy and puts back what was changed directly in the database. An account made a super admin or a site administrator behind WordPress's back cannot sign in."
 msgstr ""
 
 #. translators: %d: number of sites
-#: includes/class-pncp-lockdown.php:5161
+#: includes/class-pncp-lockdown.php:5148
 #, php-format
 msgid "The guard file keeps the plugins active on the whole network (with ScrapeLock) and, for the first %d sites, their active plugins and theme as they were when you locked, from the start of every request."
 msgstr ""
 
 #. translators: %d: number of sites
-#: includes/class-pncp-lockdown.php:5172
+#: includes/class-pncp-lockdown.php:5159
 #, php-format
 msgid "Limits: sites added after you locked are not covered until you unlock and lock again. On a network with more than %d sites, the full copy of the settings of the other sites is saved on their first visit after you locked, from the values that still match the fingerprints taken when you locked: a setting changed directly in the database before that visit is reported, but apart from the active plugins and the theme it cannot be put back."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5182
+#: includes/class-pncp-lockdown.php:5169
 msgid "This network was locked with an earlier version of ScrapeLock: only the site where it was locked has a saved copy of its settings, and the super admins and the network plugins are not checked. Unlock and lock again to protect every site."
 msgstr ""
 
 #. translators: 1: number of sites, 2: number of sites
-#: includes/class-pncp-lockdown.php:5185
+#: includes/class-pncp-lockdown.php:5172
 #, php-format
 msgid "Sites covered by this lock: %1$d of %2$d (sites where ScrapeLock is not active are not counted as covered)."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5219
+#: includes/class-pncp-lockdown.php:5206
 msgid "Plugins"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5220
+#: includes/class-pncp-lockdown.php:5207
 msgid "Installing, uploading a zip, updating, deleting, activating and deactivating plugins, including ScrapeLock itself."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5221
+#: includes/class-pncp-lockdown.php:5208
 msgid "Automatic plugin updates."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5223
+#: includes/class-pncp-lockdown.php:5210
 msgid "Themes"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5224
+#: includes/class-pncp-lockdown.php:5211
 msgid "Installing, updating, deleting and switching themes; automatic theme updates."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5225
+#: includes/class-pncp-lockdown.php:5212
 msgid "The Customizer, the Site Editor, menus, widgets and the option pages of themes, for every role."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5228
+#: includes/class-pncp-lockdown.php:5215
 msgid "WordPress core updates, automatic updates and translation updates."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5229
+#: includes/class-pncp-lockdown.php:5216
 msgid "The plugin and theme file editor: no file can be changed through WordPress."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5231
+#: includes/class-pncp-lockdown.php:5218
 msgid "Users"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5232
+#: includes/class-pncp-lockdown.php:5219
 msgid "Creating and deleting users; changing roles; creating administrators, also by code. Shop managers can still edit the details of customers (not of staff), as WooCommerce allows."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5233
+#: includes/class-pncp-lockdown.php:5220
 msgid "Staff email and password changes (also of shop managers), \"lost password\" resets for staff, and new application passwords for staff. Existing application passwords of staff stop working."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5236
+#: includes/class-pncp-lockdown.php:5223
 msgid "Every settings page (General, Reading, Permalinks, WooCommerce with its payment methods, other plugins) and the ScrapeLock settings; import and export."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5237
+#: includes/class-pncp-lockdown.php:5224
 msgid "Also by code: active plugins, theme, site address, admin email, registration, default role, role definitions, ScrapeLock settings and the lock itself."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5240
+#: includes/class-pncp-lockdown.php:5227
 msgid "For frozen roles: creating, editing and deleting posts, pages, products, coupons, categories and media; comment moderation; processing orders in wp-admin."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5241
+#: includes/class-pncp-lockdown.php:5228
 msgid "For every staff role: HTML that can carry scripts."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5244
+#: includes/class-pncp-lockdown.php:5231
 msgid "wp-admin, admin-ajax, the REST API (also WooCommerce REST API keys of staff, e.g. an ERP that writes stock), XML-RPC, application passwords, and the code of other plugins for the protected items above."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5248
+#: includes/class-pncp-lockdown.php:5235
 msgid "Visitors browse the site; search engines and the bots you allow are not affected."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5249
+#: includes/class-pncp-lockdown.php:5236
 msgid "Customers order and pay, register, log in, edit their own account and reset their own password."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5250
+#: includes/class-pncp-lockdown.php:5237
 msgid "Comments from visitors, payment webhooks, cron jobs and the scheduled tasks of plugins."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5251
+#: includes/class-pncp-lockdown.php:5238
 msgid "Logging in (also for staff: frozen roles then only see the dashboard); the ScrapeLock bot protection and firewalls such as Wordfence."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5252
+#: includes/class-pncp-lockdown.php:5239
 msgid "Shop managers (unless their role is ticked below): orders and refunds, products and stock, coupons, reports and analytics, customers, posts, pages, media and comments."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5253
+#: includes/class-pncp-lockdown.php:5240
 msgid "Read-only XML feeds with a ScrapeLock token."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5257
+#: includes/class-pncp-lockdown.php:5244
 msgid "What exactly is locked"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5272
+#: includes/class-pncp-lockdown.php:5259
 msgid "What keeps working"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5278
+#: includes/class-pncp-lockdown.php:5265
 msgid "On this site"
 msgstr ""
 
 #. translators: %s: roles and number of users, e.g. "Administrator: 2, Editor: 1"
-#: includes/class-pncp-lockdown.php:5281
+#: includes/class-pncp-lockdown.php:5268
 #, php-format
 msgid "Staff accounts that keep only \"read\" while locked: %s."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5281
-#: includes/class-pncp-lockdown.php:5283
-#: includes/class-pncp-lockdown.php:5285
+#: includes/class-pncp-lockdown.php:5268
+#: includes/class-pncp-lockdown.php:5270
+#: includes/class-pncp-lockdown.php:5272
 #: includes/class-pncp-tester.php:710
 msgid "none"
 msgstr ""
 
 #. translators: %s: roles and number of users, e.g. "Shop manager: 2"
-#: includes/class-pncp-lockdown.php:5283
+#: includes/class-pncp-lockdown.php:5270
 #, php-format
 msgid "Staff accounts that keep their shop and content work while locked, without plugins, themes, menus and widgets, users, settings, import and export: %s."
 msgstr ""
 
 #. translators: %s: roles and number of users, e.g. "Subscriber: 120, Customer: 3000"
-#: includes/class-pncp-lockdown.php:5285
+#: includes/class-pncp-lockdown.php:5272
 #, php-format
 msgid "Accounts that keep working as usual while locked: %s."
 msgstr ""
 
 #. translators: 1: number of plugins, 2: theme name
-#: includes/class-pncp-lockdown.php:5287
+#: includes/class-pncp-lockdown.php:5274
 #, php-format
 msgid "%1$d active plugin and the theme \"%2$s\" stay exactly as they are."
 msgid_plural "%1$d active plugins and the theme \"%2$s\" stay exactly as they are."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-lockdown.php:5288
+#: includes/class-pncp-lockdown.php:5275
 msgid "Not covered: whoever can change the files or the database on the server (FTP, hosting panel, WP-CLI) controls the site with or without the lock."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5319
+#: includes/class-pncp-lockdown.php:5306
 msgid "Connect an authenticator app"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5320
+#: includes/class-pncp-lockdown.php:5307
 msgid "Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, Authy, 1Password or similar). Then click the button: a QR code appears for the app to scan."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5323
+#: includes/class-pncp-lockdown.php:5310
 msgid "Connect the app"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5339
+#: includes/class-pncp-lockdown.php:5326
 msgid "Scan the QR code"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5340
+#: includes/class-pncp-lockdown.php:5327
 msgid "In the app, add an account and scan this code. The QR code is created in your browser: the secret is not sent anywhere."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5342
+#: includes/class-pncp-lockdown.php:5329
 msgid "Cannot scan? Type this key in the app instead:"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5346
+#: includes/class-pncp-lockdown.php:5333
 msgid "Confirm"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5364
+#: includes/class-pncp-lockdown.php:5351
 msgid "Your recovery codes"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5365
+#: includes/class-pncp-lockdown.php:5352
 msgid "Print them or keep them somewhere safe, away from your phone. They are shown only now."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5365
+#: includes/class-pncp-lockdown.php:5352
 msgid "If you lose your phone, each code unlocks the site once."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5393
+#: includes/class-pncp-lockdown.php:5380
 msgid "Not protected yet: add the lock line shown above to wp-config.php."
 msgstr ""
 
 #. translators: %s: user name
-#: includes/class-pncp-lockdown.php:5401
+#: includes/class-pncp-lockdown.php:5388
 #, php-format
 msgid "Only for %s; the other staff stay as when locked."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5402
+#: includes/class-pncp-lockdown.php:5389
 msgid "Only in the browser session that unlocked: other sessions of this account, application passwords, XML-RPC and API keys stay as when locked until you unlock \"until I lock it again\". If you sign out, lock again and unlock."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5408
+#: includes/class-pncp-lockdown.php:5395
 msgid "The site is not locked"
 msgstr ""
 
 #. translators: %s: date and time
-#: includes/class-pncp-lockdown.php:5414
+#: includes/class-pncp-lockdown.php:5401
 #, php-format
 msgid "Locked since %s."
 msgstr ""
 
 #. translators: %d: number of updates
-#: includes/class-pncp-lockdown.php:5418
+#: includes/class-pncp-lockdown.php:5405
 #, php-format
 msgid "%d update is waiting. Unlock for a while to install it, then lock again."
 msgid_plural "%d updates are waiting. Unlock for a while to install them, then lock again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-lockdown.php:5442
+#: includes/class-pncp-lockdown.php:5429
 msgid "Lock again now"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5448
+#: includes/class-pncp-lockdown.php:5435
 msgid "I have printed or saved my recovery codes, and I understand that only the app, a recovery code or access to the server files can unlock the site."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5452
+#: includes/class-pncp-lockdown.php:5439
 msgid "AUTH_KEY and AUTH_SALT are not defined in wp-config.php, and neither is SCRAPELOCK_KEY, so WordPress keeps the keys Lockdown encrypts and signs its data with in the database: someone who can change the database directly could also read them and get around the lock. You can still lock, but for full protection add the keys to wp-config.php (from https://api.wordpress.org/secret-key/1.1/salt/) and connect the authenticator app again."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5456
+#: includes/class-pncp-lockdown.php:5443
 msgid "WordPress cannot write the guard file to wp-content/mu-plugins on this server. The guard keeps a signed copy of the lock outside the database, keeps the active plugins and the theme as they were from the start of every request and keeps ScrapeLock active. Let the web server write to that folder (create it if it is missing), then reload this page."
 msgstr ""
 
 #. translators: %s: folder
-#: includes/class-pncp-lockdown.php:5459
+#: includes/class-pncp-lockdown.php:5446
 #, php-format
 msgid "With the weaker lock, ScrapeLock writes a signed lock file to %s instead: if someone deletes or changes the Lockdown data in the database, the site stays locked, protected settings are put back and the alert goes to the address signed when you locked. It does not keep the active plugins and the theme from the start of every request, and someone who can change the database directly could still deactivate ScrapeLock itself."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5461
+#: includes/class-pncp-lockdown.php:5448
 msgid "No other folder of wp-content can be written either. With the weaker lock, this page then shows a line to add to wp-config.php by hand, define( 'SCRAPELOCK_LOCKED', '...' ); (signed with this site's keys): with it, if someone deletes or changes the Lockdown data in the database, the site stays locked, protected settings are put back while their saved copy is there and the alert goes to the address signed when you locked. Until the line is there, everything about the lock is kept in the database only: someone who can change the database directly can delete all of it, and the site then looks as if it had never been locked. This cannot be noticed or reported."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5464
+#: includes/class-pncp-lockdown.php:5451
 msgid "Lock without the guard file (weaker)"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5466
+#: includes/class-pncp-lockdown.php:5453
 msgid "Lock the site"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5475
+#: includes/class-pncp-lockdown.php:5462
 msgid "Recovery codes and app"
 msgstr ""
 
 #. translators: %d: number of codes
-#: includes/class-pncp-lockdown.php:5477
+#: includes/class-pncp-lockdown.php:5464
 #, php-format
 msgid "%d recovery code left."
 msgid_plural "%d recovery codes left."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-lockdown.php:5481
+#: includes/class-pncp-lockdown.php:5468
 msgid "Create new recovery codes"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5489
+#: includes/class-pncp-lockdown.php:5476
 msgid "Remove the authenticator app"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5497
+#: includes/class-pncp-lockdown.php:5484
 msgid "Lost your phone?"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5498
+#: includes/class-pncp-lockdown.php:5485
 msgid "Type one of your recovery codes in the unlock field instead of an app code. No codes left? Add this line to wp-config.php (FTP or your hosting panel), then remove the app here and connect a new one:"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5514
+#: includes/class-pncp-lockdown.php:5501
 msgid "Other sessions of your account"
 msgstr ""
 
 #. translators: %d: number of sessions
-#: includes/class-pncp-lockdown.php:5516
+#: includes/class-pncp-lockdown.php:5503
 #, php-format
 msgid "Your account is signed in %d time, counting this one."
 msgid_plural "Your account is signed in %d times, counting this one."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-lockdown.php:5516
+#: includes/class-pncp-lockdown.php:5503
 msgid "If someone else may be using your account (a stolen password or session), sign out everywhere else. This works while the site is locked too; you stay signed in here."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5520
+#: includes/class-pncp-lockdown.php:5507
 msgid "Sign out all other sessions of this account"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5536
+#: includes/class-pncp-lockdown.php:5523
 msgid "Who is frozen while locked"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5537
+#: includes/class-pncp-lockdown.php:5524
 msgid "What a locked site still allows each role:"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5539
+#: includes/class-pncp-lockdown.php:5526
 msgid "Administrators"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5539
+#: includes/class-pncp-lockdown.php:5526
 msgid "(and every role that can change plugins, themes, users or settings): always frozen. They keep only \"read\", and the owner unlocks the site here with the authenticator app."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5540
+#: includes/class-pncp-lockdown.php:5527
 msgid "Ticked roles"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5540
+#: includes/class-pncp-lockdown.php:5527
 msgid "keep only \"read\": they can log in and look, but not change anything. They cannot change their own email or password, and their application passwords cannot be used or added."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5541
+#: includes/class-pncp-lockdown.php:5528
 msgid "Unticked staff roles"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5541
+#: includes/class-pncp-lockdown.php:5528
 msgid "(shop managers by default) keep their work: orders and refunds, products and stock, coupons, reports and analytics, customers, posts, pages, media and comments. Frozen for them: plugins, themes, the Customizer, menus and widgets, creating or promoting users and editing staff accounts, WordPress and WooCommerce settings (payment methods too), import and export, and HTML that can carry scripts. They cannot change their own email or password, and their application passwords cannot be used or added."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5542
+#: includes/class-pncp-lockdown.php:5529
 msgid "Other unticked roles"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5542
+#: includes/class-pncp-lockdown.php:5529
 msgid "(customers, subscribers, members who post listings or community posts) keep working as usual, including their own email and password."
 msgstr ""
 
 #. translators: 1: role name, 2: number of users
-#: includes/class-pncp-lockdown.php:5557
+#: includes/class-pncp-lockdown.php:5544
 #, php-format
 msgid "%1$s (%2$d user)"
 msgid_plural "%1$s (%2$d users)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-lockdown.php:5559
+#: includes/class-pncp-lockdown.php:5546
 msgid "always frozen"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5561
+#: includes/class-pncp-lockdown.php:5548
 msgid "unticked: keeps its work, without the rights frozen for staff"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5570
+#: includes/class-pncp-lockdown.php:5557
 msgid "Save frozen roles"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5585
-#: includes/class-pncp-lockdown.php:5625
+#: includes/class-pncp-lockdown.php:5572
+#: includes/class-pncp-lockdown.php:5612
 msgid "Quarantine"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5587
+#: includes/class-pncp-lockdown.php:5574
 msgid "When files change while the site is locked: deactivate the plugin they belong to, and rename new PHP files in the uploads folder so they no longer run"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5588
+#: includes/class-pncp-lockdown.php:5575
 msgid "Nothing is deleted. A deactivated plugin may be one your site needs (for example the shop or the forms), so it stays off until you check it, unlock and activate it again. ScrapeLock itself is never deactivated. Off by default: you are emailed either way."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5591
+#: includes/class-pncp-lockdown.php:5578
 msgid "Save quarantine"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5609
+#: includes/class-pncp-lockdown.php:5596
 msgid "App connected"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5612
+#: includes/class-pncp-lockdown.php:5599
 msgid "Locked again"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5613
+#: includes/class-pncp-lockdown.php:5600
 msgid "Locked again by itself; your changes were kept"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5614
+#: includes/class-pncp-lockdown.php:5601
 msgid "Wrong code"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5615
+#: includes/class-pncp-lockdown.php:5602
 msgid "Recovery code used"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5616
+#: includes/class-pncp-lockdown.php:5603
 msgid "New recovery codes"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5617
+#: includes/class-pncp-lockdown.php:5604
 msgid "App removed"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5618
+#: includes/class-pncp-lockdown.php:5605
 msgid "Change refused"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5619
+#: includes/class-pncp-lockdown.php:5606
 msgid "Frozen roles changed"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5620
+#: includes/class-pncp-lockdown.php:5607
 msgid "Unlock code emailed"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5621
+#: includes/class-pncp-lockdown.php:5608
 msgid "Lockdown options changed"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5622
+#: includes/class-pncp-lockdown.php:5609
 msgid "Locked automatically"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5623
+#: includes/class-pncp-lockdown.php:5610
 msgid "The automatic lock did not work: the guard file cannot be written"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5626
+#: includes/class-pncp-lockdown.php:5613
 msgid "Quarantine setting"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5627
+#: includes/class-pncp-lockdown.php:5614
 msgid "Changed outside WordPress"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5628
+#: includes/class-pncp-lockdown.php:5615
 msgid "Lockdown data signed"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5629
+#: includes/class-pncp-lockdown.php:5616
 msgid "Codes refused after too many wrong ones"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5630
+#: includes/class-pncp-lockdown.php:5617
 msgid "Other sessions signed out"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5631
+#: includes/class-pncp-lockdown.php:5618
 msgid "Old lock file from before the last unlock removed"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5632
+#: includes/class-pncp-lockdown.php:5619
 msgid "Signed copy of the lock written outside the database"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5633
+#: includes/class-pncp-lockdown.php:5620
 msgid "Code-check lock held from outside; ScrapeLock's own lock used"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5634
+#: includes/class-pncp-lockdown.php:5621
 msgid "WordPress installed a minor release while locked"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5635
+#: includes/class-pncp-lockdown.php:5622
 msgid "WordPress could not install a minor release while locked"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5636
+#: includes/class-pncp-lockdown.php:5623
 msgid "Files changed while unlocked (emailed)"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5637
+#: includes/class-pncp-lockdown.php:5624
 msgid "Code stored in the database changed"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5640
+#: includes/class-pncp-lockdown.php:5627
 msgid "Recent lockdown events"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5642
+#: includes/class-pncp-lockdown.php:5629
 msgid "Event"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5745
+#: includes/class-pncp-lockdown.php:5732
 msgid "The site was locked again"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5745
+#: includes/class-pncp-lockdown.php:5732
 msgid "The site was locked again on the Lockdown page after being unlocked for a while."
 msgstr ""
 
 #. translators: %s: folder of the lock file
-#: includes/class-pncp-lockdown.php:5939
+#: includes/class-pncp-lockdown.php:5926
 #, php-format
 msgid "without the guard file, with the signed lock file in %s"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5941
+#: includes/class-pncp-lockdown.php:5928
 msgid "without the guard file, without any signed copy outside the database until the lock line SCRAPELOCK_LOCKED is added to wp-config.php"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5945
+#: includes/class-pncp-lockdown.php:5932
 msgid "The site was locked"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5945
+#: includes/class-pncp-lockdown.php:5932
 msgid "The site was locked on the Lockdown page. Plugins, themes, users, roles and settings cannot be changed until it is unlocked with the authenticator app or a recovery code."
 msgstr ""
 
 #. translators: %d: minutes
-#: includes/class-pncp-lockdown.php:5994
+#: includes/class-pncp-lockdown.php:5981
 msgid "emailed code"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5994
+#: includes/class-pncp-lockdown.php:5981
 #, php-format
 msgid "%d min"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5994
+#: includes/class-pncp-lockdown.php:5981
 msgid "until locked again"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5996
+#: includes/class-pncp-lockdown.php:5983
 msgid "The site was unlocked"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:5996
+#: includes/class-pncp-lockdown.php:5983
 msgid "The site was unlocked on the Lockdown page. If it was not you, lock it again and change the administrators' passwords."
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:6074
+#: includes/class-pncp-lockdown.php:6061
 msgid "The automatic lock did not work"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:6092
+#: includes/class-pncp-lockdown.php:6079
 msgid "The site was locked automatically"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:6092
+#: includes/class-pncp-lockdown.php:6079
 msgid "ScrapeLock Lockdown locked the site by itself, as set on the Lockdown page:"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:6125
+#: includes/class-pncp-lockdown.php:6112
 msgid "The authenticator app was removed"
 msgstr ""
 
-#: includes/class-pncp-lockdown.php:6125
+#: includes/class-pncp-lockdown.php:6112
 msgid "The authenticator app was removed from the Lockdown page and the lock is off. If it was not you, change the administrators' passwords."
 msgstr ""
 
@@ -16709,87 +16520,87 @@ msgid "When a sign-in to this site fails, the IP address and the username or ema
 msgstr ""
 
 #. translators: 1: site name, 2: number of days, 3: number of requests
-#: includes/class-pncp-options.php:1023
+#: includes/class-pncp-options.php:1041
 #, php-format
 msgid "ScrapeLock on %1$s now blocks bots and scrapers: the first %2$d days in “Monitor only” have ended. In that time %3$s requests would have been blocked."
 msgstr ""
 
-#: includes/class-pncp-options.php:1031
+#: includes/class-pncp-options.php:1049
 msgid "To see what is blocked, or to go back to “Monitor only”, open the ScrapeLock settings:"
 msgstr ""
 
 #. translators: %s: site name
-#: includes/class-pncp-options.php:1033
+#: includes/class-pncp-options.php:1051
 #, php-format
 msgid "[%s] ScrapeLock now blocks bots"
 msgstr ""
 
-#: includes/class-pncp-options.php:1326
+#: includes/class-pncp-options.php:1344
 msgid "This is the server itself or a private address: it is never blocked."
 msgstr ""
 
-#: includes/class-pncp-options.php:1327
+#: includes/class-pncp-options.php:1345
 msgid "This is your own IP address: it is not blocked, so you do not lock yourself out."
 msgstr ""
 
-#: includes/class-pncp-options.php:1328
+#: includes/class-pncp-options.php:1346
 msgid "This IP is in \"Always allowed IPs\"."
 msgstr ""
 
-#: includes/class-pncp-options.php:1329
+#: includes/class-pncp-options.php:1347
 msgid "This IP belongs to a search engine, an AI search service or a CDN in front of the site (blocking it would block every visitor behind it): it is never blocked."
 msgstr ""
 
-#: includes/class-pncp-options.php:1717
+#: includes/class-pncp-options.php:1735
 msgid "“Monitor only” is paused: everything below really blocks"
 msgstr ""
 
-#: includes/class-pncp-options.php:1719
+#: includes/class-pncp-options.php:1737
 msgid "The bot list blocks AI crawlers and scrapers"
 msgstr ""
 
-#: includes/class-pncp-options.php:1721
+#: includes/class-pncp-options.php:1739
 msgid "Requests without a User-Agent are blocked"
 msgstr ""
 
-#: includes/class-pncp-options.php:1723
+#: includes/class-pncp-options.php:1741
 msgid "Fake search engines are blocked"
 msgstr ""
 
-#: includes/class-pncp-options.php:1725
+#: includes/class-pncp-options.php:1743
 msgid "Browsers only: pages are refused to clients that do not send browser headers (feeds stay open to feed readers and podcast apps)"
 msgstr ""
 
-#: includes/class-pncp-options.php:1727
+#: includes/class-pncp-options.php:1745
 msgid "Headless and fake browsers are blocked (not on feeds)"
 msgstr ""
 
-#: includes/class-pncp-options.php:1729
+#: includes/class-pncp-options.php:1747
 msgid "The bot trap is on"
 msgstr ""
 
-#: includes/class-pncp-options.php:1731
+#: includes/class-pncp-options.php:1749
 msgid "The REST API does not show the text of posts"
 msgstr ""
 
-#: includes/class-pncp-options.php:1733
+#: includes/class-pncp-options.php:1751
 msgid "GraphQL does not show the text of posts"
 msgstr ""
 
-#: includes/class-pncp-options.php:1735
+#: includes/class-pncp-options.php:1753
 msgid "Other sites cannot show your pages in a frame"
 msgstr ""
 
-#: includes/class-pncp-options.php:1737
+#: includes/class-pncp-options.php:1755
 msgid "RSS / Atom feeds are disabled"
 msgstr ""
 
-#: includes/class-pncp-options.php:1737
+#: includes/class-pncp-options.php:1755
 msgid "RSS / Atom feeds show a short excerpt only"
 msgstr ""
 
 #. translators: %d: number of pages
-#: includes/class-pncp-options.php:1740
+#: includes/class-pncp-options.php:1758
 #, php-format
 msgid "At most %d page per minute per IP"
 msgid_plural "At most %d pages per minute per IP"
@@ -16797,7 +16608,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of searches
-#: includes/class-pncp-options.php:1743
+#: includes/class-pncp-options.php:1761
 #, php-format
 msgid "At most %d search per minute per IP"
 msgid_plural "At most %d searches per minute per IP"
@@ -16805,7 +16616,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of requests
-#: includes/class-pncp-options.php:1746
+#: includes/class-pncp-options.php:1764
 #, php-format
 msgid "At most %d REST API / GraphQL request per minute per IP"
 msgid_plural "At most %d REST API / GraphQL requests per minute per IP"
@@ -16813,7 +16624,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of pages
-#: includes/class-pncp-options.php:1749
+#: includes/class-pncp-options.php:1767
 #, php-format
 msgid "At most %d “page not found” per minute per IP"
 msgid_plural "At most %d “page not found” per minute per IP"
@@ -16821,31 +16632,31 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of requests
-#: includes/class-pncp-options.php:1752
+#: includes/class-pncp-options.php:1770
 #, php-format
 msgid "At most %d sitemap request per minute per IP"
 msgid_plural "At most %d sitemap requests per minute per IP"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-options.php:1754
+#: includes/class-pncp-options.php:1772
 msgid "The human check is on"
 msgstr ""
 
 #. translators: %d: number of pages
-#: includes/class-pncp-options.php:1757
+#: includes/class-pncp-options.php:1775
 #, php-format
 msgid "Visitors who have not passed the human check: at most %d page per minute"
 msgid_plural "Visitors who have not passed the human check: at most %d pages per minute"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-options.php:1759
+#: includes/class-pncp-options.php:1777
 msgid "Lists of user names (author scans) are blocked"
 msgstr ""
 
 #. translators: %d: number of violations
-#: includes/class-pncp-options.php:1762
+#: includes/class-pncp-options.php:1780
 #, php-format
 msgid "An IP is blocked temporarily after %d violation"
 msgid_plural "An IP is blocked temporarily after %d violations"
@@ -16853,7 +16664,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of hours
-#: includes/class-pncp-options.php:1768
+#: includes/class-pncp-options.php:1786
 #, php-format
 msgid "A temporary block lasts %d hour"
 msgid_plural "A temporary block lasts %d hours"
@@ -16861,23 +16672,23 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of minutes
-#: includes/class-pncp-options.php:1771
+#: includes/class-pncp-options.php:1789
 #, php-format
 msgid "A temporary block lasts %d minute"
 msgid_plural "A temporary block lasts %d minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-options.php:1773
+#: includes/class-pncp-options.php:1791
 msgid "Lists of articles (home page, categories, archives, search) show an excerpt and a link instead of the full text"
 msgstr ""
 
-#: includes/class-pncp-options.php:1775
+#: includes/class-pncp-options.php:1793
 msgid "IPv6: the whole /56 network is limited too"
 msgstr ""
 
 #. translators: %d: number of requests
-#: includes/class-pncp-options.php:1778
+#: includes/class-pncp-options.php:1796
 #, php-format
 msgid "WooCommerce: at most %d cart or checkout action per minute per IP"
 msgid_plural "WooCommerce: at most %d cart or checkout actions per minute per IP"
@@ -16885,7 +16696,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of attempts
-#: includes/class-pncp-options.php:1781
+#: includes/class-pncp-options.php:1799
 #, php-format
 msgid "WooCommerce: at most %d coupon attempt per minute per IP"
 msgid_plural "WooCommerce: at most %d coupon attempts per minute per IP"
@@ -16893,184 +16704,184 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of pages
-#: includes/class-pncp-options.php:1784
+#: includes/class-pncp-options.php:1802
 #, php-format
 msgid "At most %d page per minute from data centers (also services in “Always allowed” that are not pinned to their IPs)"
 msgid_plural "At most %d pages per minute from data centers (also services in “Always allowed” that are not pinned to their IPs)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-options.php:1786
+#: includes/class-pncp-options.php:1804
 msgid "Requests that open the site by its IP address instead of its name are refused"
 msgstr ""
 
 #. translators: 1: name of a setting, 2: its value in Emergency Mode (e.g. On, or a number)
-#: includes/class-pncp-options.php:1792
+#: includes/class-pncp-options.php:1810
 #, php-format
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: includes/class-pncp-options.php:1959
-#: includes/class-pncp-options.php:1968
+#: includes/class-pncp-options.php:1977
+#: includes/class-pncp-options.php:1986
 msgid "The content of this page is protected."
 msgstr ""
 
 #. translators: 1: name of the setting, 2: number of characters, 3: the lines that were not saved
-#: includes/class-pncp-options.php:2102
+#: includes/class-pncp-options.php:2120
 #, php-format
 msgid "These lines of “%1$s” were not saved, because they are longer than %2$d characters: %3$s."
 msgstr ""
 
 #. translators: %s: the refused lines
-#: includes/class-pncp-options.php:2125
+#: includes/class-pncp-options.php:2143
 #, php-format
 msgid "These private URLs were not saved, because they would block the homepage or every page for all visitors: %s. Use the path of the feed (e.g. /skroutz.xml) or its query (e.g. /?feed=skroutz)."
 msgstr ""
 
-#: includes/class-pncp-options.php:2170
+#: includes/class-pncp-options.php:2188
 msgid "The CrowdSec address was not saved: use https://. Plain http:// is accepted only for an address on this server or your private network (localhost, a private IP address or a local host name)."
 msgstr ""
 
-#: includes/class-pncp-options.php:2180
+#: includes/class-pncp-options.php:2198
 msgid "The CrowdSec key was cleared because the address changed: enter the key for the new address."
 msgstr ""
 
-#: includes/class-pncp-options.php:2188
+#: includes/class-pncp-options.php:2206
 msgid "CrowdSec was not turned on: enter the address of your CrowdSec agent (LAPI) or of the blocklist first."
 msgstr ""
 
 #. translators: 1: what was typed, 2: why it cannot be used
-#: includes/class-pncp-options.php:2205
+#: includes/class-pncp-options.php:2223
 #, php-format
 msgid "Stealth: “%1$s” was not saved. %2$s"
 msgstr ""
 
-#: includes/class-pncp-options.php:2219
+#: includes/class-pncp-options.php:2237
 msgid "Stealth uses this address for its files or the REST API: choose another one."
 msgstr ""
 
-#: includes/class-pncp-options.php:2224
+#: includes/class-pncp-options.php:2242
 msgid "The sign-in address was not saved:"
 msgstr ""
 
-#: includes/class-pncp-options.php:2227
+#: includes/class-pncp-options.php:2245
 msgid "A page, post or category now has the same address as the sign-in page, so visitors cannot open it there. The sign-in address was kept; choose another one when you can."
 msgstr ""
 
-#: includes/class-pncp-options.php:2243
+#: includes/class-pncp-options.php:2261
 msgid "The access log path was not saved:"
 msgstr ""
 
 #. translators: %s: what was typed that is not an email address
-#: includes/class-pncp-options.php:2266
+#: includes/class-pncp-options.php:2284
 #, php-format
 msgid "The address for traffic alerts was not saved: “%s” is not an email address."
 msgstr ""
 
-#: includes/class-pncp-options.php:2277
+#: includes/class-pncp-options.php:2295
 msgid "“Only through the CDN” was not turned on: set a CDN shared secret first."
 msgstr ""
 
-#: includes/class-pncp-options.php:2277
+#: includes/class-pncp-options.php:2295
 msgid "“Only through the CDN” was not turned on: this request did not bring the secret in the X-ScrapeLock-CDN header, so the CDN does not send it yet (or you opened the site around the CDN). Add the header at the CDN, reload this page and try again."
 msgstr ""
 
 #. translators: %s: the refused lines
-#: includes/class-pncp-options.php:2336
+#: includes/class-pncp-options.php:2354
 #, php-format
 msgid "These trusted proxy ranges were not saved, because they are too wide (wider than /8 for IPv4 or /16 for IPv6): any visitor could then choose its own IP with a header and never be limited or blocked: %s. List only the addresses of your own proxy or load balancer."
 msgstr ""
 
 #. translators: %s: the refused lines
-#: includes/class-pncp-options.php:2338
+#: includes/class-pncp-options.php:2356
 #, php-format
 msgid "These always-allowed IP ranges were not saved, because they are too wide (wider than /8 for IPv4 or /16 for IPv6) and would let a large part of the internet past the protection: %s."
 msgstr ""
 
 #. translators: %s: the refused lines
-#: includes/class-pncp-options.php:2340
+#: includes/class-pncp-options.php:2358
 #, php-format
 msgid "These IP ranges for the private URLs were not saved, because they are too wide (wider than /8 for IPv4 or /16 for IPv6) and would open the private URLs to a large part of the internet: %s."
 msgstr ""
 
 #. translators: %s: the refused lines
-#: includes/class-pncp-options.php:2379
+#: includes/class-pncp-options.php:2397
 #, php-format
 msgid "These always-blocked IP ranges were not saved, because they are too wide (wider than /8 for IPv4 or /16 for IPv6) and would block a large part of the internet or every visitor: %s. Block single addresses or narrower ranges, e.g. 203.0.113.0/24."
 msgstr ""
 
 #. translators: 1: the IP of the administrator, 2: the ranges
-#: includes/class-pncp-options.php:2395
+#: includes/class-pncp-options.php:2413
 #, php-format
 msgid "Warning: your own IP (%1$s) is in these always-blocked IPs: %2$s. They were saved, but you can lock yourself out of this site (the early check and the pre-cache check refuse them before anyone is logged in), together with everyone on your network. If this is not intended, remove them, or add your IP to “Always allowed IPs”."
 msgstr ""
 
 #. translators: %s: country code
-#: includes/class-pncp-options.php:2411
+#: includes/class-pncp-options.php:2429
 #, php-format
 msgid "Warning: the blocked countries include %s, the country of your shop (WooCommerce → Settings → Store address). It was saved, but customers from your own country will be refused."
 msgstr ""
 
 #. translators: %s: country code
-#: includes/class-pncp-options.php:2421
+#: includes/class-pncp-options.php:2439
 #, php-format
 msgid "Warning: the blocked countries include %s, the country you are visiting from now. It was saved, but you will be refused once you log out, and so will visitors from there."
 msgstr ""
 
-#: includes/class-pncp-options.php:2631
+#: includes/class-pncp-options.php:2649
 msgid "Always allowed IPs"
 msgstr ""
 
-#: includes/class-pncp-options.php:2632
+#: includes/class-pncp-options.php:2650
 msgid "Always blocked IPs"
 msgstr ""
 
-#: includes/class-pncp-options.php:2633
+#: includes/class-pncp-options.php:2651
 msgid "Other trusted proxies"
 msgstr ""
 
-#: includes/class-pncp-options.php:2634
+#: includes/class-pncp-options.php:2652
 msgid "Allowed IPs of the private URLs"
 msgstr ""
 
 #. translators: 1: name of the setting, 2: the lines that were not saved
-#: includes/class-pncp-options.php:2657
+#: includes/class-pncp-options.php:2675
 #, php-format
 msgid "These lines of “%1$s” were not saved, because they are not an IP address or a CIDR range (e.g. 203.0.113.7 or 203.0.113.0/24): %2$s."
 msgstr ""
 
 #. translators: %s: name of the setting
-#: includes/class-pncp-options.php:2664
+#: includes/class-pncp-options.php:2682
 #, php-format
 msgid "Only the first 200 lines of “%s” were saved: a list holds at most 200 entries."
 msgstr ""
 
 #. translators: 1: name of the setting, 2: the entries that were not saved
-#: includes/class-pncp-options.php:2691
+#: includes/class-pncp-options.php:2709
 #, php-format
 msgid "These entries of “%1$s” were not saved, because they are not two-letter country codes (e.g. CN, RU): %2$s."
 msgstr ""
 
 #. translators: %s: the addresses that are ignored
-#: includes/class-pncp-options.php:2721
+#: includes/class-pncp-options.php:2739
 #, php-format
 msgid "In “Always allowed User-Agents”, these addresses after “@” are not valid IPs and are ignored: %s. An entry whose addresses are all invalid is never accepted."
 msgstr ""
 
 #. translators: %s: the ranges
-#: includes/class-pncp-options.php:2730
+#: includes/class-pncp-options.php:2748
 #, php-format
 msgid "In “Always allowed User-Agents”, these ranges after “@” hold a large part of the internet: %s. Check that the line is complete."
 msgstr ""
 
 #. translators: %s: a line the administrator entered
-#: includes/class-pncp-options.php:2782
+#: includes/class-pncp-options.php:2800
 #, php-format
 msgid "“%s”"
 msgstr ""
 
 #. translators: 1: a list of lines, 2: how many more there are
-#: includes/class-pncp-options.php:2788
+#: includes/class-pncp-options.php:2806
 #, php-format
 msgid "%1$s and %2$d more"
 msgstr ""
@@ -17654,6 +17465,10 @@ msgstr[1] ""
 msgid "can be locked: %s"
 msgstr ""
 
+#: includes/class-pncp-report-html.php:416
+msgid "Addresses attacked most"
+msgstr ""
+
 #: includes/class-pncp-report-html.php:424
 msgid "Networks that attacked most"
 msgstr ""
@@ -18232,16 +18047,16 @@ msgstr ""
 msgid "AI training crawlers declared by Cloudflare (category “AI Crawler”; AI search and assistants are allowed)"
 msgstr ""
 
-#: includes/class-pncp-seal.php:4698
-#: includes/class-pncp-seal.php:4729
+#: includes/class-pncp-seal.php:4668
+#: includes/class-pncp-seal.php:4699
 msgid "This account cannot sign in while the site is locked: it was given administrator rights after the site was locked."
 msgstr ""
 
-#: includes/class-pncp-seal.php:4723
+#: includes/class-pncp-seal.php:4693
 msgid "This account cannot sign in while the site is locked: its password was changed after the site was locked."
 msgstr ""
 
-#: includes/class-pncp-seal.php:4739
+#: includes/class-pncp-seal.php:4709
 msgid "If you made this change yourself (for example with your host's tools), add define( 'SCRAPELOCK_UNLOCK', true ); to wp-config.php (over SSH: wp config set SCRAPELOCK_UNLOCK true --raw --type=constant), sign in, remove the line again, then unlock on the Lockdown page with your authenticator app or a recovery code: you stay signed in."
 msgstr ""
 
@@ -20451,241 +20266,241 @@ msgstr ""
 msgid "The line could not be saved: reload the page and try again."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:718
+#: includes/class-pncp-traffic-alerts.php:713
 msgid "The site is not connected to a Bunny CDN pull zone."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:719
+#: includes/class-pncp-traffic-alerts.php:714
 msgid "“Import attacks from Bunny CDN's logs” is off (or protection is off), so the CDN logs are not read."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:720
+#: includes/class-pncp-traffic-alerts.php:715
 msgid "Logging is off at the Bunny pull zone: there are no logs to read."
 msgstr ""
 
 #. translators: %s: error message of the Bunny API
-#: includes/class-pncp-traffic-alerts.php:722
+#: includes/class-pncp-traffic-alerts.php:717
 #, php-format
 msgid "The last import of Bunny CDN's logs failed: %s"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:770
+#: includes/class-pncp-traffic-alerts.php:765
 #, php-format
 msgid "[%1$s] ScrapeLock: %2$s server errors (5xx) in the last hour"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:772
+#: includes/class-pncp-traffic-alerts.php:767
 #, php-format
 msgid "[%1$s] ScrapeLock: %2$s pages not found (404) in the last hour"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:776
+#: includes/class-pncp-traffic-alerts.php:771
 #, php-format
 msgid "The site answered %1$s requests with a server error (5xx), %2$s%% of all %3$s requests, between %4$s and %5$s."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:778
+#: includes/class-pncp-traffic-alerts.php:773
 #, php-format
 msgid "The site answered %1$s requests for pages with “not found” (404), %2$s%% of all %3$s requests, between %4$s and %5$s. Probes of scanners and files such as /llms.txt are not counted."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:787
+#: includes/class-pncp-traffic-alerts.php:782
 #, php-format
 msgid "Usually: %1$s per hour (average of the previous %2$s days)."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:788
+#: includes/class-pncp-traffic-alerts.php:783
 msgid "There is no earlier data to compare with yet."
 msgstr ""
 
 #. translators: %s: name of the source
-#: includes/class-pncp-traffic-alerts.php:790
+#: includes/class-pncp-traffic-alerts.php:785
 #, php-format
 msgid "Source: %s."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:793
+#: includes/class-pncp-traffic-alerts.php:788
 msgid "Addresses with the most server errors:"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:793
+#: includes/class-pncp-traffic-alerts.php:788
 msgid "Addresses not found most often:"
 msgstr ""
 
 #. translators: 1: path, 2: number of requests, 3: number of IP addresses
-#: includes/class-pncp-traffic-alerts.php:796
+#: includes/class-pncp-traffic-alerts.php:791
 #, php-format
 msgid "%1$s: %2$s (%3$s IPs)"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:800
+#: includes/class-pncp-traffic-alerts.php:795
 msgid "A plugin or theme update, the database or the server's PHP workers are the usual causes. The server's error log says more."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:800
+#: includes/class-pncp-traffic-alerts.php:795
 msgid "A deleted or moved page that is still linked (from the site itself, a sitemap or another site) is the usual cause: redirect it, or fix the link."
 msgstr ""
 
 #. translators: 1: site name, 2: number of requests, 3: kind of User-Agent
-#: includes/class-pncp-traffic-alerts.php:815
+#: includes/class-pncp-traffic-alerts.php:810
 #, php-format
 msgid "[%1$s] ScrapeLock: a new User-Agent sent %2$s requests in the last hour (%3$s)"
 msgstr ""
 
 #. translators: 1: number of requests, 2: start time, 3: end time, 4: days
-#: includes/class-pncp-traffic-alerts.php:822
+#: includes/class-pncp-traffic-alerts.php:817
 #, php-format
 msgid "Between %2$s and %3$s the site received %1$s requests in all. These User-Agents sent many of them and were not seen in the %4$s days before:"
 msgstr ""
 
 #. translators: 1: kind of User-Agent, 2: number of requests, 3: percent of all requests, 4: number of IP addresses
-#: includes/class-pncp-traffic-alerts.php:832
+#: includes/class-pncp-traffic-alerts.php:827
 #, php-format
 msgid "%1$s: %2$s requests (%3$s%%) from %4$s IPs"
 msgstr ""
 
 #. translators: %s: list of IP addresses with their requests
-#: includes/class-pncp-traffic-alerts.php:839
+#: includes/class-pncp-traffic-alerts.php:834
 #, php-format
 msgid "Most from: %s"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:843
+#: includes/class-pncp-traffic-alerts.php:838
 msgid "A new crawler, an uptime or SEO service someone set up, or a scraper. If it is not welcome, add it to the bot list (Bots and limits tab)."
 msgstr ""
 
 #. translators: %s: site name
-#: includes/class-pncp-traffic-alerts.php:857
+#: includes/class-pncp-traffic-alerts.php:852
 #, php-format
 msgid "[%s] ScrapeLock: a traffic source stopped delivering data"
 msgstr ""
 
 #. translators: 1: name of the source, 2: date and time, 3: usual requests per hour
-#: includes/class-pncp-traffic-alerts.php:863
+#: includes/class-pncp-traffic-alerts.php:858
 #, php-format
 msgid "%1$s: no requests since %2$s, while it usually brings %3$s requests an hour."
 msgstr ""
 
 #. translators: %s: why the source does not deliver
-#: includes/class-pncp-traffic-alerts.php:871
+#: includes/class-pncp-traffic-alerts.php:866
 #, php-format
 msgid "Last error: %s"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:875
+#: includes/class-pncp-traffic-alerts.php:870
 msgid "The Traffic tab shows each source and its last error. Until it works again, the figures miss these requests."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:885
+#: includes/class-pncp-traffic-alerts.php:880
 msgid "Open the Traffic tab:"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:888
+#: includes/class-pncp-traffic-alerts.php:883
 msgid "You get this email because “Email me about unusual traffic” is on in ScrapeLock (Traffic tab). At most one email of each kind is sent every 6 hours."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:937
+#: includes/class-pncp-traffic-alerts.php:932
 msgid "Traffic:"
 msgstr ""
 
 #. translators: 1: requests, 2: IP addresses, 3: percent 4xx, 4: percent 5xx
-#: includes/class-pncp-traffic-alerts.php:939
+#: includes/class-pncp-traffic-alerts.php:934
 #, php-format
 msgid "Requests: %1$s from %2$s IPs; not found and other 4xx answers: %3$s%%, server errors (5xx): %4$s%%."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:967
+#: includes/class-pncp-traffic-alerts.php:962
 msgid "Addresses with the most errors:"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:981
+#: includes/class-pncp-traffic-alerts.php:976
 msgid "Busiest User-Agents that are not browsers:"
 msgstr ""
 
 #. translators: 1: requests, 2: percent 4xx, 3: percent 5xx
-#: includes/class-pncp-traffic-alerts.php:1026
+#: includes/class-pncp-traffic-alerts.php:1021
 #, php-format
 msgid "Traffic, 7 days: %1$s requests, %2$s%% 4xx, %3$s%% 5xx."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1033
+#: includes/class-pncp-traffic-alerts.php:1028
 msgid "Traffic tab"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1048
+#: includes/class-pncp-traffic-alerts.php:1043
 msgid "ScrapeLock traffic statistics"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1096
+#: includes/class-pncp-traffic-alerts.php:1091
 msgid "No source is set up: connect Bunny CDN and import its logs, enter the web server's access log, or let WordPress record the pages it serves."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1102
+#: includes/class-pncp-traffic-alerts.php:1097
 #, php-format
 msgid "%1$s, the source in use, brought no request since %2$s."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1104
+#: includes/class-pncp-traffic-alerts.php:1099
 #, php-format
 msgid "%s, the source in use, has not brought any request yet."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1110
+#: includes/class-pncp-traffic-alerts.php:1105
 #, php-format
 msgid "The daily figures are behind: %s day is waiting to be counted. WordPress's scheduled events (WP-Cron) may not run often enough."
 msgid_plural "The daily figures are behind: %s days are waiting to be counted. WordPress's scheduled events (WP-Cron) may not run often enough."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-pncp-traffic-alerts.php:1111
+#: includes/class-pncp-traffic-alerts.php:1106
 msgid "The daily figures were not counted in the last 3 hours: WordPress's scheduled events (WP-Cron) may not run."
 msgstr ""
 
 #. translators: 1: rows stored, 2: most rows kept
-#: includes/class-pncp-traffic-alerts.php:1117
+#: includes/class-pncp-traffic-alerts.php:1112
 #, php-format
 msgid "The record of single requests holds %1$s rows of at most %2$s: the oldest are deleted early. Keep each request for fewer days."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1122
+#: includes/class-pncp-traffic-alerts.php:1117
 msgid "Open the Traffic tab"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1125
+#: includes/class-pncp-traffic-alerts.php:1120
 msgid "ScrapeLock traffic statistics are up to date"
 msgstr ""
 
 #. translators: 1: name of the source, 2: date and time
-#: includes/class-pncp-traffic-alerts.php:1132
+#: includes/class-pncp-traffic-alerts.php:1127
 #, php-format
 msgid "%1$s delivered requests in the last 3 hours (the newest at %2$s)."
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1142
+#: includes/class-pncp-traffic-alerts.php:1137
 msgid "ScrapeLock traffic statistics need attention"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1148
+#: includes/class-pncp-traffic-alerts.php:1143
 msgid "Traffic is collected, but the figures may be incomplete:"
 msgstr ""
 
 #. translators: %s: name of the source in use
-#: includes/class-pncp-traffic-alerts.php:1164
-#: includes/class-pncp-traffic-alerts.php:1170
+#: includes/class-pncp-traffic-alerts.php:1159
+#: includes/class-pncp-traffic-alerts.php:1165
 msgid "Traffic statistics"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1170
+#: includes/class-pncp-traffic-alerts.php:1165
 #, php-format
 msgid "Yes, from: %s"
 msgstr ""
 
-#: includes/class-pncp-traffic-alerts.php:1178
+#: includes/class-pncp-traffic-alerts.php:1173
 msgid "Traffic data"
 msgstr ""
 
 #. translators: 1: rows, 2: first day, 3: last day
-#: includes/class-pncp-traffic-alerts.php:1181
+#: includes/class-pncp-traffic-alerts.php:1176
 #, php-format
 msgid "%1$s requests stored; daily figures from %2$s to %3$s"
 msgstr ""
