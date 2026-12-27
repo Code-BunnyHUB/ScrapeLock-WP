@@ -34,6 +34,16 @@ if ( isset( $_SERVER['HTTP_X_TEST_SURGE_EXACT'] ) ) {
 		10,
 		2
 	);
+	// Nor because of an earlier, slow request: with APCu that state is in the server's memory, which the test (another
+	// process) cannot clear.
+	add_action(
+		'plugins_loaded',
+		static function () {
+			if ( class_exists( 'PNCP_Breaker' ) ) {
+				PNCP_Breaker::reset( 'surge' );
+			}
+		}
+	);
 }
 add_filter(
 	'pncp_reverse_dns',
