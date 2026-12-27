@@ -1059,11 +1059,18 @@ final class PNCP_Admin {
 				self::checkbox( $s, 'block_devtools', __( 'Developer tools shortcuts (F12, Ctrl+Shift+I/J/C/K, Cmd+Opt+I/J/C/U)', 'scrapelock' ), __( 'Cosmetic: blocks only the shortcuts; DevTools is not detected or broken.', 'scrapelock' ) );
 				self::checkbox( $s, 'block_image_drag', __( 'Dragging images and “Save image” with a long press on mobile', 'scrapelock' ) );
 				self::checkbox( $s, 'block_text_drag', __( 'Dragging selected text to another window', 'scrapelock' ) );
-				self::checkbox( $s, 'copy_contacts', __( 'Phones, emails and addresses can always be copied', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Also with “select all”: only these are copied, not the text.', 'scrapelock' ), __( 'Phone links (tel:), email links (mailto:) and <address> elements. Visitors can select, right-click, hold and copy them while the rest of the page stays protected.', 'scrapelock' ) ) );
-				self::textarea( $s, 'copy_selectors', __( 'Other parts that can always be copied (CSS selectors, one per line), e.g. .contact-info:', 'scrapelock' ), __( 'E.g. a bank account or coupon. The class pncp-allow always works.', 'scrapelock' ), 2 );
 				self::checkbox( $s, 'blur_on_capture', __( 'Blur the page when Print Screen or a screenshot shortcut is pressed', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Catches only the shortcuts the browser sees.', 'scrapelock' ), __( 'Print Screen, Win+Shift+S and Cmd+Shift+3/4/5. It does not stop tools outside the browser or a photo taken with a phone.', 'scrapelock' ) ) );
 				self::blur_when( $s );
 				self::blur_scope( $s );
+				?>
+			</td>
+		</tr>
+		<tr id="pncp-free">
+			<th scope="row"><?php esc_html_e( 'What stays free to copy', 'scrapelock' ); ?></th>
+			<td>
+				<?php
+				self::checkbox( $s, 'copy_contacts', __( 'Phones, emails and addresses can always be copied', 'scrapelock' ), PNCP_Admin_Fields::help( __( 'Also with “select all”: only these are copied, not the text.', 'scrapelock' ), __( 'Phone links (tel:), email links (mailto:) and <address> elements. Visitors can select, right-click, hold and copy them while the rest of the page stays protected.', 'scrapelock' ) ) );
+				self::textarea( $s, 'copy_selectors', __( 'Other parts that can always be copied (CSS selectors, one per line), e.g. .contact-info:', 'scrapelock' ), __( 'E.g. a bank account or coupon. The class pncp-allow always works.', 'scrapelock' ), 2 );
 				?>
 			</td>
 		</tr>
