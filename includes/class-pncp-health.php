@@ -242,7 +242,14 @@ final class PNCP_Health {
 		if ( PNCP_Status::is_enabled() ) {
 			return self::result( 'protection', 'good', __( 'ScrapeLock protection is on', 'scrapelock' ), __( 'Content, feeds and the REST API are protected and bots are checked.', 'scrapelock' ) );
 		}
-		return self::result( 'protection', 'recommended', __( 'ScrapeLock protection is off', 'scrapelock' ), __( 'The plugin is active but protects nothing: content can be copied and bots are not checked.', 'scrapelock' ), 'general' );
+		$text = __( 'The plugin is active but protects nothing: content can be copied and bots are not checked.', 'scrapelock' );
+		$off  = PNCP_Off::state();
+		if ( $off['at'] ) { // 3.17.0: who, and until when.
+			$text .= ' ' . PNCP_Off::who( $off );
+			/* translators: %s: time */
+			$text .= $off['until'] ? ' ' . sprintf( __( 'It turns on again by itself at %s.', 'scrapelock' ), PNCP_Off::clock( $off['until'] ) ) : '';
+		}
+		return self::result( 'protection', 'recommended', __( 'ScrapeLock protection is off', 'scrapelock' ), $text, 'general' );
 	}
 
 	/**

@@ -112,6 +112,8 @@ function pncp_uninstall_site() {
 	}
 	wp_unschedule_hook( 'pncp_bunny_purge' );
 	wp_unschedule_hook( 'pncp_refresh_bunny_edges' ); // 3.13.0: Bunny's edge list, asked for by a new edge.
+	delete_option( 'pncp_off' ); // 3.17.0: who turned protection off, and until when.
+	wp_unschedule_hook( 'pncp_off_tick' );
 	delete_option( 'pncp_trap_rotates' ); // 3.16.0: whether the trap's address may change.
 	delete_option( 'pncp_trap_off' ); // 3.16.0: the self-check turned the bot trap off.
 	delete_option( 'pncp_server_ips' ); // 3.11: the server's own addresses (PNCP_Server_Ips).
