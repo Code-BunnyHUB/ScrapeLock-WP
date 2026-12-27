@@ -48,9 +48,14 @@ if ( is_admin() ) {
 	PNCP_Copyfind_Admin::init(); // 3.14.0 copyfind: Tools → Find copies.
 }
 
+$pncp_backend = is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI );
+// 3.14.4: on every other request, classes that only their rare hooks need are not loaded: PNCP_Lazy adds the same
+// hooks, and the class is read if one of them runs.
+
 // 3.12.9: queues in the object cache or APCu, written by a scheduled event (first: it also answers ScrapeLock's
 // options from APCu where there is no object cache).
 PNCP_Defer::init();
+PNCP_Options::prime(); // 3.14.4: the options most requests ask for, in one query.
 // 3.12.6: a verification file (/builtwith.txt, /google….html…) is answered before every check of the plugin.
 PNCP_Verify_Files::maybe_serve();
 PNCP_Verify_Files::init();
@@ -70,7 +75,7 @@ PNCP_Status::init();
 PNCP_Surge::init();
 PNCP_Human::init();
 PNCP_Challenge::init(); // 3.14.0 challenge: the challenge page for suspicious clients (off by default).
-PNCP_Geo::init();
+$pncp_backend ? PNCP_Geo::init() : PNCP_Lazy::geo();
 PNCP_Precheck::init();
 PNCP_Lockdown::init();
 PNCP_Seal::init();
@@ -79,7 +84,6 @@ PNCP_Surface::init();
 PNCP_Stealth::init(); // Neutral asset addresses, REST prefix, sitemap (off by default).
 PNCP_Login::init(); // Failed sign-ins, generic errors, custom sign-in address.
 // 3.6: what only wp-admin, admin-ajax, scheduled events, WP-CLI or the REST API use is loaded there only.
-$pncp_backend = is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI );
 if ( $pncp_backend ) {
 	PNCP_Integrity::init();
 	PNCP_Health::init();
@@ -102,7 +106,6 @@ if ( $pncp_backend ) {
 	// Site Health's tests also run through the REST API (wp-site-health/v1).
 	add_action( 'rest_api_init', array( 'PNCP_Health', 'init' ) );
 }
-unset( $pncp_backend );
 // 3.14.0 hub: the routes of ScrapeLock Sites (only REST requests; none until the site makes a code or has a hub), and
 // its hubs kept while Lockdown keeps the site locked (no class is loaded for this).
 add_action( 'rest_api_init', array( 'PNCP_Hub', 'rest' ) );
@@ -122,7 +125,8 @@ if ( function_exists( 'wp_register_ability' ) ) {
 add_action(
 	'init',
 	static function () {
-		if ( is_admin() || is_user_logged_in() ) {
+		// 3.14.4: on the site only for those who may use it, not for every signed-in customer.
+		if ( is_admin() || ( is_user_logged_in() && PNCP_Lockdown::can( 'manage_options' ) ) ) {
 			PNCP_Tester::init();
 		}
 	},
@@ -137,14 +141,16 @@ PNCP_Crowdsec::init();
 PNCP_Ai_Referrals::init();
 // 3.8.
 PNCP_Attacks::init(); // Where bots and attackers hit the site.
-PNCP_Attack_Report::init(); // The Attacks tab, the weekly email and the dashboard widget.
+$pncp_backend ? PNCP_Attack_Report::init() : PNCP_Lazy::attack_report(); // The Attacks tab, the weekly email and the dashboard widget.
 PNCP_Hardening::init(); // Vulnerable points.
 PNCP_Plugin_Bots::init(); // 3.10: the service bots of active plugins (WP Rocket and others) are allowed.
 PNCP_Server_Ips::init(); // 3.11: the server's own addresses (the site's requests to itself through the CDN).
-PNCP_Self_Check::init(); // 3.12.2: diagnostics of the site's requests to itself, the way straight to the server.
+$pncp_backend ? PNCP_Self_Check::init() : PNCP_Lazy::self_check(); // 3.12.2: diagnostics of the site's requests to itself, the way straight to the server.
 PNCP_Bot_Match::init(); // 3.11: the Log names the bot list entry that matched, "Allow this service".
-PNCP_Ai_Search_List::init(); // 3.11: "Remove from the list" for allowed AI search bots still in the bot list.
-PNCP_Site_Files::init(); // 3.10.1: apple-touch-icon.png and OneSignalSDKWorker.js in Site Health, Wordfence's address check.
+$pncp_backend ? PNCP_Ai_Search_List::init() : PNCP_Lazy::ai_search_list(); // 3.11: "Remove from the list" for allowed AI search bots still in the bot list.
+if ( $pncp_backend ) {
+	PNCP_Site_Files::init(); // 3.10.1: apple-touch-icon.png and OneSignalSDKWorker.js in Site Health, Wordfence's address check.
+}
 PNCP_Fluent_Community::init(); // 3.11: FluentCommunity's portal in the content addresses, its members' REST reads off the REST limit.
 PNCP_Traffic::init(); // 3.12: every request from the CDN logs, the access log and WordPress (off until turned on).
 PNCP_Signin_Hint::init(); // 3.12.5: the cookie that tells the page's script the browser is signed in (screenshot blur).
@@ -154,8 +160,9 @@ PNCP_Webbotauth::init(); // 3.14.0 webbotauth: signed AI agents (Web Bot Auth), 
 // nothing is loaded on a visitor's request.
 add_action( 'save_post', array( 'PNCP_Copyfind', 'on_save' ), 20, 2 );
 add_action( 'pncp_copyfind_scan', array( 'PNCP_Copyfind', 'cron' ) );
-PNCP_Alerts::init(); // 3.14.0 alerts: email, Telegram, Slack and webhook alerts (off until a channel is turned on).
+$pncp_backend ? PNCP_Alerts::init() : PNCP_Lazy::alerts(); // 3.14.0 alerts: email, Telegram, Slack and webhook alerts (off until a channel is turned on).
 PNCP_Asn::init(); // 3.14.0 asn: hosting providers' networks (ASN lists) as data centers (off until turned on).
+unset( $pncp_backend );
 // 3.11: the translations shipped in languages/ (Greek). WordPress 6.7+ finds them through "Domain Path" on its own
 // (not for a network-activated plugin); 6.2 to 6.6 need this. A language pack in wp-content/languages/plugins/ is
 // still read first.
