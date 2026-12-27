@@ -34,8 +34,25 @@ final class PNCP_Frontend {
 		add_filter( 'wp_script_attributes', array( __CLASS__, 'script_attributes' ) );
 		add_filter( 'wp_inline_script_attributes', array( __CLASS__, 'script_attributes' ) );
 		add_action( 'init', array( __CLASS__, 'tdmrep_json' ), 1 );
+		add_filter( 'rocket_rucss_inline_atts_exclusions', array( __CLASS__, 'keep_inline_css' ) );
+		add_filter( 'litespeed_optimize_css_excludes', array( __CLASS__, 'keep_inline_css' ) );
 		add_filter( 'do_parse_request', array( __CLASS__, 'drop_array_vars' ), 1 );
 		add_filter( 'request', array( __CLASS__, 'scalar_query_vars' ), 1 );
+	}
+
+	/**
+	 * 3.14.2: WP Rocket's "Remove Unused CSS" keeps the plugin's own inline CSS: its rules are for classes and
+	 * states that are not there when WP Rocket looks at the page, so it took them for unused. LiteSpeed Cache's UCSS does the same with the inline
+	 * CSS it combines.
+	 *
+	 * @param string[] $atts Attribute values of the <style> tags to keep.
+	 * @return string[]
+	 */
+	public static function keep_inline_css( $atts ) {
+		$atts   = (array) $atts;
+		$atts[] = 'pncp-protect-inline-css';
+		$atts[] = 'pncp-trap-inline-css';
+		return $atts;
 	}
 
 	/**
@@ -222,12 +239,16 @@ final class PNCP_Frontend {
 		$debug = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG;
 		$css   = $debug ? '' : self::asset( 'assets/css/protect.min.css' );
 		$js    = $debug ? '' : self::asset( 'assets/js/protect.min.js' );
+		$allow = self::allow_selectors( $s );
 		if ( '' !== $css ) {
 			wp_register_style( 'pncp-protect', false, array(), PNCP_VERSION );
 			wp_enqueue_style( 'pncp-protect' );
 			wp_add_inline_style( 'pncp-protect', $css );
 		} else {
 			wp_enqueue_style( 'pncp-protect', PNCP_URL . 'assets/css/protect.css', array(), PNCP_VERSION );
+		}
+		if ( $allow ) {
+			wp_add_inline_style( 'pncp-protect', self::allow_css( $allow ) );
 		}
 		if ( '' !== $js ) {
 			wp_register_script( 'pncp-protect', false, array(), PNCP_VERSION, false );
@@ -249,6 +270,8 @@ final class PNCP_Frontend {
 			// 3.12.5: "guests" = no blur in a signed-in browser. Decided by protect.js (the hint cookie of
 			// PNCP_Signin_Hint, or WordPress's logged-in body class), never here: the same HTML may be cached.
 			'blurScope'     => 'guests' === $s['blur_on_capture_scope'] ? 'guests' : 'all',
+			'blurWhen'      => 'keys' === $s['blur_on_capture_when'] ? 'keys' : 'away', // 3.15.0.
+			'allow'         => $allow, // 3.15.0: what may be copied besides .pncp-allow.
 			/**
 			 * Filters whether links keep the browser's right-click menu ("Open in new tab", "Copy link address")
 			 * while right-click is blocked. Off by default: the menu is blocked on links and buttons
@@ -273,6 +296,55 @@ final class PNCP_Frontend {
 		);
 
 		wp_add_inline_script( 'pncp-protect', 'window.pncpConfig = ' . wp_json_encode( $config ) . ';', 'before' );
+	}
+
+	/**
+	 * 3.15.0: the CSS selectors of what visitors may always select and copy: phones, emails and addresses (option),
+	 * and the site's own list. Only selectors that are whole (allow_selector()), 30 at most.
+	 *
+	 * @param array<string, mixed> $s Settings.
+	 * @return string[]
+	 */
+	public static function allow_selectors( $s ) {
+		$list = empty( $s['copy_contacts'] ) ? array() : array( 'a[href^="tel:"]', 'a[href^="mailto:"]', 'address' );
+		$list = array_merge( $list, PNCP_Options::parse_list( (string) $s['copy_selectors'] ) );
+		/**
+		 * Filters the CSS selectors of what visitors may select and copy on protected pages.
+		 *
+		 * @param string[] $list Selectors, one per entry.
+		 */
+		$list = array_map( 'trim', array_filter( (array) apply_filters( 'pncp_copy_selectors', $list ), 'is_string' ) );
+		return array_slice( array_values( array_unique( array_filter( $list, array( __CLASS__, 'allow_selector' ) ) ) ), 0, 30 );
+	}
+
+	/**
+	 * Is this one whole CSS selector? No comma (one per line), brace, tag, comment or escape, and every quote and
+	 * bracket closed: it is printed inside a <style>. "*", "html" and "body" would allow everything: refused.
+	 *
+	 * @param string $selector Selector.
+	 * @return bool
+	 */
+	public static function allow_selector( $selector ) {
+		$bare = (string) preg_replace( '/"[^"\\\\<{};\/]*"|\'[^\'\\\\<{};\/]*\'/', '', $selector ); // Quoted values.
+		$bare = (string) preg_replace( '/\[[\w\s~|^$*=:-]+\]/u', '', $bare );
+		$bare = (string) preg_replace( '/\([\w\s.#+>~*:-]*\)/u', '', $bare );
+		return strlen( $selector ) <= 200 && 1 === preg_match( '/^[\w\s.#>+~*:-]+$/u', $bare . '.' )
+			&& 1 !== preg_match( '/(^|[\s>+~])(\*|html|body|:root)?$/i', trim( $selector ) );
+	}
+
+	/**
+	 * The styles that let these be selected, and held with a finger, while the rest of the page is not. One rule each:
+	 * a browser drops a rule with a selector it does not know, and the others stay.
+	 *
+	 * @param string[] $selectors Selectors.
+	 * @return string
+	 */
+	private static function allow_css( $selectors ) {
+		$css = '';
+		foreach ( $selectors as $sel ) {
+			$css .= "body.pncp-protected $sel,body.pncp-protected $sel *{-webkit-user-select:text!important;user-select:text!important}body.pncp-protected $sel{-webkit-touch-callout:default!important}\n";
+		}
+		return $css;
 	}
 
 	/**
@@ -340,7 +412,7 @@ final class PNCP_Frontend {
 			return '';
 		}
 		$min = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- The plugin's own file.
-		// The build (bin/build-min.sh) stamps every minified file with the SHA-1 of the readable source it was
+		// The build (tests/build-min.sh) stamps every minified file with the SHA-1 of the readable source it was
 		// made from. The minified file is used only while that stamp matches the source, so an edit to the source
 		// without a rebuild can never ship an old build: the readable file is loaded instead ('' here). File times
 		// are not used: zip extraction, rsync and git give both files arbitrary, often equal, times.

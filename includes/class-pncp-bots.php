@@ -216,7 +216,7 @@ final class PNCP_Bots {
 	 * Registers the hooks.
 	 */
 	public static function init() {
-		add_action( 'init', array( __CLASS__, 'trap_guard' ), 0 );
+		PNCP_Trap::init(); // 3.16.0: the bot trap.
 		add_action( 'init', array( __CLASS__, 'sitemap_guard' ), 1 );
 		add_action( 'template_redirect', array( __CLASS__, 'probe_guard' ), 11 ); // 3.5: after WordPress's redirects (priority 10).
 		add_filter( 'redirect_canonical', array( __CLASS__, 'probe_no_canonical' ), 99 ); // 3.5: see there.
@@ -224,9 +224,6 @@ final class PNCP_Bots {
 		// Before WooCommerce handles the classic cart forms (wp_loaded, 20) and wc-ajax (template_redirect).
 		add_action( 'wp_loaded', array( __CLASS__, 'cart_guard' ), 0 );
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'rest_guard' ), 0, 3 );
-		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'trap_style' ) );
-		add_action( 'wp_footer', array( __CLASS__, 'trap_link' ), 99 );
-		add_filter( 'wp_speculation_rules_href_exclude_paths', array( __CLASS__, 'speculation_exclude' ) );
 		add_filter( 'robots_txt', array( __CLASS__, 'robots_txt' ), 99, 2 );
 		// Blocked User-Agents do not get pages from WP Rocket's cache, so that they reach this point.
 		add_filter( 'rocket_cache_reject_ua', array( __CLASS__, 'rocket_reject_ua' ) );
@@ -273,7 +270,14 @@ final class PNCP_Bots {
 	 * Page views and search.
 	 */
 	public static function page_guard() {
-		if ( is_robots() || is_favicon() || self::$sitemap || self::is_open_path() ) {
+		if ( is_robots() || is_favicon() || self::sitemap_served() || self::is_open_path() ) {
+			if ( self::is_author_scan() ) {
+				// 3.14.3: "/robots.txt?author=1" and the like: no redirect to /author/username/ from these either.
+				remove_action( 'template_redirect', 'redirect_canonical' );
+				if ( is_author() ) {
+					self::not_found();
+				}
+			}
 			return;
 		}
 		if ( self::is_author_scan() ) {
@@ -365,16 +369,48 @@ final class PNCP_Bots {
 	}
 
 	/**
+	 * 3.14.3: was the request checked as a sitemap (sitemap_guard()), and does it get one? When WordPress serves a
+	 * page for it instead (?sitemap= with a name it does not know), page_guard() checks it as a page too.
+	 *
+	 * @return bool
+	 */
+	private static function sitemap_served() {
+		if ( ! self::$sitemap ) {
+			return false;
+		}
+		$name = get_query_var( 'sitemap' );
+		$name = is_string( $name ) ? sanitize_text_field( $name ) : '';
+		if ( $name && function_exists( 'wp_sitemaps_get_server' ) ) {
+			$server = wp_sitemaps_get_server();
+			if ( $server->sitemaps_enabled() && ( 'index' === $name || $server->registry->get_provider( $name ) ) ) {
+				return true;
+			}
+		}
+		// The sitemap of an SEO plugin that prints it later than this.
+		return self::is_sitemap_path() && ! is_singular() && ! is_archive() && ! is_search();
+	}
+
+	/**
 	 * Is this a sitemap request? wp-sitemap*.xml, sitemap.xml, sitemap_index.xml, *-sitemap.xml, *-sitemap2.xml,
 	 * or ?sitemap= (WordPress without pretty permalinks). The .xsl stylesheets do not count.
 	 *
 	 * @return bool
 	 */
 	public static function is_sitemap_request() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks that the parameter exists.
-		if ( isset( $_GET['sitemap'] ) ) {
+		// 3.14.3: with a value: WordPress ignores "?sitemap=" and "?sitemap=0" and serves the page itself.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check of a public parameter.
+		if ( isset( $_GET['sitemap'] ) && is_string( $_GET['sitemap'] ) && sanitize_text_field( wp_unslash( $_GET['sitemap'] ) ) ) {
 			return true;
 		}
+		return self::is_sitemap_path();
+	}
+
+	/**
+	 * Is the request's path that of a sitemap (see is_sitemap_request())?
+	 *
+	 * @return bool
+	 */
+	private static function is_sitemap_path() {
 		$path = PNCP_Private_Urls::relative_path( self::request_path() );
 		return (bool) preg_match( '#^/(?:wp-sitemap[a-z0-9_-]*|sitemap(?:_index)?|[a-z0-9_-]+-sitemap[0-9]*)\.xml$#i', $path );
 	}
@@ -828,6 +864,9 @@ final class PNCP_Bots {
 		if ( 'verified' === $ai ) {
 			return self::pass( 'ai_search' ); // Verified AI search bots, as above.
 		}
+		if ( 'fake' === $ai && ! $per_ip ) {
+			$ai = ''; // 3.14.3: the address is a proxy's or CDN edge's, not the bot's: no verdict, as for the search engines.
+		}
 
 		// With the automatic Emergency Mode on, every page that reaches this point counts toward the site's pages
 		// per minute (verified search engines and exempt staff do not), blocked or not: what matters is how hard
@@ -969,7 +1008,7 @@ final class PNCP_Bots {
 		$country        = '';
 		$country_exempt = $allowed_pinned;
 		if ( ! $country_exempt && ( '' !== $s['countries_block'] || '' !== $s['countries_strict'] ) ) {
-			$country = PNCP_Geo::country( $ip );
+			$country = PNCP_Geo::country( $ip, $per_ip ); // 3.14.3: never the country of a proxy that stands in for the visitors.
 			if ( '' !== $country && in_array( $country, PNCP_Options::parse_countries( $s['countries_block'] ), true ) ) {
 				return self::verdict( 403, 'country', $ip );
 			}
@@ -1009,7 +1048,7 @@ final class PNCP_Bots {
 		$mismatch = '';
 		if ( ! empty( $s['block_headless'] ) && ( ! $allowed_ua || $allowed_weak ) && ! $signed_ok && ! $feed && ! $metadata && '' === $family && in_array( $context, array( 'page', 'search' ), true ) && ! self::is_wc_ajax() && '' === self::wc_admin_ajax_action() ) {
 			$fake     = self::fake_browser( $ua );
-			$mismatch = '' === $fake ? self::header_mismatch( $ua, self::request_headers(), is_ssl() ) : '';
+			$mismatch = '' === $fake ? self::header_mismatch( $ua, self::request_headers(), self::visitor_https() ) : '';
 			if ( ( '' !== $fake || '' !== $mismatch ) && $per_ip && self::is_google_or_apple_ip( $ip ) ) {
 				$fake     = '';
 				$mismatch = '';
@@ -1036,9 +1075,7 @@ final class PNCP_Bots {
 				}
 				$current = self::hit( $ip, $bucket );
 				if ( $current > $limit ) {
-					if ( $current === $limit + 1 ) {
-						self::strike( $ip, $bucket );
-					}
+					self::strike( $ip, $bucket );
 					return self::verdict( 429, $bucket, $ip );
 				}
 			}
@@ -1089,7 +1126,7 @@ final class PNCP_Bots {
 		if ( $count && $unverified_crawler && 'page' === $context ) {
 			$limit = 4 * (int) $s['rate_limit'];
 			if ( $limit > 0 && self::hit( $ip, 'rate_crawler' ) > $limit ) {
-				return self::verdict( 429, 'rate_page', $ip );
+				return self::verdict( 429, 'rate_page', $ip, '', false );
 			}
 			return self::pass( 'passed' );
 		}
@@ -1139,7 +1176,7 @@ final class PNCP_Bots {
 				$current = self::hit( $ip, $bucket );
 				if ( $current > $limit ) {
 					// 3.13.0: no violation for a header mismatch: it may be a person with a User-Agent switcher.
-					if ( $current === $limit + 1 && 'rate_mismatch' !== $bucket ) {
+					if ( 'rate_mismatch' !== $bucket ) {
 						self::strike( $ip, $bucket );
 					}
 					return self::verdict( 429, $bucket, $ip );
@@ -1152,9 +1189,7 @@ final class PNCP_Bots {
 			$limit   = (int) $s['rate_limit_404'];
 			$current = self::hit( $ip, 'rate_404' );
 			if ( $current > $limit ) {
-				if ( $current === $limit + 1 ) {
-					self::strike( $ip, 'rate_404' );
-				}
+				self::strike( $ip, 'rate_404' );
 				return self::verdict( 429, 'rate_404', $ip );
 			}
 		}
@@ -1207,9 +1242,7 @@ final class PNCP_Bots {
 			$limit   = (int) $s['rate_limit_apionly'];
 			$current = self::hit( $ip, 'rate_apionly' );
 			if ( $current > $limit ) {
-				if ( $current === $limit + 1 ) {
-					self::strike( $ip, 'rate_apionly' );
-				}
+				self::strike( $ip, 'rate_apionly' );
 				return self::verdict( 429, 'rate_apionly', $ip );
 			}
 		}
@@ -1220,11 +1253,10 @@ final class PNCP_Bots {
 				$units = 'rest' === $context ? max( 1, min( (int) $cost, $limit ) ) : 1;
 				$count = self::hit( $ip, $limits[ $context ][1], null, $units );
 				if ( $count > $limit ) {
-					// One "violation" per minute in which the limit was exceeded, not one per request (3.5: on the
-					// request that crossed it; with weighted units the count may jump past limit + 1).
-					if ( $count - $units <= $limit ) {
-						self::strike( $ip, $limits[ $context ][1] );
-					}
+					// One "violation" per minute in which the limit was exceeded, not one per request. 3.14.3: by a marker
+					// of the minute, not by the count: with the sliding window of 3.13.0 (carried()) the count can stay at
+					// limit + 1 for many requests (each one a violation) or never have that value (none at all).
+					self::strike( $ip, $limits[ $context ][1] );
 					return self::verdict( 429, $limits[ $context ][1], $ip );
 				}
 			}
@@ -1269,7 +1301,7 @@ final class PNCP_Bots {
 		// 3.7: nor for an IP with a good reputation (someone signed in from it and passed the human check): it still
 		// gets the 429, but a limit alone never blocks it (an office or a school behind one address).
 		if ( null === self::$dry && ! self::$shared_hit && PNCP_Ip::reliable() && ! PNCP_Reputation::trusted( $ip ) ) {
-			PNCP_Log::strike( $ip, $reason );
+			self::strike_once_a_minute( $ip, $reason ); // 3.14.3: once a minute here, not by the value of the count.
 		}
 	}
 
@@ -1348,7 +1380,7 @@ final class PNCP_Bots {
 			$context = 'rest';
 		} elseif ( '/graphql' === untrailingslashit( $relative ) ) {
 			$context = 'graphql';
-		} elseif ( (int) $s['rate_limit_sitemap'] > 0 && ( isset( $args['sitemap'] ) || self::is_sitemap_request() ) ) {
+		} elseif ( (int) $s['rate_limit_sitemap'] > 0 && ( ! empty( $args['sitemap'] ) || self::is_sitemap_request() ) ) {
 			$context = 'sitemap';
 		} elseif ( isset( $args['s'] ) ) {
 			$context = 'search';
@@ -1740,9 +1772,11 @@ final class PNCP_Bots {
 	 * @param string $reason  Reason.
 	 * @param string $ip      IP.
 	 * @param string $account 3.12.1: username of a per-account limit, kept in the log row ('' = none).
+	 * @param bool   $counts  3.14.3: whether it says something about this IP (its reputation); not for a search
+	 *                        engine that could not be verified.
 	 * @return array{code:int, reason:string}|null Null in "Monitor only".
 	 */
-	private static function verdict( $code, $reason, $ip, $account = '' ) {
+	private static function verdict( $code, $reason, $ip, $account = '', $counts = true ) {
 		if ( null !== self::$dry ) {
 			// Explained, not acted on: the verdict as it is (explain() adds what "Monitor only" would do), no log.
 			return array(
@@ -1754,7 +1788,10 @@ final class PNCP_Bots {
 		if ( 403 === $code && in_array( $reason, self::PROBE_UA_REASONS, true ) && self::ban_refused_probe( $ip ) ) {
 			$reason = 'probe';
 		}
-		PNCP_Reputation::record_reason( $ip, $reason ); // 3.7: what the IP did counts toward its reputation.
+		// 3.14.3: not a limit reached by a count that a whole network shares (hit()), as for the violations.
+		if ( $counts && ( 429 !== $code || ! self::$shared_hit ) ) {
+			PNCP_Reputation::record_reason( $ip, $reason ); // 3.7: what the IP did counts toward its reputation.
+		}
 		if ( PNCP_Options::monitoring() ) {
 			PNCP_Log::add( $reason, PNCP_Log::MONITOR_CODE, $ip, $account );
 			return null;
@@ -1845,6 +1882,25 @@ final class PNCP_Bots {
 	}
 
 	/**
+	 * 3.14.3: did the visitor's browser itself use HTTPS? As is_ssl(), except when a trusted proxy or CDN says the
+	 * visitor came over http and only its own connection to this server is HTTPS: browsers send no Sec-Fetch and
+	 * Sec-CH-UA headers over http, so a person was taken for a fake browser before the redirect to https.
+	 *
+	 * @return bool
+	 */
+	public static function visitor_https() {
+		if ( ! is_ssl() ) {
+			return false;
+		}
+		if ( null !== self::$dry || ! PNCP_Ip::is_trusted_proxy( PNCP_Ip::remote_addr(), PNCP_Options::get() ) ) {
+			return true;
+		}
+		$visitor = isset( $_SERVER['HTTP_CF_VISITOR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_VISITOR'] ) ) : '';
+		$proto   = isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) : '';
+		return ! preg_match( '/"scheme"\s*:\s*"http"/i', $visitor ) && ! preg_match( '/^\s*http\s*(?:,|$)/i', $proto );
+	}
+
+	/**
 	 * A headless or fake browser? Only signals a real browser never gives:
 	 * - headless: Chrome without a window says so in its client hints (Sec-CH-UA: "HeadlessChrome"), even
 	 *   when the script changed the User-Agent.
@@ -1860,7 +1916,7 @@ final class PNCP_Bots {
 		if ( false !== stripos( $hints, 'HeadlessChrome' ) ) {
 			return 'headless';
 		}
-		if ( ! is_ssl() || false !== strpos( $ua, '; wv)' ) || ! empty( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ) {
+		if ( ! self::visitor_https() || false !== strpos( $ua, '; wv)' ) || ! empty( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ) {
 			return '';
 		}
 		if ( preg_match( '#\b(?:Chrome|Chromium)/(\d+)#', $ua, $m ) ) {
@@ -2103,6 +2159,37 @@ final class PNCP_Bots {
 	}
 
 	/**
+	 * 3.14.3: does WooCommerce answer this value of ?wc-api= itself? It reads it through sanitize_key() and empty():
+	 * with "0", or a value with none of the letters it keeps, it does nothing and WordPress sends the ordinary page.
+	 *
+	 * @param string $name  Query argument.
+	 * @param string $value Its value.
+	 * @return bool
+	 */
+	private static function webhook_value( $name, $value ) {
+		if ( 'wc-api' !== $name ) {
+			return '' !== trim( $value );
+		}
+		return ! in_array( preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $value ) ), array( '', '0' ), true );
+	}
+
+	/**
+	 * 3.14.3: is the path part there, and for /wc-api/ with a name after it? "/a-post/wc-api/" (or "/wc-api/0/") is
+	 * the post itself: WooCommerce does nothing with an empty name.
+	 *
+	 * @param string $path Path, lowercase.
+	 * @param string $part Part, lowercase.
+	 * @return bool
+	 */
+	private static function webhook_path( $path, $part ) {
+		$pos = strpos( $path . '/', $part );
+		if ( false === $pos || '/wc-api/' !== $part ) {
+			return false !== $pos;
+		}
+		return ! in_array( trim( (string) substr( $path, $pos + strlen( $part ) ), '/' ), array( '', '0' ), true );
+	}
+
+	/**
 	 * 3.13.0: is the request a payment gateway's callback (payment_webhooks())? Only while WooCommerce is active
 	 * (filter `pncp_payment_webhooks_active`): WooCommerce answers such a request and stops, so it never gets a
 	 * page, and without WooCommerce "?wc-api=1" would be an ordinary page that skipped the checks.
@@ -2117,19 +2204,23 @@ final class PNCP_Bots {
 		if ( ! (bool) apply_filters( 'pncp_payment_webhooks_active', $active ) ) {
 			return false;
 		}
-		$uri   = null === $uri ? PNCP_Log::request_uri() : (string) $uri;
-		$path  = strtolower( rawurldecode( (string) wp_parse_url( $uri, PHP_URL_PATH ) ) );
-		$query = (string) wp_parse_url( $uri, PHP_URL_QUERY );
-		$args  = array();
+		$current = null === $uri;
+		$uri     = $current ? PNCP_Log::request_uri() : (string) $uri;
+		$path    = strtolower( rawurldecode( (string) wp_parse_url( $uri, PHP_URL_PATH ) ) );
+		$query   = (string) wp_parse_url( $uri, PHP_URL_QUERY );
+		$args    = array();
 		wp_parse_str( $query, $args );
 		$hooks = self::payment_webhooks();
+		// 3.14.3: WooCommerce answers ?wc-api=… / /wc-api/… on parse_request (priority 0) and stops. This request is
+		// past that point, so it is not such a callback, whatever its address says: an ordinary page.
+		$answered = $current && did_action( 'parse_request' ) > 0;
 		foreach ( $hooks['query'] as $name ) {
-			if ( isset( $args[ $name ] ) && is_string( $args[ $name ] ) && '' !== trim( $args[ $name ] ) ) {
+			if ( isset( $args[ $name ] ) && is_string( $args[ $name ] ) && self::webhook_value( $name, $args[ $name ] ) && ! ( $answered && 'wc-api' === $name ) ) {
 				return true;
 			}
 		}
 		foreach ( $hooks['paths'] as $part ) {
-			if ( false !== strpos( $path . '/', strtolower( $part ) ) ) {
+			if ( self::webhook_path( $path, strtolower( $part ) ) && ! ( $answered && '/wc-api/' === $part ) ) {
 				return true;
 			}
 		}
@@ -2451,7 +2542,7 @@ final class PNCP_Bots {
 		$records = PNCP_Breaker::guard(
 			'dns',
 			static function () use ( $name ) {
-				return @dns_get_record( $name, DNS_PTR ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
+				return function_exists( 'dns_get_record' ) ? @dns_get_record( $name, DNS_PTR ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
 			},
 			false,
 			'PTR lookup'
@@ -2581,6 +2672,10 @@ final class PNCP_Bots {
 	 * @return bool
 	 */
 	public static function is_static_request( $path = null ) {
+		// 3.14.3: never a page of WordPress whose address only ends like a file (/my-account/orders/x.css).
+		if ( null === $path && null === self::$dry && did_action( 'wp' ) && is_singular() && ! is_attachment() ) {
+			return false;
+		}
 		if ( null === $path ) {
 			$method = null !== self::$dry || ! isset( $_SERVER['REQUEST_METHOD'] ) ? 'GET' : strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) );
 			if ( ! in_array( $method, array( 'GET', 'HEAD' ), true ) ) {
@@ -2658,7 +2753,7 @@ final class PNCP_Bots {
 		$records = PNCP_Breaker::guard( // 3.12.9: as reverse_dns().
 			'dns',
 			static function () use ( $host ) {
-				return @dns_get_record( $host, DNS_A | DNS_AAAA ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
+				return function_exists( 'dns_get_record' ) ? @dns_get_record( $host, DNS_A | DNS_AAAA ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failure = no verdict.
 			},
 			false,
 			'A/AAAA lookup'
@@ -3132,108 +3227,12 @@ final class PNCP_Bots {
 	/* ---------- Bot trap ---------- */
 
 	/**
-	 * The trap path: fixed for the site, different on every site.
+	 * The address of the trap on the pages now (PNCP_Trap).
 	 *
 	 * @return string e.g. /cp-a1b2c3d4e5/
 	 */
 	public static function trap_path() {
-		static $path = null; // 3.6.1: worked out once per request (read on every request by trap_guard()).
-		if ( null === $path ) {
-			$path = '/cp-' . substr( hash_hmac( 'sha256', 'pncp-trap', wp_salt( 'nonce' ) ), 0, 10 ) . '/';
-		}
-		return $path;
-	}
-
-	/**
-	 * Whether the trap link is printed on this page.
-	 *
-	 * @return bool
-	 */
-	private static function trap_shown() {
-		$s = PNCP_Options::get();
-		return ! empty( $s['enabled'] ) && ! empty( $s['trap_enabled'] ) && ! PNCP_Options::user_is_exempt( $s );
-	}
-
-	/**
-	 * Hides the trap link with CSS through wp_add_inline_style() (no extra file). The link also has the same rules inline: optimizers that remove unused CSS can drop this one.
-	 */
-	public static function trap_style() {
-		if ( ! self::trap_shown() ) {
-			return;
-		}
-		wp_register_style( 'pncp-trap', false, array(), PNCP_VERSION );
-		wp_enqueue_style( 'pncp-trap' );
-		wp_add_inline_style( 'pncp-trap', '.pncp-hp{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}' );
-	}
-
-	/**
-	 * Invisible link at the end of every page: humans do not see it (CSS of trap_style()), screen readers
-	 * ignore it (aria-hidden, tabindex=-1), search engines ignore it (robots.txt, nofollow).
-	 */
-	public static function trap_link() {
-		if ( ! self::trap_shown() ) {
-			return;
-		}
-		printf(
-			'<a href="%s" rel="nofollow noindex" tabindex="-1" aria-hidden="true" style="position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important" class="pncp-hp">%s</a>',
-			esc_url( home_url( self::trap_path() ) ),
-			esc_html__( 'Archive', 'scrapelock' )
-		);
-	}
-
-	/**
-	 * WordPress's speculative loading never preloads the trap.
-	 *
-	 * @param string[] $paths Paths.
-	 * @return string[]
-	 */
-	public static function speculation_exclude( $paths ) {
-		$paths   = (array) $paths;
-		$paths[] = self::trap_path() . '*';
-		return $paths;
-	}
-
-	/**
-	 * Whoever opens the trap gets blocked (3.4.3: 10 minutes the first time, the full ban the second time
-	 * within 24 hours, see trap_ban_minutes()).
-	 *
-	 * A third-party site cannot get your visitors blocked (e.g. with <img src="…trap">):
-	 * browsers send Sec-Fetch-Site/Sec-Fetch-Dest, and blocking happens only for navigation
-	 * from the site itself or for requests without these headers (bots). Prefetch does not count.
-	 */
-	public static function trap_guard() {
-		$s = PNCP_Options::get();
-		if ( empty( $s['enabled'] ) || empty( $s['trap_enabled'] ) ) {
-			return;
-		}
-		$path = PNCP_Private_Urls::relative_path( self::request_path() );
-		if ( 0 !== stripos( trailingslashit( $path ), self::trap_path() ) ) {
-			return;
-		}
-
-		self::no_cache();
-		header( 'X-Robots-Tag: noindex, nofollow' );
-
-		$ip = PNCP_Ip::client_ip();
-		// "Monitor only": logged as "would block", no ban, and the request goes on (to the "page not found" page).
-		if ( PNCP_Options::monitoring( $s ) ) {
-			if ( self::trap_should_ban( $ip ) ) {
-				PNCP_Log::add( 'trap', PNCP_Log::MONITOR_CODE, $ip );
-			}
-			return;
-		}
-		if ( self::trap_should_ban( $ip ) ) {
-			PNCP_Log::add( 'trap', 403, $ip );
-			// "Block after 0 violations" = never block: log only.
-			if ( (int) $s['ban_strikes'] > 0 ) {
-				PNCP_Log::ban( $ip, self::trap_ban_minutes( $ip, (int) $s['ban_minutes'] ), 'trap' );
-			}
-		}
-
-		status_header( 403 );
-		header( 'Content-Type: text/plain; charset=utf-8' );
-		echo 'Forbidden';
-		exit;
+		return PNCP_Trap::path();
 	}
 
 	/**
@@ -3246,7 +3245,7 @@ final class PNCP_Bots {
 	 * @param int    $minutes The configured ban, in minutes.
 	 * @return int Minutes.
 	 */
-	private static function trap_ban_minutes( $ip, $minutes ) {
+	public static function trap_ban_minutes( $ip, $minutes ) {
 		$minutes = max( 1, (int) $minutes );
 		$key     = 'pncp_tk_' . md5( PNCP_Ip::limit_key( $ip ) );
 		if ( ! self::first_ban_claim( $key ) ) {
@@ -3449,25 +3448,31 @@ final class PNCP_Bots {
 			}
 			$key    = 'pncp_tx_' . md5( $name . '|' . $ip );
 			$cached = PNCP_Log::cache_get( $key );
-			if ( false !== $cached ) {
+			if ( false !== $cached && 'unknown' !== $cached ) {
 				return 'yes' === $cached;
 			}
 			$budget = 'pncp_dns_trap_' . (int) floor( time() / MINUTE_IN_SECONDS );
-			if ( null !== self::$dry || self::dns_budget_take( $budget ) > (int) apply_filters( 'pncp_dns_lookups_per_minute', 20 ) ) {
+			if ( 'unknown' === $cached || null !== self::$dry || self::dns_budget_take( $budget ) > (int) apply_filters( 'pncp_dns_lookups_per_minute', 20 ) ) {
 				return '' === PNCP_Ip::datacenter( $ip ); // No lookup possible now: as for the others.
 			}
 			$pre  = apply_filters( 'pncp_reverse_dns', null, $ip );
 			$host = is_string( $pre ) ? $pre : ( false === $pre ? null : self::reverse_dns( $ip ) );
 			$ok   = false;
-			if ( is_string( $host ) && '' !== $host && $host !== $ip ) {
+			$none = is_string( $host ) && ( '' === $host || $host === $ip ); // 3.14.3: DNS did not answer: no verdict.
+			if ( is_string( $host ) && ! $none ) {
 				$host = strtolower( rtrim( $host, '.' ) );
 				foreach ( $suffixes as $suffix ) {
 					if ( substr( $host, -strlen( $suffix ) ) === $suffix ) {
 						$forward = self::forward_ips( $host );
 						$ok      = is_array( $forward ) && in_array( PNCP_Ip::normalize( $ip ), $forward, true );
+						$none    = null === $forward;
 						break;
 					}
 				}
+			}
+			if ( $none ) {
+				PNCP_Log::cache_set( $key, 'unknown', 5 * MINUTE_IN_SECONDS );
+				return '' === PNCP_Ip::datacenter( $ip );
 			}
 			PNCP_Log::cache_set( $key, $ok ? 'yes' : 'no', HOUR_IN_SECONDS );
 			return $ok;
@@ -3483,11 +3488,36 @@ final class PNCP_Bots {
 	 * that are not navigation, and human clicks (Sec-Fetch-User, e.g. a link in a comment).
 	 * Browser without Sec-Fetch (old Safari / Firefox): blocked only on the second hit within 10 minutes.
 	 *
+	 * @param string $ip      IP.
+	 * @param bool   $program 3.16.0: surely a program that only names a browser: no waiting for the third visit.
+	 * @return bool
+	 */
+	public static function trap_should_ban( $ip, $program = false ) {
+		return self::should_ban_on_sight( $ip, 'pncp_tr_', $program );
+	}
+
+	/**
+	 * 3.16.0: counts one visit of a browser that may be a person's: is it the third within 10 minutes?
+	 *
 	 * @param string $ip IP.
 	 * @return bool
 	 */
-	private static function trap_should_ban( $ip ) {
-		return self::should_ban_on_sight( $ip, 'pncp_tr_' );
+	public static function trap_seen_often( $ip ) {
+		return self::seen_often( $ip, 'pncp_tr_' );
+	}
+
+	/**
+	 * Counts a hit of an address: true from the third within 10 minutes.
+	 *
+	 * @param string $ip     IP.
+	 * @param string $prefix Cache-key prefix.
+	 * @return bool
+	 */
+	private static function seen_often( $ip, $prefix ) {
+		$key  = $prefix . md5( PNCP_Ip::limit_key( $ip ) );
+		$seen = (int) PNCP_Log::cache_get( $key );
+		PNCP_Log::cache_set( $key, $seen + 1, 10 * MINUTE_IN_SECONDS );
+		return $seen >= 2;
 	}
 
 	/**
@@ -3497,9 +3527,10 @@ final class PNCP_Bots {
 	 *
 	 * @param string $ip   IP.
 	 * @param string $seen Cache-key prefix of the "old browser" counter ('pncp_tr_' for the trap).
+	 * @param bool   $program 3.16.0: not an old browser, whatever its User-Agent says (the trap only).
 	 * @return bool
 	 */
-	private static function should_ban_on_sight( $ip, $seen ) {
+	private static function should_ban_on_sight( $ip, $seen, $program = false ) {
 		$s = PNCP_Options::get();
 		if ( '' === $ip || PNCP_Options::user_is_exempt( $s ) || PNCP_Ip::is_local( $ip ) || ! PNCP_Ip::reliable() || self::is_official_crawler_ip( $ip ) || PNCP_Server_Ips::is_request() ) {
 			return false;
@@ -3550,7 +3581,7 @@ final class PNCP_Bots {
 		if ( '?1' === $header( 'HTTP_SEC_FETCH_USER' ) ) {
 			return false; // Human click on a link (e.g. someone posted the address in a comment).
 		}
-		if ( '' === $site && 0 === strpos( $ua, 'Mozilla/' ) ) {
+		if ( '' === $site && ! $program && 0 === strpos( $ua, 'Mozilla/' ) ) {
 			// 3.13.0: a browser without Sec-Fetch (Safari before 16.4, old Firefox) loading an <img> or a <script>
 			// asks for anything but HTML; a page elsewhere with three <img src="…/.env"> would otherwise get its
 			// visitor's own address banned. Not counted when it looks like a browser's (Accept-Language too, which
@@ -3564,10 +3595,7 @@ final class PNCP_Bots {
 			// Browser without Sec-Fetch: perhaps an old browser that loaded another site's <img>. Only after
 			// repeated hits (3rd within 10 minutes) is it treated as a bot, so a one-off cross-site <img> on
 			// someone else's page does not get an old-browser visitor banned.
-			$key  = $seen . md5( PNCP_Ip::limit_key( $ip ) );
-			$seen = (int) PNCP_Log::cache_get( $key );
-			PNCP_Log::cache_set( $key, $seen + 1, 10 * MINUTE_IN_SECONDS );
-			return $seen >= 2;
+			return self::seen_often( $ip, $seen );
 		}
 		return true;
 	}
@@ -3954,7 +3982,9 @@ final class PNCP_Bots {
 		$star = array();
 		if ( ! empty( $s['trap_enabled'] ) ) {
 			$star[] = '# ScrapeLock';
-			$star[] = 'Disallow: ' . wp_parse_url( home_url( self::trap_path() ), PHP_URL_PATH );
+			foreach ( PNCP_Trap::robots_paths() as $path ) {
+				$star[] = 'Disallow: ' . wp_parse_url( home_url( $path ), PHP_URL_PATH );
+			}
 		}
 		if ( ! empty( $s['content_signal'] ) ) {
 			// contentsignals.org: what the content may be used for, after it is fetched. Does not block anything.
@@ -4046,6 +4076,45 @@ final class PNCP_Bots {
 		}
 		array_splice( $rows, $end + 1, 0, $lines );
 		return implode( "\n", $rows ) . "\n";
+	}
+
+	/**
+	 * 3.14.3: gives a "User-agent: *" group without any rule an empty "Disallow:" (everything may be read). Only a rule
+	 * ends the list of User-agent lines: without one, "User-agent: *" and the next group ("GPTBot … Disallow: /") are
+	 * one group (RFC 9309), and the whole site was closed to every search engine.
+	 *
+	 * @param string $output The robots.txt.
+	 * @return string
+	 */
+	public static function close_star_group( $output ) {
+		$rows = preg_split( '/\r\n|\r|\n/', (string) $output );
+		$star = null;
+		$out  = array();
+		$last = false;
+		foreach ( $rows as $row ) {
+			if ( preg_match( '/^\s*user-agent\s*:\s*(.*?)\s*(?:#.*)?$/i', $row, $m ) ) {
+				if ( null !== $star && ! $last ) {
+					// The next group starts while the one of "*" has no rule yet.
+					array_splice( $out, $star + 1, 0, array( 'Disallow:' ) );
+					$star = null;
+				}
+				$out[] = $row;
+				if ( '*' === $m[1] || null !== $star ) {
+					$star = count( $out ) - 1;
+				}
+				$last = true;
+				continue;
+			}
+			if ( preg_match( '/^\s*(?:dis)?allow\s*:/i', $row ) ) {
+				$star = null;
+			}
+			$last  = false;
+			$out[] = $row;
+		}
+		if ( null !== $star ) {
+			array_splice( $out, $star + 1, 0, array( 'Disallow:' ) );
+		}
+		return implode( "\n", $out );
 	}
 
 	/**

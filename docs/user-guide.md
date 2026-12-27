@@ -14,7 +14,7 @@ Content protection for WordPress / WooCommerce, by CodeBunny.
 | Scraper / AI bot list, no User-Agent, "browsers only"; a separate option for AI search (OAI-SearchBot, Claude-SearchBot, PerplexityBot…) while training crawlers (GPTBot, ClaudeBot, CCBot…) stay blocked | PHP | Bots and limits |
 | Fake Googlebot / Bingbot / Applebot / Yandex: official IP lists (daily) + reverse/forward DNS | PHP | Bots and limits |
 | AI search bots (OAI-SearchBot, ChatGPT-User, PerplexityBot, Perplexity-User) verified with their official IP lists when AI search is allowed: real ones are never limited, fakes get 403 | PHP | Bots and limits |
-| Bot trap (invisible link, disallowed in robots.txt) | PHP | Bots and limits |
+| Bot trap (a link without text that people cannot see or reach, disallowed in robots.txt; its address changes every 30 days) | PHP | Bots and limits |
 | Headless browsers (`HeadlessChrome` in `Sec-CH-UA`) and scripts that copy only a browser's User-Agent (on HTTPS without `Sec-Fetch-*` / `Sec-CH-UA`): 403, optional. 3.13.0: browser headers that do not fit the User-Agent (a `Sec-CH-UA` version or platform other than the User-Agent's, a Safari or Firefox without `Sec-Fetch-*`) get the stricter page limit, a 403 only together with a data-center address, a bad reputation or the CrowdSec list. It catches scripted browsers whose User-Agent was changed; one that keeps its own User-Agent and headers is not detected this way | PHP | Bots and limits |
 | Per-IP limits: pages, search, REST / GraphQL; temporary block after N violations in 10 minutes | PHP | Bots and limits |
 | "Page not found" (404) limit per IP, for scrapers that guess URLs; missing images, CSS, scripts and favicons do not count | PHP | Bots and limits |
@@ -275,13 +275,13 @@ Whatever a visitor sees has already reached their device, so nothing stops a det
 ### On the page and images
 
 * Block right click, copy, drag and common shortcuts, or allow copying with the source link appended. Text selection stays allowed by default, because blocking it also stops screen readers' "read selection" and translation tools.
-* Printing with the page link at the bottom, or no printing; optional page blur on screenshot shortcuts (for everyone, or only for visitors who are not signed in); no framing by other sites.
+* Printing with the page link at the bottom, or no printing; optional page blur on screenshot shortcuts (for everyone, or only for visitors who are not signed in; only after a shortcut, or at every change of window too); phones, emails, addresses and parts you name stay free to copy; no framing by other sites.
 * AI opt-out declaration (TDM): header, meta, `/.well-known/tdmrep.json`, `noai`.
 * Watermark in a corner, the centre or repeated diagonally, optionally on the full-size image too; otherwise visitors get the largest watermarked size, also in the WooCommerce zoom, lightbox and Store API. The clean original is kept, so the watermark can always be removed. Product images are not watermarked by default, because Google Merchant Center rejects them.
 
 ### Members, courses and paid content (3.6)
 
-* **Who is reading, on every screenshot:** a faint line over the page with the member's user name and the time, so a screenshot, a screen recording or a photo of the screen shows whose account it came from. No web page can block screenshots; this makes them traceable.
+* **Who is reading, on every screenshot:** a faint line over the page with the member's user name (or, since 3.15.0, a code that you read under Log → Find whose screenshot this is) and the time, so a screenshot, a screen recording or a photo of the screen shows whose account it came from. No web page can block screenshots; this makes them traceable.
 * **An invisible trace in the text:** copied text carries the account and the day, hidden in invisible characters. Paste it under Log → "Find whose copy this is".
 * **Shared accounts:** a page limit per account, and an email when one account is used from several addresses at once, optionally signing it out everywhere else.
 * **Fewer signs of WordPress** for tools such as BuiltWith and for scanners.
@@ -466,7 +466,7 @@ Yes (3.5): an anonymous request for a long list from the REST API (posts, pages,
 
 ### Can I customise it in code?
 
-Yes, with filters such as `pncp_client_ip`, `pncp_skip_guard`, `pncp_should_protect`, `pncp_known_ai_agents`, `pncp_ai_search_agents`, `pncp_rest_post_types`, `pncp_rest_hide_content`, `pncp_404_exempt`, `pncp_trap_exempt_agents`, `pncp_trap_first_ban_minutes`, `pncp_watermark_attachment`, `pncp_hotlink_allowed`, `pncp_use_apcu` and `pncp_log_rows_per_minute`; 3.5 adds `pncp_rest_cost`, `pncp_probe_trap_paths` and `pncp_conflicting_plugins`; 3.13.0 adds `pncp_payment_webhooks`, `pncp_payment_webhooks_active`, `pncp_preview_pins`, `pncp_network_limit_factor`, `pncp_sliding_window`, `pncp_human_difficulty_for`, `pncp_human_suspect_hours`, `pncp_human_cookies_per_network` and `pncp_nginx_fake_crawlers`; 3.7 adds `pncp_ripper_agents`, `pncp_seo_agents`, `pncp_malicious_ua_patterns`, `pncp_host_is_foreign_ip`, `pncp_reputation_weights`, `pncp_reputation_good`, `pncp_reputation_bad`, `pncp_crowdsec_listed`, `pncp_crowdsec_max`, `pncp_crowdsec_range_ok`, `pncp_ai_referrers` and `pncp_syslog_facility`. The early and pre-cache checks run before plugins load, so filters in plugins and themes do not apply there. There is also WP-CLI and settings export and import.
+Yes, with filters such as `pncp_client_ip`, `pncp_skip_guard`, `pncp_should_protect`, `pncp_known_ai_agents`, `pncp_ai_search_agents`, `pncp_rest_post_types`, `pncp_rest_hide_content`, `pncp_404_exempt`, `pncp_trap_exempt_agents`, `pncp_trap_rotate`, `pncp_trap_first_ban_minutes`, `pncp_watermark_attachment`, `pncp_hotlink_allowed`, `pncp_use_apcu` and `pncp_log_rows_per_minute`; 3.5 adds `pncp_rest_cost`, `pncp_probe_trap_paths` and `pncp_conflicting_plugins`; 3.13.0 adds `pncp_payment_webhooks`, `pncp_payment_webhooks_active`, `pncp_preview_pins`, `pncp_network_limit_factor`, `pncp_sliding_window`, `pncp_human_difficulty_for`, `pncp_human_suspect_hours`, `pncp_human_cookies_per_network` and `pncp_nginx_fake_crawlers`; 3.7 adds `pncp_ripper_agents`, `pncp_seo_agents`, `pncp_malicious_ua_patterns`, `pncp_host_is_foreign_ip`, `pncp_reputation_weights`, `pncp_reputation_good`, `pncp_reputation_bad`, `pncp_crowdsec_listed`, `pncp_crowdsec_max`, `pncp_crowdsec_range_ok`, `pncp_ai_referrers` and `pncp_syslog_facility`. The early and pre-cache checks run before plugins load, so filters in plugins and themes do not apply there. There is also WP-CLI and settings export and import.
 
 ### What personal data does it store?
 

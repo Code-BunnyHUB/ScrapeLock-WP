@@ -407,6 +407,12 @@ final class PNCP_Server_Ips {
 		if ( PNCP_Ip::is_cdn_edge( $ip ) || PNCP_Ip::is_cdn( $ip ) ) {
 			return false;
 		}
+		// 3.14.3: the site's name may resolve to a reverse proxy on another machine, which "Real visitor IP" does not
+		// know. A request it passes on for someone else (a forwarding header) is a visitor's, not the server's: every
+		// check was skipped for every visitor. A request of the server itself through it names the server's address.
+		if ( PNCP_Ip::untrusted_proxy_peer() && ! self::is_server_ip( PNCP_Ip::forwarded_client() ) ) {
+			return false;
+		}
 		return self::is_server_ip( $ip ) || self::learn( $ip );
 	}
 

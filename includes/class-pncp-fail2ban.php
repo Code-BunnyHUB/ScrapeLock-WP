@@ -87,14 +87,16 @@ final class PNCP_Fail2ban {
 	}
 
 	/**
-	 * The fail2ban filter: /etc/fail2ban/filter.d/scrapelock.conf.
+	 * The fail2ban filter: /etc/fail2ban/filter.d/scrapelock.conf. 3.14.3: only a line that ScrapeLock itself wrote
+	 * (after the date, which fail2ban takes out, at most the host name), never the same words inside another
+	 * program's line.
 	 *
 	 * @return string
 	 */
 	public static function filter_conf() {
 		return '# /etc/fail2ban/filter.d/scrapelock.conf (ScrapeLock ' . PNCP_VERSION . ")\n"
 			. "[Definition]\n"
-			. 'failregex = ^.*' . self::IDENT . "\\[\\d+\\]: ban <HOST> for \\d+ minutes\\b\n"
+			. 'failregex = ^\s*(?:[^\s\[\]]+\s+)?' . self::IDENT . "\\[\\d+\\]: ban <HOST> for \\d+ minutes\\b\n"
 			. "ignoreregex =\n";
 	}
 

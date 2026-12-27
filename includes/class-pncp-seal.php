@@ -254,11 +254,14 @@ final class PNCP_Seal {
 	 * WordPress set a new password (wp_set_password()), for example when it stores the hash again in a newer
 	 * format as the owner signs in.
 	 *
-	 * @param string       $password Password (not used).
+	 * @param string       $password Password.
 	 * @param int          $user_id  User.
 	 * @param WP_User|null $old      The user before the change.
 	 */
 	public static function on_set_password( $password, $user_id, $old = null ) {
+		if ( PNCP_Lockdown::keep_password( $password, (int) $user_id, $old ) ) {
+			return; // 3.14.3: a new password of a staff account while locked: the old one was put back.
+		}
 		if ( $old instanceof WP_User ) {
 			self::password_changed( (int) $user_id, (string) $old->user_pass );
 		}
@@ -367,7 +370,48 @@ final class PNCP_Seal {
 		if ( defined( 'SCRAPELOCK_KEY' ) && is_string( SCRAPELOCK_KEY ) && strlen( SCRAPELOCK_KEY ) >= 32 ) {
 			return 'scrapelock|' . SCRAPELOCK_KEY;
 		}
-		return wp_salt( 'auth' );
+		return function_exists( 'wp_salt' ) ? wp_salt( 'auth' ) : self::early_salt();
+	}
+
+	/**
+	 * 3.14.2: the value of wp_salt( 'auth' ) before pluggable.php is loaded (another plugin changed a setting while
+	 * the plugins were still loading). Step by step as wp_salt() finds it, or the signatures would not match later: the
+	 * keys of wp-config.php, except a value used twice or the sample phrase; otherwise the ones in the database, made
+	 * here when there are none (wp_salt() then finds and uses them).
+	 *
+	 * @return string
+	 */
+	private static function early_salt() {
+		$count = array( 'put your unique phrase here' => 2 );
+		foreach ( array( 'AUTH', 'SECURE_AUTH', 'LOGGED_IN', 'NONCE', 'SECRET' ) as $first ) {
+			foreach ( array( 'KEY', 'SALT' ) as $second ) {
+				if ( defined( "{$first}_{$second}" ) ) {
+					$value           = (string) constant( "{$first}_{$second}" );
+					$count[ $value ] = isset( $count[ $value ] ) ? $count[ $value ] + 1 : 1;
+				}
+			}
+		}
+		$salt = '';
+		foreach ( array( 'KEY', 'SALT' ) as $type ) {
+			$part = '';
+			foreach ( array( 'AUTH_', 'SECRET_' ) as $first ) {
+				$value = defined( $first . $type ) ? (string) constant( $first . $type ) : '';
+				if ( '' === $part && $value && 1 === $count[ $value ] ) {
+					$part = $value;
+				}
+			}
+			if ( '' === $part ) {
+				$option = 'auth_' . strtolower( $type );
+				$part   = (string) get_site_option( $option );
+				if ( '' === $part ) {
+					$part = bin2hex( random_bytes( 32 ) );
+					update_site_option( $option, $part );
+				}
+			}
+			$salt .= $part;
+		}
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress' own filter.
+		return (string) apply_filters( 'salt', $salt, 'auth' );
 	}
 
 	/**
@@ -383,6 +427,41 @@ final class PNCP_Seal {
 		ksort( $data );
 		foreach ( $data as $key => $value ) {
 			$data[ $key ] = self::canonical( $value );
+		}
+		return $data;
+	}
+
+	/**
+	 * 3.14.3: the text of the same data as another PHP version sorted it: ksort() changed its order of numbers and
+	 * names in PHP 8.2 (a widget option has the keys 2 and "_multiwidget"), so data signed before the server moved
+	 * to another PHP no longer matched its signature. Only the order of the keys differs, never what is signed.
+	 *
+	 * @param mixed $data Data.
+	 * @param bool  $old  The order of PHP before 8.2 (a name counts as the number it starts with, or 0); else of 8.2+.
+	 * @return mixed
+	 */
+	private static function canonical_as( $data, $old ) {
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+		uksort(
+			$data,
+			static function ( $a, $b ) use ( $old ) {
+				if ( is_int( $a ) === is_int( $b ) ) {
+					return $a <=> $b; // Two numbers or two names: the same in every version.
+				}
+				$name   = is_int( $a ) ? $b : $a;
+				$number = is_int( $a ) ? $a : $b;
+				if ( $old || is_numeric( $name ) ) {
+					$order = $number <=> ( is_numeric( $name ) ? $name + 0 : (float) $name );
+				} else {
+					$order = strcmp( (string) $number, $name ) <=> 0;
+				}
+				return is_int( $a ) ? $order : -$order;
+			}
+		);
+		foreach ( $data as $key => $value ) {
+			$data[ $key ] = self::canonical_as( $value, $old );
 		}
 		return $data;
 	}
@@ -405,7 +484,19 @@ final class PNCP_Seal {
 	 * @return bool
 	 */
 	public static function valid( $data, $sig ) {
-		return is_string( $sig ) && 64 === strlen( $sig ) && hash_equals( self::sign( $data ), $sig );
+		if ( ! is_string( $sig ) || 64 !== strlen( $sig ) ) {
+			return false;
+		}
+		if ( hash_equals( self::sign( $data ), $sig ) ) {
+			return true;
+		}
+		// 3.14.3: signed under a PHP version that sorted the keys the other way (canonical_as()).
+		foreach ( is_array( $data ) ? array( true, false ) : array() as $old ) {
+			if ( hash_equals( hash_hmac( 'sha256', (string) wp_json_encode( self::canonical_as( $data, $old ) ), self::key() ), $sig ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1205,27 +1296,6 @@ final class PNCP_Seal {
 			}
 		}
 		return $out;
-	}
-
-	/**
-	 * A value as PHP code, on one line: text, numbers, true/false and lists of them.
-	 *
-	 * @param mixed $value Value.
-	 * @return string
-	 */
-	public static function php_value( $value ) {
-		if ( ! is_array( $value ) ) {
-			return var_export( is_scalar( $value ) ? $value : null, true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- Writes a value as PHP code (quotes escaped).
-		}
-		if ( ! $value ) {
-			return 'array()';
-		}
-		$list  = array_keys( $value ) === range( 0, count( $value ) - 1 );
-		$items = array();
-		foreach ( $value as $key => $item ) {
-			$items[] = ( $list ? '' : self::php_value( $key ) . ' => ' ) . self::php_value( $item );
-		}
-		return 'array( ' . implode( ', ', $items ) . ' )';
 	}
 
 	/**
@@ -2716,15 +2786,6 @@ final class PNCP_Seal {
 	 */
 	public static function config_off() {
 		self::$config_off = true;
-	}
-
-	/**
-	 * Is SCRAPELOCK_LOCKED defined in wp-config.php at all (valid or not)?
-	 *
-	 * @return bool
-	 */
-	public static function config_defined() {
-		return defined( self::CONFIG );
 	}
 
 	/**

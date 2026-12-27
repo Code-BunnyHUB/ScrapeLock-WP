@@ -111,7 +111,12 @@ final class PNCP_Rest {
 	 * @return array<int|string, mixed>
 	 */
 	private static function strip_store_data( $data ) {
-		$strip = static function ( $item ) {
+		$excluded = PNCP_Options::excluded_ids( PNCP_Options::get() );
+		$strip    = static function ( $item ) use ( $excluded ) {
+			// 3.14.3: a product in "Excluded" keeps its text here too, as in the other routes (a variation: its product).
+			if ( is_array( $item ) && array_intersect( array( isset( $item['id'] ) ? (int) $item['id'] : 0, isset( $item['parent'] ) && is_scalar( $item['parent'] ) ? (int) $item['parent'] : 0 ), $excluded ) ) {
+				return $item;
+			}
 			if ( is_array( $item ) && isset( $item['prices'] ) && isset( $item['description'] ) && is_string( $item['description'] ) ) {
 				$item['description'] = '';
 			}

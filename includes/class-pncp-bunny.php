@@ -402,6 +402,7 @@ final class PNCP_Bunny {
 		$old = is_array( $old ) ? $old : array();
 		$new = is_array( $value ) ? $value : array();
 		if ( empty( $old['provider'] ) || 'bunny' !== $old['provider'] ) {
+			self::move_secret_rule();
 			self::maybe_schedule();
 			return;
 		}
@@ -423,6 +424,7 @@ final class PNCP_Bunny {
 		if ( '' !== $c['token'] ) {
 			self::remove_rules_of( $c, 15 );
 		}
+		self::move_secret_rule();
 		self::maybe_schedule();
 	}
 
@@ -531,7 +533,7 @@ final class PNCP_Bunny {
 		} while ( PNCP_Bunny_Check::retry( $method, $response, $code, ++$attempt, (int) $args['timeout'] ) );
 		if ( is_wp_error( $response ) ) {
 			// 3.14.0: the reason in plain words (timeout, DNS, TLS, blocked by WordPress), the key never in it.
-			$out['message'] = PNCP_Bunny_Check::transport_text( (string) $response->get_error_code(), self::redact( substr( sanitize_text_field( $response->get_error_message() ), 0, 200 ), $c['token'] ), (int) $args['timeout'] );
+			$out['message'] = PNCP_Bunny_Check::transport_text( (string) $response->get_error_code(), self::error_text( $response->get_error_message(), $c['token'] ), (int) $args['timeout'] );
 			return $out;
 		}
 		$text             = (string) wp_remote_retrieve_body( $response );
@@ -545,7 +547,7 @@ final class PNCP_Bunny {
 			return $out;
 		}
 		$detail = isset( $out['json']['Message'] ) && is_scalar( $out['json']['Message'] ) ? (string) $out['json']['Message'] : '';
-		$detail = self::redact( substr( sanitize_text_field( $detail ), 0, 200 ), $c['token'] );
+		$detail = self::error_text( $detail, $c['token'] );
 		// 3.14.0: the HTTP status in plain words, with what to do (PNCP_Bunny_Check::status_text()); the statuses
 		// (denied, missing, wait, error, refused) are those of 3.13.0.
 		$explained      = PNCP_Bunny_Check::status_text( $code, $detail );
@@ -567,6 +569,18 @@ final class PNCP_Bunny {
 	 */
 	public static function api( $c, $method, $path, $body = null, $options = array() ) {
 		return self::call( $c, $method, self::base( 'api' ) . '/' . ltrim( (string) $path, '/' ), $body, $options );
+	}
+
+	/**
+	 * 3.14.3: a text from Bunny or the HTTP layer, to show and save: the API key is taken out before the text is cut
+	 * (cut first, a key across the cut was no longer found whole and its first part stayed).
+	 *
+	 * @param string $text  Text.
+	 * @param string $token API key.
+	 * @return string
+	 */
+	private static function error_text( $text, $token ) {
+		return substr( sanitize_text_field( self::redact( $text, $token ) ), 0, 200 );
 	}
 
 	/**
@@ -1265,10 +1279,18 @@ final class PNCP_Bunny {
 		$old_guids = $old ? self::guids_of( $old ) : array();
 		$same_zone = $old && isset( $old['zone'] ) && (string) $old['zone'] === $c['zone'];
 		$stale     = $old && isset( $old['stale'] ) && $same_zone ? self::guids_of( array( 'guids' => $old['stale'] ) ) : array();
+		$elsewhere = $old && isset( $old['elsewhere'] ) ? (array) $old['elsewhere'] : array();
 		if ( $old_guids && ! $same_zone ) {
 			// Another pull zone now: the old rules are removed first (same account, same key).
-			self::delete_rule( $c, $old );
-			$old_guids = array();
+			// 3.14.3: not the rule that sends the CDN secret while "Only through the CDN" is on: visitors still come
+			// through the old pull zone until the DNS is changed. Such a rule, and one that could not be removed, is
+			// remembered and goes when the lock is removed.
+			$back = isset( $elsewhere[ $c['zone'] ] ) ? self::guids_of( array( 'guids' => (array) $elsewhere[ $c['zone'] ] ) ) : array();
+			unset( $elsewhere[ $c['zone'] ] );
+			if ( ( self::SECRET_RULE === $id && PNCP_Origin::active() ) || true !== self::delete_rule( $c, array_diff_key( $old, array( 'elsewhere' => 1 ) ) ) ) {
+				$elsewhere[ (string) $old['zone'] ] = $old_guids;
+			}
+			$old_guids = $back;
 		}
 		$reuse   = $old_guids && count( $old_guids ) === $n;
 		$guids   = array();
@@ -1317,6 +1339,10 @@ final class PNCP_Bunny {
 		ksort( $guids );
 		$rule['guids'] = array_values( $guids );
 		$rule['stale'] = $stale;
+		unset( $rule['elsewhere'] );
+		if ( $elsewhere ) {
+			$rule['elsewhere'] = $elsewhere;
+		}
 		if ( ! $reuse ) {
 			// The new rules exist: the old ones go. One that cannot be removed now is tried again by the next run.
 			foreach ( $old_guids as $guid ) {
@@ -1436,6 +1462,9 @@ final class PNCP_Bunny {
 			'created'  => $old && isset( $old['created'] ) ? (int) $old['created'] : time(),
 			'updated'  => time(),
 		);
+		if ( ! empty( $rule['elsewhere'] ) ) {
+			$rules[ $id ]['elsewhere'] = (array) $rule['elsewhere']; // 3.14.3: pull zone => GUIDs still there, see send().
+		}
 		if ( isset( $rule['kind'] ) && 'url' !== $rule['kind'] ) {
 			$rules[ $id ]['kind'] = (string) $rule['kind']; // 3.13.0: ua | set_header.
 		}
@@ -1506,6 +1535,12 @@ final class PNCP_Bunny {
 			$res = self::call( $c, 'DELETE', self::base( 'api' ) . '/pullzone/' . rawurlencode( $zone ) . '/edgerules/' . rawurlencode( $guid ) );
 			if ( 'ok' !== $res['status'] && 'missing' !== $res['status'] && null === $error ) {
 				$error = new WP_Error( 'pncp_bunny_' . $res['status'], $res['message'] );
+			}
+		}
+		// 3.14.3: what is left at earlier pull zones, as far as this key reaches them (they may be of another account).
+		foreach ( isset( $rule['elsewhere'] ) ? (array) $rule['elsewhere'] : array() as $other => $list ) {
+			foreach ( self::guids_of( array( 'guids' => (array) $list ) ) as $guid ) {
+				self::call( $c, 'DELETE', self::base( 'api' ) . '/pullzone/' . rawurlencode( (string) $other ) . '/edgerules/' . rawurlencode( $guid ) );
 			}
 		}
 		return $error ? $error : true;
@@ -1647,7 +1682,8 @@ final class PNCP_Bunny {
 			}
 			// 3.10: some rules of the lock removed in the dashboard, or a lock of 3.8/3.9 with more entries in one
 			// trigger than Bunny accepts: sent again, split.
-			$resend  = ( $gone && $here ) || self::needs_split( $rule );
+			// 3.14.3: or a lock still listed with another pull zone: it blocks nothing at this one until it is sent here.
+			$resend  = ( $gone && $here ) || self::needs_split( $rule ) || ( ! $here && ! empty( $rule['zone'] ) );
 			$want    = $rule;
 			$rule_on = $on;
 			if ( 'preset_login' === $id ) {
@@ -1760,7 +1796,8 @@ final class PNCP_Bunny {
 
 	/**
 	 * The state of the Edge Rule that sends the secret: off (none), on (sends the secret of the settings), stale
-	 * (sends an older secret: the next run sends the new one).
+	 * (sends an older secret, or 3.14.3: is at another pull zone, see secret_rule_moved(): the next run sends the
+	 * new one).
 	 *
 	 * @return string
 	 */
@@ -1769,7 +1806,31 @@ final class PNCP_Bunny {
 		if ( ! isset( $rules[ self::SECRET_RULE ] ) ) {
 			return 'off';
 		}
+		if ( self::secret_rule_moved() ) {
+			return 'stale';
+		}
 		return isset( $rules[ self::SECRET_RULE ]['secret'] ) && self::secret_hash( self::cdn_secret() ) === (string) $rules[ self::SECRET_RULE ]['secret'] ? 'on' : 'stale';
+	}
+
+	/**
+	 * 3.14.3: is the rule that sends the secret still at an earlier pull zone, not at the connected one?
+	 *
+	 * @return bool
+	 */
+	public static function secret_rule_moved() {
+		$rules = self::rules();
+		$c     = self::credentials();
+		return null !== $c && ! empty( $rules[ self::SECRET_RULE ]['zone'] ) && (string) $rules[ self::SECRET_RULE ]['zone'] !== $c['zone'];
+	}
+
+	/**
+	 * 3.14.3: another pull zone was connected: it gets the rule that sends the secret at once, before visitors come
+	 * through it ("Only through the CDN" would refuse every one of them). A failure is tried again by the next run.
+	 *
+	 * @return true|WP_Error
+	 */
+	private static function move_secret_rule() {
+		return self::secret_rule_moved() && '' !== self::cdn_secret() ? self::secret_rule_on() : true;
 	}
 
 	/**
@@ -3171,12 +3232,25 @@ final class PNCP_Bunny {
 			// Did Bunny ignore start/end? Then the answer begins with the first line of the day again.
 			if ( $offset > 0 && $lines && '' !== $state['sig'] && self::signature( $lines[0] ) === $state['sig'] ) {
 				$lines = array_slice( $lines, $offset );
+				if ( ! $lines && $res['truncated'] ) {
+					// 3.14.3: said, instead of the same download in every run with nothing read and no word about it.
+					$result['error'] = __( 'Bunny sent the log from its beginning again, and it is larger than one download: the newer lines cannot be read.', 'scrapelock' );
+					break;
+				}
 			}
 			if ( 0 === $offset && $lines ) {
 				$state['sig'] = self::signature( $lines[0] );
 			}
 			$count = count( $lines );
-			foreach ( $lines as $line ) {
+			$cut   = false;
+			foreach ( $lines as $n => $line ) {
+				// 3.14.3: out of time (after at least 2000 lines): the next run goes on from this line. A run that the
+				// server stopped in here read, and Traffic stored, the same lines again.
+				if ( $n >= 2000 && 0 === $n % 500 && microtime( true ) >= $end ) {
+					$count = $n;
+					$cut   = true;
+					break;
+				}
 				self::sample_ip( $sample, $line );
 				$row = self::parse_line( $line );
 				if ( $row && '' !== $row['id'] ) {
@@ -3211,6 +3285,9 @@ final class PNCP_Bunny {
 				}
 			}
 			$state['offset'] = $offset + $count;
+			if ( $cut ) {
+				break;
+			}
 			if ( $count < $per && ! $res['truncated'] ) {
 				if ( $day !== $today ) {
 					$state['day']    = $today; // Yesterday is read to its end: on to today.
@@ -3224,7 +3301,10 @@ final class PNCP_Bunny {
 		}
 		// 3.13.0: how far behind the log the import is when it stops before the end (shown in the card and Site
 		// Health; the next run reads more per run and skips static files while more than an hour behind).
-		$state['behind']      = $caught || 0 === $last_ts ? 0 : max( 0, time() - (int) floor( $last_ts / 1000 ) );
+		// 3.14.3: a run that could read nothing (Bunny did not answer) is as far behind as the one before.
+		if ( $caught || 0 !== $last_ts ) {
+			$state['behind'] = $caught ? 0 : max( 0, time() - (int) floor( $last_ts / 1000 ) );
+		}
 		$state['dupes']       = $dupes;
 		$state['static_skip'] = $statics;
 		$state['seen_ids']    = array_slice( array_keys( $seen ), -4000 );
@@ -3644,7 +3724,7 @@ final class PNCP_Bunny {
 		if ( ! $spare && isset( $a['s']['allow_list'] ) ) {
 			$spare = PNCP_Bots::allow_list_match( (string) $row['ua'], $ip, $a['s'] );
 		}
-		if ( ! $spare && in_array( $ip, $a['cfg']['allow'], true ) ) {
+		if ( ! $spare && $a['cfg']['allow'] && PNCP_Ip::in_any( $ip, $a['cfg']['allow'] ) ) { // 3.14.3: also inside a listed range.
 			$spare = true;
 		}
 		if ( count( $a['skip'] ) < 20000 ) {
@@ -4077,12 +4157,6 @@ final class PNCP_Bunny {
 			$normal[ $ip ]      = array( (int) $old[0] + (int) $a['normal'][ $ip ], $now );
 			$a['normal'][ $ip ] = 0; // Counted once, even when the IP has several events.
 		}
-		$keep = $now - 8 * DAY_IN_SECONDS;
-		foreach ( $normal as $ip => $n ) {
-			if ( ! is_array( $n ) || (int) $n[1] < $keep ) {
-				unset( $normal[ $ip ] );
-			}
-		}
 		if ( count( $normal ) > self::MAX_NORMAL ) {
 			uasort(
 				$normal,
@@ -4219,21 +4293,54 @@ final class PNCP_Bunny {
 				$points[ $pattern ][ $day ] = $old;
 			}
 		}
-		$keep = (int) floor( time() / DAY_IN_SECONDS ) - self::POINT_DAYS;
-		foreach ( $points as $pattern => $days ) {
-			foreach ( (array) $days as $day => $c ) {
-				if ( (int) $day < $keep ) {
-					unset( $points[ $pattern ][ $day ] );
-				}
-			}
-			if ( empty( $points[ $pattern ] ) ) {
-				unset( $points[ $pattern ] );
-			}
-		}
 		if ( empty( $state['points_0'] ) ) {
 			$state['points_0'] = time(); // Since when the logs are counted (3.9).
 		}
 		$state['points'] = $points;
+		self::forget_old( $state );
+	}
+
+	/**
+	 * 3.14.3: drops the IPs of the logs (page views, lockable addresses) that are older than POINT_DAYS, as the
+	 * privacy text promises.
+	 *
+	 * @param array<string, mixed> $state State.
+	 */
+	private static function forget_old( &$state ) {
+		$since = time() - self::POINT_DAYS * DAY_IN_SECONDS;
+		foreach ( $state['normal'] as $ip => $n ) {
+			if ( ! is_array( $n ) || ! isset( $n[1] ) || (int) $n[1] < $since ) {
+				unset( $state['normal'][ $ip ] );
+			}
+		}
+		$keep = (int) floor( time() / DAY_IN_SECONDS ) - self::POINT_DAYS;
+		foreach ( $state['points'] as $pattern => $days ) {
+			foreach ( (array) $days as $day => $c ) {
+				if ( (int) $day <= $keep ) {
+					unset( $state['points'][ $pattern ][ $day ] );
+				}
+			}
+			if ( empty( $state['points'][ $pattern ] ) ) {
+				unset( $state['points'][ $pattern ] );
+			}
+		}
+	}
+
+	/**
+	 * 3.14.3: the same with the hourly log cleanup: with the import off or Bunny disconnected no run does it.
+	 */
+	public static function cleanup() {
+		$state = self::state();
+		if ( ( ! $state['normal'] && ! $state['points'] ) || ! PNCP_Log::cache_add( 'pncp_bunny_lock', time(), 5 * MINUTE_IN_SECONDS ) ) {
+			return; // Nothing kept, or an import is running: it forgets them itself.
+		}
+		$state = self::state();
+		$old   = array( $state['normal'], $state['points'] );
+		self::forget_old( $state );
+		if ( array( $state['normal'], $state['points'] ) !== $old ) {
+			self::save_state( $state );
+		}
+		PNCP_Log::cache_delete( 'pncp_bunny_lock' );
 	}
 
 	/**
@@ -4971,7 +5078,7 @@ final class PNCP_Bunny {
 			case 'unlock_rule':
 				$rule = isset( $_POST['rule'] ) ? self::clean_id( sanitize_key( wp_unslash( $_POST['rule'] ) ) ) : '';
 				if ( self::SECRET_RULE === $rule && PNCP_Origin::active() ) {
-					self::done( new WP_Error( 'pncp_cdn_only', __( '“Only through the CDN” is on: without the secret from Bunny every visitor would be refused. Turn it off first (Bots → Real visitor IP), then remove the rule.', 'scrapelock' ) ) );
+					self::done( new WP_Error( 'pncp_cdn_only', self::secret_needed() ) );
 				}
 				if ( 0 === strpos( $rule, 'harden_' ) && class_exists( 'PNCP_Hardening' ) && method_exists( 'PNCP_Hardening', 'edge' ) ) {
 					$hid = substr( $rule, 7 );
@@ -4991,7 +5098,7 @@ final class PNCP_Bunny {
 				break;
 			case 'secret_off':
 				if ( PNCP_Origin::active() ) {
-					self::done( new WP_Error( 'pncp_cdn_only', __( '“Only through the CDN” is on: without the secret from Bunny every visitor would be refused. Turn it off first (Bots → Real visitor IP), then remove the rule.', 'scrapelock' ) ) );
+					self::done( new WP_Error( 'pncp_cdn_only', self::secret_needed() ) );
 				}
 				self::done( self::secret_rule_off(), __( 'The Edge Rule that sent the CDN secret was removed at Bunny CDN.', 'scrapelock' ) );
 				break;
@@ -5016,6 +5123,15 @@ final class PNCP_Bunny {
 				break;
 		}
 		self::done( new WP_Error( 'pncp_unknown', __( 'Unknown action.', 'scrapelock' ) ) );
+	}
+
+	/**
+	 * Why the rule that sends the secret cannot go now.
+	 *
+	 * @return string
+	 */
+	private static function secret_needed() {
+		return __( '“Only through the CDN” is on: without the secret from Bunny every visitor would be refused. Turn it off first (Bots → Real visitor IP), then remove the rule.', 'scrapelock' );
 	}
 
 	/**
@@ -5055,7 +5171,12 @@ final class PNCP_Bunny {
 			update_option( self::CONFIG, $value, false );
 		}
 		self::reset();
+		$moved = self::move_secret_rule();
 		self::maybe_schedule();
+		if ( is_wp_error( $moved ) ) {
+			/* translators: %s: error message */
+			return new WP_Error( $moved->get_error_code(), sprintf( __( 'The pull zone was saved, but it does not send the CDN secret yet: %s ScrapeLock tries again with the next run. Do not send visitors through this pull zone before the card says that the secret is on.', 'scrapelock' ), $moved->get_error_message() ) );
+		}
 		return true;
 	}
 
@@ -5386,6 +5507,9 @@ final class PNCP_Bunny {
 		echo '<p class="pncp-bunny-secret pncp-bunny-secret-' . esc_attr( $state ) . '">';
 		if ( 'on' === $state ) {
 			echo esc_html__( 'On: Bunny sends X-ScrapeLock-CDN (your secret, not shown) with every request.', 'scrapelock' ) . ' ';
+		} elseif ( self::secret_rule_moved() ) {
+			// 3.14.3.
+			echo esc_html__( 'The connected pull zone does not send the secret yet, only the previous one does: the next run sends it there (or click below).', 'scrapelock' ) . ( PNCP_Origin::active() ? ' <strong>' . esc_html__( '“Only through the CDN” is on: visitors who come through the new pull zone are refused until then.', 'scrapelock' ) . '</strong>' : '' ) . ' ';
 		} elseif ( 'stale' === $state ) {
 			echo esc_html__( 'Bunny still sends an older secret: the next run sends the new one (or click below).', 'scrapelock' ) . ' ';
 		} elseif ( '' === $secret ) {
@@ -5528,7 +5652,7 @@ final class PNCP_Bunny {
 			/* translators: %s: how long, e.g. "2 hours" */
 			return sprintf( __( 'The import is %s behind Bunny\'s log: there are more lines than one run can read. It reads more per run and skips static files until it catches up.', 'scrapelock' ), human_time_diff( time() - (int) $state['behind'] ) );
 		}
-		if ( ! empty( $state['lost']['time'] ) && (int) $state['lost']['time'] > time() - 7 * DAY_IN_SECONDS ) {
+		if ( ! empty( $state['lost']['time'] ) && (int) $state['lost']['time'] > time() - DAY_IN_SECONDS ) {
 			/* translators: %s: date and time */
 			return sprintf( __( 'The import did not run for more than a day: it went on with the log from %s, and the lines before were not read.', 'scrapelock' ), self::when( (int) $state['lost']['time'] ) );
 		}
@@ -5717,6 +5841,9 @@ final class PNCP_Bunny {
 					/* translators: %s: rule ID */
 					WP_CLI::error( sprintf( __( 'No rule “%s” made by ScrapeLock. See: wp scrapelock bunny rules', 'scrapelock' ), $rid ) );
 				}
+				if ( self::SECRET_RULE === $rid && PNCP_Origin::active() ) {
+					WP_CLI::error( self::secret_needed() );
+				}
 				$fail( self::remove( $rid ), __( 'Removed at Bunny CDN.', 'scrapelock' ) );
 				return;
 			case 'secret':
@@ -5727,6 +5854,9 @@ final class PNCP_Bunny {
 					return;
 				}
 				if ( 'off' === $what ) {
+					if ( PNCP_Origin::active() ) {
+						WP_CLI::error( self::secret_needed() ); // 3.14.3: as on the screen.
+					}
 					$fail( self::secret_rule_off(), __( 'The Edge Rule that sent the CDN secret was removed at Bunny CDN.', 'scrapelock' ) );
 					return;
 				}

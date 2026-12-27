@@ -214,7 +214,7 @@ final class PNCP_Origin {
 	 * @return string
 	 */
 	public static function peer_message() {
-		return __( 'Requests reach WordPress from a reverse proxy or load balancer on this server or a private network (REMOTE_ADDR is 127.0.0.1, the server\'s own address or a private address such as 10.x or 172.16-31.x, with a forwarding header such as X-Forwarded-For), but “Real visitor IP” does not read the visitor\'s address from it. Every visitor then has the proxy\'s address: on 127.0.0.1 they all pass as the server itself and are not checked, and on a private address nothing is limited or banned per IP (a ban would block the whole site). On the Bots tab, set “Real visitor IP” to the header the proxy sets (usually X-Forwarded-For or X-Real-IP); a proxy on the server or a private network is trusted for it.', 'scrapelock' );
+		return __( 'Requests reach WordPress from a reverse proxy or load balancer on this server, on a private network or at the address of the site\'s own name (REMOTE_ADDR is 127.0.0.1, the server\'s own address or a private address such as 10.x or 172.16-31.x, with a forwarding header such as X-Forwarded-For), but “Real visitor IP” does not read the visitor\'s address from it. Every visitor then has the proxy\'s address: on 127.0.0.1 they all pass as the server itself and are not checked, and on a private address nothing is limited or banned per IP (a ban would block the whole site). On the Bots tab, set “Real visitor IP” to the header the proxy sets (usually X-Forwarded-For or X-Real-IP); a proxy on the server or a private network is trusted for it; a proxy at a public address must also be listed in “Other trusted proxies”.', 'scrapelock' );
 	}
 
 	/**

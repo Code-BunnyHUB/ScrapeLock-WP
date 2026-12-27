@@ -610,7 +610,16 @@ final class PNCP_Hardening {
 			);
 		}
 		if ( 'login' === $id ) {
-			return self::login_row_status();
+			$row = self::login_row_status();
+			// 3.14.2: refused before WordPress (Nginx, Apache, the CDN): nothing is left to turn on.
+			$checks = $live && in_array( $row['state'], array( 'off', 'partial' ), true ) ? self::live() : array();
+			if ( isset( $checks['login'] ) && 'on' === $checks['login']['state'] ) {
+				return array(
+					'state' => 'on',
+					'note'  => __( 'Already refused by your server or CDN.', 'scrapelock' ),
+				);
+			}
+			return $row;
 		}
 		$applied  = self::is_applied( $id );
 		$edge     = isset( self::state()['edge'][ $id ] );
@@ -851,7 +860,7 @@ final class PNCP_Hardening {
 			$result = true;
 			// Rules already written into .htaccess follow the change (with the self-test and rollback). When the
 			// file was put back, the point goes back too, so what is shown is what the server does.
-			if ( ( $point['server'] || 'xmlrpc' === $id ) && self::htaccess_has_block() ) {
+			if ( ( $point['server'] || 'xmlrpc' === $id ) && self::htaccess_allowed() && self::htaccess_has_block() ) {
 				$written = self::write_htaccess();
 				if ( is_wp_error( $written ) ) {
 					$result = $written;
@@ -1184,6 +1193,15 @@ final class PNCP_Hardening {
 		remove_action( 'template_redirect', 'redirect_canonical' );
 		if ( $wp_query instanceof WP_Query ) {
 			$wp_query->set_404();
+			if ( $wp_query->is_feed ) {
+				// 3.14.3: set_404() keeps the feed and its posts: /author/x/feed/ is the "page not found" page too.
+				$wp_query->is_feed    = false;
+				$wp_query->posts      = array();
+				$wp_query->post_count = 0;
+				if ( ! headers_sent() ) {
+					header( 'Content-Type: ' . get_bloginfo( 'html_type' ) . '; charset=' . get_bloginfo( 'charset' ) );
+				}
+			}
 		}
 		status_header( 404 );
 		nocache_headers();
@@ -1554,6 +1572,24 @@ final class PNCP_Hardening {
 	}
 
 	/**
+	 * 3.14.3: why an answer says nothing about a point ('' when it does): none at all, too many requests, an error of
+	 * the server, or a redirect to the same address (http to https, www).
+	 *
+	 * @param array<string, mixed>|WP_Error $r   Answer of fetch().
+	 * @param string                        $url The address asked.
+	 * @return string
+	 */
+	private static function no_verdict( $r, $url ) {
+		if ( is_wp_error( $r ) ) {
+			return '' !== $r->get_error_message() ? $r->get_error_message() : $r->get_error_code();
+		}
+		$code = (int) $r['code'];
+		$same = $code >= 300 && $code < 400 && '' !== $r['location'] && untrailingslashit( (string) wp_parse_url( $r['location'], PHP_URL_PATH ) ) === untrailingslashit( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		/* translators: %d: HTTP status */
+		return 429 === $code || ( $code >= 500 && $code < 600 ) || $same ? sprintf( __( 'Could not check: the site answered HTTP %d.', 'scrapelock' ), $code ) : '';
+	}
+
+	/**
 	 * Makes the live checks.
 	 *
 	 * @return array<string, array{state:string, note:string}>
@@ -1584,27 +1620,44 @@ final class PNCP_Hardening {
 		$out['headers'] = $heads['headers'];
 		$out['framing'] = $heads['framing'];
 		$core            = self::core_path();
-		$site            = untrailingslashit( site_url() );
+		// 3.14.2: site_url() and content_url() turn https into http when the request itself is not https (WP-CLI, cron):
+		// the site's own setting decides, so that every way asks the same addresses.
+		$scheme          = is_ssl() ? 'https' : (string) wp_parse_url( (string) get_option( 'siteurl' ), PHP_URL_SCHEME );
+		$scheme          = 'https' === $scheme ? 'https' : 'http';
+		$site            = untrailingslashit( site_url( '', $scheme ) );
 		$out['xmlrpc']   = self::check_xmlrpc( $site . '/xmlrpc.php' );
 		$out['pingback'] = self::check_pingback( $site . '/xmlrpc.php' );
 
 		// wp-admin: a redirect to the login page means it is open.
 		$admin             = self::fetch( $site . '/wp-admin/' );
-		$out['hide_admin'] = is_wp_error( $admin ) ? $unknown( $admin->get_error_message() ) : array(
+		$why               = self::no_verdict( $admin, $site . '/wp-admin/' );
+		$out['hide_admin'] = '' !== $why ? $unknown( $why ) : array(
 			'state' => self::refused( $admin ) ? 'on' : 'off',
+			'note'  => '',
+		);
+
+		// 3.14.2: the login page: a server or a CDN that refuses it protects it as well (login_row()).
+		$login        = self::fetch( $site . '/wp-login.php' );
+		$why          = self::no_verdict( $login, $site . '/wp-login.php' );
+		$out['login'] = '' !== $why ? $unknown( $why ) : array(
+			'state' => self::refused( $login ) ? 'on' : 'off',
 			'note'  => '',
 		);
 
 		// WordPress's own files: each one.
 		$open  = array();
+		$none  = '';
 		$files = array( 'readme.html', 'license.txt', 'wp-config-sample.php', 'wp-admin/install.php', 'wp-admin/setup-config.php', 'wp-admin/upgrade.php' );
 		foreach ( $files as $file ) {
 			$r = self::fetch( $site . '/' . $file, 'GET' );
-			if ( ! is_wp_error( $r ) && ! self::refused( $r ) ) {
+			$why = self::no_verdict( $r, $site . '/' . $file );
+			if ( '' !== $why ) {
+				$none = $why;
+			} elseif ( ! self::refused( $r ) ) {
 				$open[] = $file;
 			}
 		}
-		$out['core_files'] = array(
+		$out['core_files'] = ! $open && '' !== $none ? $unknown( $none ) : array(
 			'state' => ! $open ? 'on' : ( count( $open ) < count( $files ) ? 'partial' : 'off' ),
 			/* translators: %s: file names */
 			'note'  => $open ? sprintf( __( 'Still open: %s.', 'scrapelock' ), implode( ', ', $open ) ) : '',
@@ -1612,28 +1665,43 @@ final class PNCP_Hardening {
 
 		// PHP in wp-includes and wp-content: two harmless files (they print nothing).
 		$r                   = self::fetch( $site . '/wp-includes/version.php' );
-		$out['includes_php'] = is_wp_error( $r ) ? $unknown( $r->get_error_message() ) : array(
+		$why                 = self::no_verdict( $r, $site . '/wp-includes/version.php' );
+		$out['includes_php'] = '' !== $why ? $unknown( $why ) : array(
 			'state' => self::refused( $r ) ? 'on' : 'off',
 			'note'  => '',
 		);
-		$r                   = self::fetch( content_url( '/index.php' ) );
-		$out['content_php']  = is_wp_error( $r ) ? $unknown( $r->get_error_message() ) : array(
+		$url                 = set_url_scheme( content_url( '/index.php' ), $scheme );
+		$r                   = self::fetch( $url );
+		$why                 = self::no_verdict( $r, $url );
+		$out['content_php']  = '' !== $why ? $unknown( $why ) : array(
 			'state' => self::refused( $r ) ? 'on' : 'off',
 			'note'  => '',
 		);
 
 		// Directory listing: wp-includes has no index file.
 		$r                  = self::fetch( $site . '/wp-includes/' );
-		$out['dir_listing'] = is_wp_error( $r ) ? $unknown( $r->get_error_message() ) : array(
+		$why                = self::no_verdict( $r, $site . '/wp-includes/' );
+		$out['dir_listing'] = '' !== $why ? $unknown( $why ) : array(
 			'state' => ( 200 === $r['code'] && preg_match( '/<title>\s*Index of|Directory listing for/i', $r['body'] ) ) ? 'off' : 'on',
 			'note'  => '',
 		);
 
 		// Usernames: ?author=1 and the REST list.
-		$r     = self::fetch( home_url( '/?author=1' ) );
+		// 3.14.3: an account that has posts: the first one may have been deleted.
+		$ids   = get_users(
+			array(
+				'has_published_posts' => true,
+				'number'              => 1,
+				'orderby'             => 'ID',
+				'fields'              => 'ID',
+			)
+		);
+		$r     = self::fetch( home_url( '/?author=' . ( $ids ? (int) $ids[0] : 1 ) ) );
 		$users = self::fetch( rest_url( 'wp/v2/users' ) );
-		if ( is_wp_error( $r ) || is_wp_error( $users ) ) {
-			$out['user_enum'] = $unknown( '' );
+		$why   = is_wp_error( $r ) || $r['code'] >= 400 ? self::no_verdict( $r, '' ) : ''; // A redirect is the answer here.
+		$why   = '' !== $why ? $why : self::no_verdict( $users, rest_url( 'wp/v2/users' ) );
+		if ( '' !== $why ) {
+			$out['user_enum'] = $unknown( $why );
 		} else {
 			$author_open = in_array( $r['code'], array( 301, 302, 307, 308 ), true ) && false !== strpos( $r['location'], 'author' );
 			$list        = json_decode( $users['body'], true );
@@ -1655,7 +1723,8 @@ final class PNCP_Hardening {
 		// The REST map.
 		$r               = self::fetch( rest_url() );
 		$map             = is_wp_error( $r ) ? null : json_decode( $r['body'], true );
-		$out['rest_map'] = is_wp_error( $r ) ? $unknown( $r->get_error_message() ) : array(
+		$why             = self::no_verdict( $r, rest_url() );
+		$out['rest_map'] = '' !== $why ? $unknown( $why ) : array(
 			'state' => ( is_array( $map ) && ! empty( $map['routes'] ) ) || preg_match( '/"namespaces"\s*:\s*\[\s*"/', $r['body'] ) ? 'off' : 'on',
 			'note'  => '',
 		);
@@ -1684,10 +1753,11 @@ final class PNCP_Hardening {
 	 */
 	private static function check_xmlrpc( $url ) {
 		$r = self::fetch( $url, 'POST', '<?xml version="1.0"?><methodCall><methodName>system.listMethods</methodName><params></params></methodCall>' );
-		if ( is_wp_error( $r ) ) {
+		$why = self::no_verdict( $r, $url );
+		if ( '' !== $why ) {
 			return array(
 				'state' => 'unknown',
-				'note'  => $r->get_error_message(),
+				'note'  => $why,
 			);
 		}
 		$open = 200 === $r['code'] && false !== strpos( $r['body'], '<methodResponse' ) && false !== strpos( $r['body'], 'system.' );
@@ -1705,10 +1775,11 @@ final class PNCP_Hardening {
 	 */
 	private static function check_pingback( $url ) {
 		$r = self::fetch( $url, 'POST', '<?xml version="1.0"?><methodCall><methodName>system.listMethods</methodName><params></params></methodCall>' );
-		if ( is_wp_error( $r ) ) {
+		$why = self::no_verdict( $r, $url );
+		if ( '' !== $why ) {
 			return array(
 				'state' => 'unknown',
-				'note'  => $r->get_error_message(),
+				'note'  => $why,
 			);
 		}
 		return array(
@@ -1983,7 +2054,11 @@ final class PNCP_Hardening {
 	 */
 	public static function is_apache() {
 		global $is_apache;
-		return (bool) apply_filters( 'pncp_harden_is_apache', ! empty( $is_apache ) );
+		$apache = ! empty( $is_apache );
+		if ( ! $apache && ( ( defined( 'WP_CLI' ) && WP_CLI ) || wp_doing_cron() ) ) {
+			$apache = 'apache' === PNCP_Stealth::server(); // 3.14.3: no web server there: the one last seen in wp-admin.
+		}
+		return (bool) apply_filters( 'pncp_harden_is_apache', $apache );
 	}
 
 	/**
@@ -1992,10 +2067,26 @@ final class PNCP_Hardening {
 	 * @return string
 	 */
 	private static function htaccess_file() {
-		if ( ! function_exists( 'get_home_path' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-		}
-		return trailingslashit( get_home_path() ) . '.htaccess';
+		return PNCP_Paths::home() . '.htaccess';
+	}
+
+	/**
+	 * 3.14.3: may the rules in .htaccess be changed from here? The sites of a network share one .htaccess: only from
+	 * the main site, by a network administrator (or WP-CLI), so that no site changes the rules of the others.
+	 *
+	 * @return bool
+	 */
+	private static function htaccess_allowed() {
+		return ! is_multisite() || ( is_main_site() && ( ( defined( 'WP_CLI' ) && WP_CLI ) || current_user_can( 'manage_network_options' ) ) );
+	}
+
+	/**
+	 * 3.14.3: the answer to a change of .htaccess that htaccess_allowed() refuses.
+	 *
+	 * @return WP_Error
+	 */
+	private static function network_error() {
+		return new WP_Error( 'pncp_network', __( 'All sites of the network share one .htaccess: only a network administrator can change its rules, from the main site.', 'scrapelock' ) );
 	}
 
 	/**
@@ -2018,20 +2109,20 @@ final class PNCP_Hardening {
 	 */
 	public static function htaccess_writable() {
 		$file = self::htaccess_file();
-		return self::is_apache() && ( file_exists( $file ) ? wp_is_writable( $file ) : wp_is_writable( dirname( $file ) ) );
+		return self::is_apache() && self::htaccess_allowed() && ( file_exists( $file ) ? wp_is_writable( $file ) : wp_is_writable( dirname( $file ) ) );
 	}
 
 	/**
 	 * A text without ScrapeLock's hardening block.
 	 *
 	 * @param string $text File contents.
-	 * @return string
+	 * @return string|null Null when PHP could not read it (3.14.3: never written over the file then).
 	 */
 	private static function without_block( $text ) {
 		$marker = preg_quote( self::MARKER, '/' );
 		// write_htaccess() puts a blank line between the block and what follows, or before it at the end of the file:
 		// it goes with the block, so the file is byte for byte what it was before.
-		return (string) preg_replace(
+		return preg_replace(
 			array(
 				'/\A# BEGIN ' . $marker . '\R.*?^# END ' . $marker . '(?:\R\R?|\z)/ms',
 				'/\R?\R^# BEGIN ' . $marker . '\R.*?^# END ' . $marker . '(?:\R|\z)/ms',
@@ -2057,8 +2148,19 @@ final class PNCP_Hardening {
 		if ( is_bool( $pre ) ) {
 			return $pre;
 		}
-		foreach ( array( home_url( '/' ), includes_url( 'css/dashicons.min.css' ) ) as $url ) {
+		$home = home_url( '/' );
+		// 3.14.3: with the scheme of the home page: from WP-CLI and cron includes_url() says http on an https site.
+		$file = set_url_scheme( includes_url( 'css/dashicons.min.css' ), (string) wp_parse_url( $home, PHP_URL_SCHEME ) );
+		foreach ( array( $home, $file ) as $url ) {
 			$r = self::fetch( $url, 'GET' );
+			if ( is_wp_error( $r ) ) {
+				return false;
+			}
+			if ( $url === $home && in_array( $r['code'], array( 301, 302, 303, 307, 308 ), true ) ) {
+				// 3.14.3: a home page that leads to another page of the site (/ to /en/): that page must answer.
+				$next = WP_Http::make_absolute_url( $r['location'], $url );
+				$r    = '' !== $r['location'] && strtolower( (string) wp_parse_url( $next, PHP_URL_HOST ) ) === strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) ) ? self::fetch( $next, 'GET' ) : $r;
+			}
 			if ( is_wp_error( $r ) || 200 !== $r['code'] ) {
 				return false;
 			}
@@ -2078,6 +2180,9 @@ final class PNCP_Hardening {
 		if ( $refused ) {
 			return $refused;
 		}
+		if ( ! self::htaccess_allowed() ) {
+			return self::network_error();
+		}
 		if ( ! self::is_apache() ) {
 			return new WP_Error( 'pncp_not_apache', __( 'This site is not served by Apache: copy the Nginx rules into the server configuration instead.', 'scrapelock' ) );
 		}
@@ -2093,8 +2198,12 @@ final class PNCP_Hardening {
 		}
 		$file    = self::htaccess_file();
 		$existed = file_exists( $file );
-		$before  = $existed ? (string) file_get_contents( $file ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
-		$rest    = self::without_block( $before );
+		$before  = $existed ? ( is_readable( $file ) ? file_get_contents( $file ) : false ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		$rest    = is_string( $before ) ? self::without_block( $before ) : null;
+		if ( ! is_string( $rest ) ) {
+			// 3.14.3: a file that could not be read is not written over.
+			return new WP_Error( 'pncp_not_writable', __( 'The .htaccess file cannot be written: copy the rules into it yourself, above # BEGIN WordPress.', 'scrapelock' ) );
+		}
 		$block   = '# BEGIN ' . self::MARKER . "\n" . $rules . '# END ' . self::MARKER . "\n";
 		$pos     = strpos( $rest, '# BEGIN WordPress' );
 		$after   = false === $pos ? rtrim( $rest ) . ( '' === trim( $rest ) ? '' : "\n\n" ) . $block : substr( $rest, 0, $pos ) . $block . "\n" . substr( $rest, $pos );
@@ -2169,14 +2278,18 @@ final class PNCP_Hardening {
 			if ( $refused ) {
 				return $refused;
 			}
+			if ( ! self::htaccess_allowed() ) {
+				return self::network_error();
+			}
 		}
 		$file = self::htaccess_file();
 		if ( self::htaccess_has_block() ) {
-			if ( ! wp_is_writable( $file ) ) {
+			$text = is_readable( $file ) ? file_get_contents( $file ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+			$rest = is_string( $text ) ? self::without_block( $text ) : null;
+			if ( ! is_string( $rest ) || ! wp_is_writable( $file ) ) {
 				return new WP_Error( 'pncp_not_writable', __( 'The .htaccess file cannot be written: remove the ScrapeLock Hardening block yourself.', 'scrapelock' ) );
 			}
-			$text = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
-			self::put_htaccess( $file, self::without_block( $text ) ); // The site's own file, only our block goes.
+			self::put_htaccess( $file, $rest ); // The site's own file, only our block goes.
 			clearstatcache();
 		}
 		$state             = self::state( true );
@@ -2575,7 +2688,7 @@ final class PNCP_Hardening {
 		<h3><?php esc_html_e( 'Server rules for these points', 'scrapelock' ); ?></h3>
 		<?php if ( '' === $apache ) : ?>
 			<?php echo PNCP_Admin_Fields::para( __( 'No point that needs the web server is locked here yet.', 'scrapelock' ), __( 'No point that needs the web server is locked here yet (WordPress\'s own files, PHP in wp-includes or wp-content, directory listing, XML-RPC before PHP).', 'scrapelock' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PNCP_Admin_Fields. ?>
-			<?php if ( ! $locked && self::htaccess_has_block() ) : ?>
+			<?php if ( ! $locked && self::htaccess_allowed() && self::htaccess_has_block() ) : ?>
 				<p><?php self::button( 'htaccess_remove', '', __( 'Remove the rules from .htaccess', 'scrapelock' ), 'button' ); ?></p>
 			<?php endif; ?>
 			<?php
@@ -2593,9 +2706,9 @@ final class PNCP_Hardening {
 				if ( self::htaccess_writable() ) {
 					self::button( 'htaccess_write', '', self::htaccess_has_block() ? __( 'Write into .htaccess again', 'scrapelock' ) : __( 'Write into .htaccess (with self-test)', 'scrapelock' ), 'button button-primary' );
 				} else {
-					echo '<span class="pncp-inline-warning">' . esc_html__( 'The .htaccess file cannot be written by WordPress: copy the rules into it yourself, above # BEGIN WordPress.', 'scrapelock' ) . '</span> ';
+					echo '<span class="pncp-inline-warning">' . esc_html( self::htaccess_allowed() ? __( 'The .htaccess file cannot be written by WordPress: copy the rules into it yourself, above # BEGIN WordPress.', 'scrapelock' ) : self::network_error()->get_error_message() ) . '</span> ';
 				}
-				if ( self::htaccess_has_block() ) {
+				if ( self::htaccess_allowed() && self::htaccess_has_block() ) {
 					self::button( 'htaccess_remove', '', __( 'Remove from .htaccess', 'scrapelock' ), 'button' );
 				}
 				?>
@@ -2807,8 +2920,21 @@ final class PNCP_Hardening {
 		if ( PNCP_Lockdown::is_locked() ) {
 			return;
 		}
-		self::remove_htaccess( false );
+		// 3.14.3: not when one site of a network turns ScrapeLock off: the main site's rules serve all of them.
+		if ( ! is_multisite() || is_main_site() || ! self::main_site_rules() ) {
+			self::remove_htaccess( false );
+		}
 		delete_transient( self::LIVE );
+	}
+
+	/**
+	 * 3.14.3: did the main site of the network write the rules in .htaccess?
+	 *
+	 * @return bool
+	 */
+	private static function main_site_rules() {
+		$state = get_blog_option( get_main_site_id(), self::OPTION, array() );
+		return is_array( $state ) && ! empty( $state['htaccess'] );
 	}
 
 	/**

@@ -66,6 +66,11 @@ final class PNCP_Traffic {
 	const CRON = 'pncp_traffic_run';
 
 	/**
+	 * The lock of the run (one at a time).
+	 */
+	const LOCK = 'pncp_traffic_lock';
+
+	/**
 	 * The sources.
 	 */
 	const SOURCES = array( 'bunny', 'server', 'wp' );
@@ -107,6 +112,12 @@ final class PNCP_Traffic {
 	const OTHER = '~other';
 
 	/**
+	 * 3.14.3: in front of a source's name: the counts of its raw rows that the cap on raw rows deleted, kept in the
+	 * aggregate tables under this name for rollup_trimmed() (no screen reads it as a source).
+	 */
+	const TRIMMED = '~';
+
+	/**
 	 * A source counts as current ("auto") when it stored a row or ran without an error this recently.
 	 */
 	const RECENT = 7200;
@@ -124,11 +135,12 @@ final class PNCP_Traffic {
 	private static $buffer = array();
 
 	/**
-	 * Rows accepted in this request (for the per-run cap).
+	 * Rows accepted in this request, per source (for the per-run cap). 3.14.3: per source, so that a large import of
+	 * one never leaves the lines of the next one out.
 	 *
-	 * @var int
+	 * @var array<string, int>
 	 */
-	private static $run_rows = 0;
+	private static $run_rows = array();
 
 	/**
 	 * Rows refused in this request: too old, from the future, over the cap.
@@ -253,13 +265,16 @@ final class PNCP_Traffic {
 		// by the scheduled run), and until then every screen, export and email masks them as it shows them.
 		$was = is_array( $old ) && isset( $old['traffic_ip_mode'] ) ? (string) $old['traffic_ip_mode'] : 'full';
 		if ( is_array( $value ) && isset( $value['traffic_ip_mode'] ) && 'masked' === $value['traffic_ip_mode'] && 'masked' !== $was && self::ready() ) {
-			$state         = self::state();
-			$state['mask'] = array(
+			$mask = array(
 				'id'   => 0,
 				'days' => 0,
 			);
-			self::save_state( $state );
+			self::update_state( array( 'mask' => $mask ) );
 			self::mask_stored( microtime( true ) + 5 );
+			if ( false !== PNCP_Log::cache_get( self::LOCK ) ) {
+				// 3.14.3: a run that started before may still write full addresses: the next one masks once more.
+				self::update_state( array( 'mask' => $mask ) );
+			}
 			if ( self::state()['mask'] && ! wp_next_scheduled( self::CRON ) ) {
 				wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON );
 			}
@@ -558,14 +573,7 @@ final class PNCP_Traffic {
 			++self::$dropped['future'];
 			return false;
 		}
-		/**
-		 * Filters the most rows one request (a cron run, an import) stores.
-		 *
-		 * @since 3.12.0
-		 * @param int $rows Rows (default 100,000).
-		 */
-		$cap = (int) apply_filters( 'pncp_traffic_max_rows_per_run', self::MAX_ROWS_PER_RUN );
-		if ( $cap > 0 && self::$run_rows >= $cap ) {
+		if ( self::run_full( $src ) ) {
 			++self::$dropped['cap'];
 			return false;
 		}
@@ -573,7 +581,7 @@ final class PNCP_Traffic {
 		if ( null === $clean ) {
 			return false;
 		}
-		++self::$run_rows;
+		self::$run_rows[ $src ] = 1 + ( isset( self::$run_rows[ $src ] ) ? self::$run_rows[ $src ] : 0 );
 		self::$buffer[] = $clean;
 		if ( count( self::$buffer ) >= self::INSERT_BATCH ) {
 			self::flush();
@@ -582,6 +590,24 @@ final class PNCP_Traffic {
 			add_action( 'shutdown', array( __CLASS__, 'flush' ), 20 );
 		}
 		return true;
+	}
+
+	/**
+	 * 3.14.3: did a source reach the most rows one request stores? The server log then stops reading (its next run
+	 * goes on from there).
+	 *
+	 * @param string $src Source.
+	 * @return bool
+	 */
+	public static function run_full( $src ) {
+		/**
+		 * Filters the most rows of one source that one request (a cron run, an import) stores.
+		 *
+		 * @since 3.12.0
+		 * @param int $rows Rows (default 100,000).
+		 */
+		$cap = (int) apply_filters( 'pncp_traffic_max_rows_per_run', self::MAX_ROWS_PER_RUN );
+		return $cap > 0 && isset( self::$run_rows[ $src ] ) && self::$run_rows[ $src ] >= $cap;
 	}
 
 	/**
@@ -821,9 +847,7 @@ final class PNCP_Traffic {
 			$mask['days'] = $day;
 		}
 		$wpdb->suppress_errors( $suppress );
-		$state         = self::state();
-		$state['mask'] = $mask;
-		self::save_state( $state );
+		self::update_state( array( 'mask' => $mask ) );
 		update_option( self::GEN_OPTION, (int) get_option( self::GEN_OPTION, 0 ) + 1, false );
 		return ! $mask;
 	}
@@ -950,7 +974,7 @@ final class PNCP_Traffic {
 	 */
 	public static function reset() {
 		self::$buffer     = array();
-		self::$run_rows   = 0;
+		self::$run_rows   = array();
 		self::$floor      = null;
 		self::$bunny_anon = null;
 		self::$source     = null;
@@ -1127,11 +1151,23 @@ final class PNCP_Traffic {
 	}
 
 	/**
+	 * 3.14.3: changes some fields of the state and leaves the others as they are stored now. A run lasts up to a
+	 * minute: saving the whole state it read at its start took back what another request had stored since (the mark
+	 * that the stored IP addresses must be masked).
+	 *
+	 * @param array<string, mixed> $changes Field => value.
+	 */
+	public static function update_state( $changes ) {
+		wp_cache_delete( self::STATE, 'options' ); // This process's copy may be older than the database.
+		self::save_state( array_merge( self::state(), $changes ) );
+	}
+
+	/**
 	 * The scheduled run: the server log, then (hourly) the aggregates and the cleanup. With collection off it only
 	 * deletes what is too old, and stops being scheduled once nothing is left.
 	 */
 	public static function run() {
-		if ( ! PNCP_Log::cache_add( 'pncp_traffic_lock', time(), 10 * MINUTE_IN_SECONDS ) ) {
+		if ( ! PNCP_Log::cache_add( self::LOCK, time(), 10 * MINUTE_IN_SECONDS ) ) {
 			return;
 		}
 		try {
@@ -1165,7 +1201,7 @@ final class PNCP_Traffic {
 			// The alerts (unusual errors, a new heavy User-Agent, a stopped source), on the counted figures.
 			PNCP_Traffic_Alerts::check();
 		} finally {
-			PNCP_Log::cache_delete( 'pncp_traffic_lock' );
+			PNCP_Log::cache_delete( self::LOCK );
 		}
 	}
 
@@ -1236,10 +1272,13 @@ final class PNCP_Traffic {
 			self::rollup_day( $day );
 			++$done;
 		}
-		$state['cursor']    = $max;
-		$state['pending']   = $left;
-		$state['rolled_at'] = time();
-		self::save_state( $state );
+		self::update_state(
+			array(
+				'cursor'    => $max,
+				'pending'   => $left,
+				'rolled_at' => time(),
+			)
+		);
 		return $done;
 	}
 
@@ -1254,6 +1293,10 @@ final class PNCP_Traffic {
 		$raw      = self::table( 'raw' );
 		$suppress = $wpdb->suppress_errors( true );
 		foreach ( self::SOURCES as $src ) {
+			if ( self::stored( 'hour', self::TRIMMED . $src, $day, $end ) ) {
+				self::rollup_trimmed( $src, $day, $end );
+				continue;
+			}
 			// The hours, aligned to the local day (a day of 23 or 25 hours keeps whole hours).
 			$hours = self::rows(
 				$wpdb->prepare(
@@ -1289,6 +1332,372 @@ final class PNCP_Traffic {
 			self::rollup_errors( $src, $day, $end );
 		}
 		$wpdb->suppress_errors( $suppress );
+	}
+
+	/* ---------- 3.14.3: days whose oldest raw rows the cap deleted ---------- */
+
+	/**
+	 * The aggregate rows stored for one source and day, by key.
+	 *
+	 * @param string $which hour | day | err.
+	 * @param string $src   Source (with TRIMMED in front: the counts of its deleted raw rows).
+	 * @param int    $day   Start of the day.
+	 * @param int    $end   Start of the next day.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function stored( $which, $src, $day, $end ) {
+		global $wpdb;
+		$rows = 'hour' === $which
+			? self::rows( $wpdb->prepare( 'SELECT * FROM %i WHERE src = %s AND hour_ts >= %d AND hour_ts < %d', self::table( 'hour' ), $src, $day, $end ) )
+			: self::rows( $wpdb->prepare( 'SELECT * FROM %i WHERE src = %s AND day = %d', self::table( $which ), $src, $day ) );
+		return self::by_key( $which, $rows );
+	}
+
+	/**
+	 * Rows by their key in the table (without the source and the day).
+	 *
+	 * @param string                           $which hour | day | err.
+	 * @param array<int, array<string, mixed>> $rows  Rows, with the columns of the table.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function by_key( $which, $rows ) {
+		$out = array();
+		foreach ( $rows as $r ) {
+			if ( 'hour' === $which ) {
+				$key = (string) $r['hour_ts'];
+			} else {
+				$key = 'day' === $which ? $r['dim'] . '|' . $r['k'] : $r['k'] . '|' . $r['status'] . '|' . $r['rk'];
+			}
+			$out[ $key ] = $r;
+		}
+		return $out;
+	}
+
+	/**
+	 * Counts raw rows of one source and day, as the three aggregate tables hold them (the day table with an
+	 * "other" row per dimension for the keys beyond the limit).
+	 *
+	 * @param string $src Source.
+	 * @param int    $day Start of the day.
+	 * @param int    $end Start of the next day.
+	 * @param int    $cut Only the rows up to this id (0 = all).
+	 * @return array{hour: array<string, array<string, mixed>>, day: array<string, array<string, mixed>>, err: array<string, array<string, mixed>>}
+	 */
+	private static function tally( $src, $day, $end, $cut = 0 ) {
+		global $wpdb;
+		$cut   = $cut > 0 ? (int) $cut : PHP_INT_MAX;
+		$raw   = self::table( 'raw' );
+		$sums  = 'COUNT(*) AS hits, SUM(bytes) AS bytes, ' . self::status_sums() . ', SUM(CASE WHEN hit = 1 THEN 1 ELSE 0 END) AS chits, SUM(CASE WHEN hit = 0 THEN 1 ELSE 0 END) AS misses, COUNT(DISTINCT ip) AS ips';
+		$where = ' FROM %i WHERE src = %s AND ts >= %d AND ts < %d AND id <= %d ';
+		$args  = array( $raw, $src, $day, $end, $cut );
+		$out   = array(
+			'hour' => array(),
+			'day'  => array(),
+			'err'  => array(),
+		);
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed SQL.
+		$hours = self::rows( $wpdb->prepare( 'SELECT ts - ((ts - %d) %% 3600) AS hour_ts, ' . $sums . $where . 'GROUP BY hour_ts', array_merge( array( $day ), $args ) ) );
+		if ( ! $hours ) {
+			return $out;
+		}
+		$out['hour'] = self::by_key( 'hour', $hours );
+		foreach ( self::DIMENSIONS as $dim ) {
+			$cap   = 2 * self::keys_cap( $dim );
+			$col   = self::dimension_column( $dim );
+			$label = self::label_column( $dim );
+			$sql   = 'SELECT ' . $col . ' AS g, ' . ( $label === $col ? 'MAX(' . $label . ')' : "''" ) . ' AS label, MAX(fam) AS fam, MAX(ptype) AS ptype, ' . $sums . ', COALESCE(SUM(rt_ms), 0) AS rt_sum, COUNT(rt_ms) AS rt_n, MIN(ts) AS first_ts, MAX(ts) AS last_ts' . $where . 'GROUP BY ' . ( 'ua' === $dim ? $col . ', fam' : $col ) . ' ORDER BY hits DESC LIMIT %d';
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed SQL and column names.
+			$rows  = self::rows( $wpdb->prepare( $sql, array_merge( $args, array( $cap ) ) ) );
+			$texts = $label !== $col ? self::labels( $dim, array_column( $rows, 'g' ) ) : array();
+			foreach ( $rows as $i => $r ) {
+				$g                   = (string) $r['g'];
+				$rows[ $i ]['dim']   = $dim;
+				$rows[ $i ]['k']     = 'path' === $dim ? $g : self::hash( 'ua' === $dim ? $g . '|' . (string) $r['fam'] : $g );
+				$rows[ $i ]['label'] = self::text( isset( $texts[ $g ] ) ? $texts[ $g ] : (string) $r['label'], 512 );
+			}
+			$out['day'] += self::by_key( 'day', self::with_other( $rows, $dim, self::sum_rows( $hours ), $day, $end ) );
+		}
+		$errors = self::rows( $wpdb->prepare( 'SELECT path_hash AS k, MAX(path) AS path, status, referer, MAX(ua) AS ua, COUNT(*) AS hits, COUNT(DISTINCT ip) AS ips, MAX(ts) AS last_ts FROM %i WHERE src = %s AND ts >= %d AND ts < %d AND id <= %d AND status >= 300 AND status <> 304 GROUP BY path_hash, status, referer ORDER BY hits DESC LIMIT %d', $raw, $src, $day, $end, $cut, self::errors_cap() ) );
+		foreach ( $errors as $i => $r ) {
+			$errors[ $i ]['rk'] = self::hash( (string) $r['referer'] );
+		}
+		$out['err'] = self::by_key( 'err', $errors );
+		return $out;
+	}
+
+	/**
+	 * The summed columns of a list of rows.
+	 *
+	 * @param array<int|string, array<string, mixed>> $rows Rows.
+	 * @return array<string, int>
+	 */
+	private static function sum_rows( $rows ) {
+		$total = array_fill_keys( array( 'hits', 'bytes', 's2xx', 's3xx', 's4xx', 's404', 's5xx', 'chits', 'misses' ), 0 );
+		foreach ( $rows as $r ) {
+			foreach ( $total as $col => $n ) {
+				$total[ $col ] = $n + (int) $r[ $col ];
+			}
+		}
+		return $total;
+	}
+
+	/**
+	 * The rows of one dimension with an "other" row for what they leave of the day's total.
+	 *
+	 * @param array<int|string, array<string, mixed>> $rows  Rows (none of them "other").
+	 * @param string                                  $dim   Dimension.
+	 * @param array<string, int>                      $total The day's totals.
+	 * @param int                                     $day   Start of the day.
+	 * @param int                                     $end   Start of the next day.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function with_other( $rows, $dim, $total, $day, $end ) {
+		$rows = array_values( $rows );
+		foreach ( self::sum_rows( $rows ) as $col => $n ) {
+			$total[ $col ] = max( 0, $total[ $col ] - $n );
+		}
+		if ( $total['hits'] > 0 ) {
+			$rows[] = array_merge(
+				$total,
+				array(
+					'dim'      => $dim,
+					'k'        => self::OTHER,
+					'label'    => '',
+					'fam'      => '',
+					'ptype'    => '',
+					'ips'      => 0,
+					'rt_sum'   => 0,
+					'rt_n'     => 0,
+					'first_ts' => $day,
+					'last_ts'  => $end - 1,
+				)
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * Merges two sets of rows by key. $add: they count different requests, so the counts are added up. Otherwise they
+	 * count the same requests (one of them perhaps not all), so the higher count holds. Different IP addresses are
+	 * never added up: the same visitor may be in both.
+	 *
+	 * @param array<string, array<string, mixed>> $a   Rows by key.
+	 * @param array<string, array<string, mixed>> $b   Rows by key.
+	 * @param bool                                $add Add the counts up.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function merge_rows( $a, $b, $add ) {
+		foreach ( $b as $key => $r ) {
+			if ( ! isset( $a[ $key ] ) ) {
+				$a[ $key ] = $r;
+				continue;
+			}
+			$m = $a[ $key ];
+			foreach ( array( 'hits', 'bytes', 's2xx', 's3xx', 's4xx', 's404', 's5xx', 'chits', 'misses' ) as $col ) {
+				if ( isset( $m[ $col ], $r[ $col ] ) ) {
+					$m[ $col ] = $add ? (int) $m[ $col ] + (int) $r[ $col ] : max( (int) $m[ $col ], (int) $r[ $col ] );
+				}
+			}
+			$m['ips'] = max( (int) $m['ips'], (int) $r['ips'] );
+			if ( isset( $m['rt_n'], $r['rt_n'] ) ) {
+				// The sum and the number of measured times belong together.
+				if ( $add ) {
+					$m['rt_sum'] = (int) $m['rt_sum'] + (int) $r['rt_sum'];
+					$m['rt_n']   = (int) $m['rt_n'] + (int) $r['rt_n'];
+				} elseif ( (int) $r['rt_n'] > (int) $m['rt_n'] ) {
+					$m['rt_sum'] = (int) $r['rt_sum'];
+					$m['rt_n']   = (int) $r['rt_n'];
+				}
+				$m['first_ts'] = min( (int) $m['first_ts'], (int) $r['first_ts'] );
+			}
+			if ( isset( $m['last_ts'], $r['last_ts'] ) ) {
+				$m['last_ts'] = max( (int) $m['last_ts'], (int) $r['last_ts'] );
+			}
+			$a[ $key ] = $m;
+		}
+		return $a;
+	}
+
+	/**
+	 * The rows of one dimension (without "other"), the busiest first.
+	 *
+	 * @param array<string, array<string, mixed>> $rows Rows of the day table.
+	 * @param string                              $dim  Dimension.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function dimension_rows( $rows, $dim ) {
+		$out = array();
+		foreach ( $rows as $r ) {
+			if ( $dim === (string) $r['dim'] && self::OTHER !== (string) $r['k'] ) {
+				$out[] = $r;
+			}
+		}
+		return self::busiest( $out );
+	}
+
+	/**
+	 * Rows by their hits, the most first.
+	 *
+	 * @param array<int|string, array<string, mixed>> $rows Rows.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function busiest( $rows ) {
+		usort(
+			$rows,
+			static function ( $a, $b ) {
+				return (int) $b['hits'] <=> (int) $a['hits'];
+			}
+		);
+		return $rows;
+	}
+
+	/**
+	 * Replaces the aggregates of one source and day.
+	 *
+	 * @param string                                          $src  Source.
+	 * @param int                                             $day  Start of the day.
+	 * @param int                                             $end  Start of the next day.
+	 * @param array<string, array<int|string, array<string, mixed>>> $sets hour, day and err rows.
+	 */
+	private static function store_day( $src, $day, $end, $sets ) {
+		global $wpdb;
+		$columns = array(
+			'hour' => array( 'hour_ts', 'hits', 's2xx', 's3xx', 's4xx', 's5xx', 'bytes', 'chits', 'misses', 'ips' ),
+			'day'  => array( 'dim', 'day', 'k', 'label', 'fam', 'ptype', 'hits', 'bytes', 's2xx', 's3xx', 's4xx', 's404', 's5xx', 'chits', 'misses', 'ips', 'rt_sum', 'rt_n', 'first_ts', 'last_ts' ),
+			'err'  => array( 'day', 'k', 'status', 'rk', 'path', 'referer', 'ua', 'hits', 'ips', 'last_ts' ),
+		);
+		foreach ( $columns as $which => $names ) {
+			$out = array();
+			foreach ( $sets[ $which ] as $r ) {
+				$r['day'] = $day;
+				$row      = array( $src );
+				foreach ( $names as $name ) {
+					$row[] = $r[ $name ];
+				}
+				$out[] = $row;
+			}
+			$column = 'hour' === $which ? 'hour_ts' : 'day';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table; the day is written again.
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE src = %s AND %i >= %d AND %i < %d', self::table( $which ), $src, $column, $day, $column, $end ) );
+			self::insert( $which, $out );
+		}
+	}
+
+	/**
+	 * Counts one day of a source whose oldest raw rows are deleted already: what they counted (keep_trimmed()) plus
+	 * the raw rows still there, and never less than what the screens showed before. Counting it again gives the same
+	 * result. The number of different IP addresses is the highest seen (at least that many).
+	 *
+	 * @param string $src Source.
+	 * @param int    $day Start of the day.
+	 * @param int    $end Start of the next day.
+	 */
+	private static function rollup_trimmed( $src, $day, $end ) {
+		$now  = self::tally( $src, $day, $end );
+		$mask = self::state()['mask'];
+		$sets = array();
+		foreach ( array_keys( $now ) as $which ) {
+			$shown = self::stored( $which, $src, $day, $end );
+			if ( $mask && 'day' === $which ) {
+				// While the stored addresses are being masked, the same requests may be under the full address here and
+				// under the masked one in the raw rows: not compared, or mask_day() would add them up twice.
+				$shown = array_filter(
+					$shown,
+					static function ( $r ) {
+						return 'ip' !== (string) $r['dim'];
+					}
+				);
+			}
+			$sets[ $which ] = self::merge_rows( self::merge_rows( self::stored( $which, self::TRIMMED . $src, $day, $end ), $now[ $which ], true ), $shown, false );
+		}
+		// The totals: the statuses are few, so that dimension holds every request (the hours have no 404 column).
+		$total = array();
+		foreach ( $sets['day'] as $r ) {
+			if ( 'status' === (string) $r['dim'] ) {
+				$total[] = $r;
+			}
+		}
+		$total = self::sum_rows( $total );
+		$days  = array();
+		foreach ( self::DIMENSIONS as $dim ) {
+			$cap  = self::keys_cap( $dim );
+			$rows = self::dimension_rows( $sets['day'], $dim );
+			$keep = array_slice( $rows, 0, $cap );
+			foreach ( array_slice( $rows, $cap ) as $r ) {
+				if ( count( $keep ) >= $cap + (int) ( $cap / 2 ) ) {
+					break;
+				}
+				if ( (int) $r['s4xx'] + (int) $r['s5xx'] > 0 ) {
+					$keep[] = $r; // Rare keys with errors, as in rollup_dimension().
+				}
+			}
+			$days = array_merge( $days, self::with_other( $keep, $dim, $total, $day, $end ) );
+		}
+		$sets['day'] = $days;
+		$sets['err'] = array_slice( self::busiest( $sets['err'] ), 0, self::errors_cap() );
+		self::store_day( $src, $day, $end, $sets );
+	}
+
+	/**
+	 * What the raw rows up to an id count for, per day and source, before the cap deletes them.
+	 *
+	 * @param int $cut Id.
+	 * @return array{rows:int, days:array<int, array<string, array<string, array<string, array<string, mixed>>>>>}
+	 */
+	private static function count_trimmed( $cut ) {
+		global $wpdb;
+		$span = self::rows( $wpdb->prepare( 'SELECT COUNT(*) AS n, MIN(ts) AS a, MAX(ts) AS b FROM %i WHERE id <= %d', self::table( 'raw' ), $cut ) );
+		$out  = array(
+			'rows' => isset( $span[0]['n'] ) ? (int) $span[0]['n'] : 0,
+			'days' => array(),
+		);
+		if ( 0 === $out['rows'] ) {
+			return $out;
+		}
+		$day  = max( self::raw_floor(), self::day_start( (int) $span[0]['a'] ) ); // Older days are not counted again.
+		$last = (int) $span[0]['b'];
+		for ( $i = 0; $day <= $last && $i < 400; $i++ ) {
+			$end = self::add_days( $day );
+			foreach ( self::SOURCES as $src ) {
+				$tally = self::tally( $src, $day, $end, $cut );
+				if ( $tally['hour'] ) {
+					$out['days'][ $day ][ $src ] = $tally;
+				}
+			}
+			$day = $end;
+		}
+		return $out;
+	}
+
+	/**
+	 * Keeps what the deleted raw rows counted for (added to what is kept of earlier ones), for rollup_trimmed().
+	 *
+	 * @param array<int, array<string, array<string, array<string, array<string, mixed>>>>> $days count_trimmed()['days'].
+	 */
+	private static function keep_trimmed( $days ) {
+		foreach ( $days as $day => $sources ) {
+			$end = self::add_days( $day );
+			foreach ( $sources as $src => $tally ) {
+				$sets = array();
+				foreach ( $tally as $which => $rows ) {
+					$sets[ $which ] = self::merge_rows( self::stored( $which, self::TRIMMED . $src, $day, $end ), $rows, true );
+				}
+				$all = array();
+				foreach ( self::DIMENSIONS as $dim ) {
+					$of_dim = array();
+					foreach ( $sets['day'] as $r ) {
+						if ( $dim === (string) $r['dim'] ) {
+							$of_dim[] = $r;
+						}
+					}
+					$keep = array_slice( self::dimension_rows( $sets['day'], $dim ), 0, 2 * self::keys_cap( $dim ) );
+					$all  = array_merge( $all, self::with_other( $keep, $dim, self::sum_rows( $of_dim ), $day, $end ) );
+				}
+				$sets['day'] = $all;
+				$sets['err'] = array_slice( self::busiest( $sets['err'] ), 0, self::errors_cap() );
+				self::store_day( self::TRIMMED . $src, $day, $end, $sets );
+			}
+		}
 	}
 
 	/**
@@ -1362,6 +1771,39 @@ final class PNCP_Traffic {
 	}
 
 	/**
+	 * The most keys stored per source, day and dimension.
+	 *
+	 * @param string $dim Dimension.
+	 * @return int
+	 */
+	private static function keys_cap( $dim ) {
+		/**
+		 * Filters the most keys stored per source, day and dimension (User-Agent, path, referrer, country, status,
+		 * IP); the rest is added up in one row.
+		 *
+		 * @since 3.12.0
+		 * @param int    $keys Keys (default 2,000).
+		 * @param string $dim  Dimension.
+		 */
+		return max( 10, (int) apply_filters( 'pncp_traffic_keys_per_day', self::KEYS_PER_DAY, $dim ) );
+	}
+
+	/**
+	 * The most problem rows stored per source and day.
+	 *
+	 * @return int
+	 */
+	private static function errors_cap() {
+		/**
+		 * Filters the most problem rows (path, status, referrer) stored per source and day.
+		 *
+		 * @since 3.12.0
+		 * @param int $rows Rows (default 5,000).
+		 */
+		return max( 10, (int) apply_filters( 'pncp_traffic_errors_per_day', self::ERRORS_PER_DAY ) );
+	}
+
+	/**
 	 * One dimension of one source and day: the KEYS_PER_DAY busiest keys, plus the keys with errors among the
 	 * next ones, and one "other" row with the rest (so the day adds up).
 	 *
@@ -1373,15 +1815,7 @@ final class PNCP_Traffic {
 	 */
 	private static function rollup_dimension( $src, $dim, $day, $end, $total ) {
 		global $wpdb;
-		/**
-		 * Filters the most keys stored per source, day and dimension (User-Agent, path, referrer, country, status,
-		 * IP); the rest is added up in one row.
-		 *
-		 * @since 3.12.0
-		 * @param int    $keys Keys (default 2,000).
-		 * @param string $dim  Dimension.
-		 */
-		$cap   = max( 10, (int) apply_filters( 'pncp_traffic_keys_per_day', self::KEYS_PER_DAY, $dim ) );
+		$cap   = self::keys_cap( $dim );
 		$col   = self::dimension_column( $dim );
 		$label = self::label_column( $dim );
 		$group = 'ua' === $dim ? $col . ', fam' : $col;
@@ -1489,13 +1923,7 @@ final class PNCP_Traffic {
 	 */
 	private static function rollup_errors( $src, $day, $end ) {
 		global $wpdb;
-		/**
-		 * Filters the most problem rows (path, status, referrer) stored per source and day.
-		 *
-		 * @since 3.12.0
-		 * @param int $rows Rows (default 5,000).
-		 */
-		$cap  = max( 10, (int) apply_filters( 'pncp_traffic_errors_per_day', self::ERRORS_PER_DAY ) );
+		$cap  = self::errors_cap();
 		$rows = self::rows( $wpdb->prepare( 'SELECT path_hash AS k, MAX(path) AS path, status, referer, MAX(ua) AS ua, COUNT(*) AS hits, COUNT(DISTINCT ip) AS ips, MAX(ts) AS last_ts FROM %i WHERE src = %s AND ts >= %d AND ts < %d AND status >= 300 AND status <> 304 GROUP BY path_hash, status, referer ORDER BY hits DESC LIMIT %d', self::table( 'raw' ), $src, $day, $end, $cap ) );
 		$out  = array();
 		foreach ( $rows as $r ) {
@@ -1618,6 +2046,8 @@ final class PNCP_Traffic {
 				$batch = min( self::DELETE_BATCH * 4, $count - $max );
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table, primary key.
 				$cut = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i ORDER BY id LIMIT 1 OFFSET %d', $raw, $batch - 1 ) );
+				// 3.14.3: what these rows count for is kept: their days may be counted again from the raw rows.
+				$kept = self::count_trimmed( $cut );
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Plugin table, batched delete on the primary key.
 				$n = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id <= %d', $raw, $cut ) );
 				if ( $n <= 0 ) {
@@ -1625,6 +2055,15 @@ final class PNCP_Traffic {
 				}
 				$out['cap'] += $n;
 				$count      -= $n;
+				if ( $n !== $kept['rows'] ) {
+					continue; // Another request deleted some of them too, and kept their counts: never twice.
+				}
+				self::keep_trimmed( $kept['days'] );
+				$state = self::state();
+				if ( $kept['days'] && $cut > (int) $state['cursor'] ) {
+					// Rows that were not in any figure yet: their days are counted at the next run.
+					self::update_state( array( 'pending' => array_values( array_unique( array_merge( $state['pending'], array_keys( $kept['days'] ) ) ) ) ) );
+				}
 			}
 		}
 		// Aggregates.
@@ -1638,10 +2077,18 @@ final class PNCP_Traffic {
 			$out['agg'] += max( 0, (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE %i < %d', self::table( $which ), $column, $agg ) ) );
 		}
 		$wpdb->suppress_errors( $suppress );
-		$state               = self::state();
-		$state['cleaned_at'] = time();
-		self::save_state( $state );
+		self::update_state( array( 'cleaned_at' => time() ) );
 		return $out;
+	}
+
+	/**
+	 * 3.14.3: the cleanup from wp-admin (PNCP_Log::admin_maintenance(), at most every 2 hours) when the scheduled run
+	 * has not done it for a day: on a site whose WP-Cron stopped, requests were kept past their days.
+	 */
+	public static function cleanup_overdue() {
+		if ( self::ready() && (int) self::state()['cleaned_at'] < time() - DAY_IN_SECONDS ) {
+			self::cleanup( 5 );
+		}
 	}
 
 	/**
@@ -1663,11 +2110,13 @@ final class PNCP_Traffic {
 			$wpdb->suppress_errors( $suppress );
 		}
 		self::$buffer       = array();
-		$state              = self::state();
-		$state['cursor']    = 0;
-		$state['pending']   = array();
-		$state['rolled_at'] = 0;
-		self::save_state( $state );
+		self::update_state(
+			array(
+				'cursor'    => 0,
+				'pending'   => array(),
+				'rolled_at' => 0,
+			)
+		);
 		update_option( self::GEN_OPTION, (int) get_option( self::GEN_OPTION, 0 ) + 1, false );
 	}
 

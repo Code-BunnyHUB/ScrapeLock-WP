@@ -21,7 +21,8 @@ defined( 'ABSPATH' ) || exit;
 final class PNCP_Watermark {
 
 	/**
-	 * Meta holding the image state: ['full' => [relative path => md5 of the watermarked file], 'sizes' => [file => 1|0]].
+	 * Meta holding the image state: ['full' => [relative path => md5 of the watermarked file], 'sizes' => [file => 1|0],
+	 * 'how' => the settings the full size was drawn with (3.14.3, see compare())].
 	 */
 	const META = '_pncp_wm';
 
@@ -64,6 +65,13 @@ final class PNCP_Watermark {
 	 * @var array<int, array|null>
 	 */
 	private static $stand_ins = array();
+
+	/**
+	 * 3.14.3: temporary files of this request. Those still there when it ends (also with a fatal error) are deleted.
+	 *
+	 * @var string[]
+	 */
+	private static $temp = array();
 
 	/**
 	 * Registers the hooks.
@@ -220,7 +228,8 @@ final class PNCP_Watermark {
 		// If the full size is watermarked, the sizes just generated come from it:
 		// restore the clean image and regenerate sizes from a clean source, otherwise they would get a double watermark.
 		$regen = false;
-		if ( $state['full'] ) {
+		// 3.14.3: also when there is a clean copy without a record (a run that was cut short): the file may be marked.
+		if ( $state['full'] || self::has_backup( $attachment_id ) ) {
 			if ( ! self::restore_full( $attachment_id, $state ) ) {
 				// The clean file could not be put back: the full size is still watermarked. Going on would draw a
 				// second watermark on the sizes and overwrite the clean backup with the watermarked file.
@@ -239,7 +248,9 @@ final class PNCP_Watermark {
 			return $metadata;
 		}
 
-		$metadata = self::process_sizes( $attachment_id, $metadata, $state, $s, $apply, $regen );
+		// 3.14.3: "update" adds missing sizes to the ones already there; a size without a record may have been marked by
+		// a run that was cut short, so it is made again from the clean source.
+		$metadata = self::process_sizes( $attachment_id, $metadata, $state, $s, $apply, $regen || 'update' === $context );
 		if ( $apply && ! empty( $s['watermark_full'] ) ) {
 			self::mark_full( $attachment_id, $state, $s );
 		} elseif ( ! $apply ) {
@@ -409,11 +420,25 @@ final class PNCP_Watermark {
 			if ( isset( $state['full'][ $rel ] ) || ! self::ensure_backup( $path ) ) {
 				continue;
 			}
-			$type = wp_check_filetype( $path )['type'];
-			if ( self::apply_to_file( $path, $type ? $type : $mime, $s, null, self::backup_path( $path ) ) ) {
-				clearstatcache( true, $path );
-				// Hash of the file we wrote: if it changes (e.g. image replacement), the backup is no longer valid.
-				$state['full'][ $rel ] = (string) md5_file( $path );
+			$backup = self::backup_path( $path );
+			$type   = wp_check_filetype( $path )['type'];
+			// 3.14.3: drawn in a temporary file and recorded before it replaces the full size. A run that is cut short
+			// leaves either the clean file or a watermarked one that is on record, never a mark nobody knows about.
+			$tmp = self::temp_file( dirname( $backup ), 'tmp' );
+			if ( self::draw( $path, $type ? $type : $mime, $s, $tmp, $backup ) ) {
+				// Hash of the file we write: if it changes, compare() tells whether it is still our watermarked picture.
+				$state['full'][ $rel ] = (string) md5_file( $tmp );
+				$state['how']          = self::how( $s );
+				self::save_state( $attachment_id, $state );
+				if ( self::put_file( $tmp, $path ) ) {
+					self::drop_stale_copies( $path );
+				} else {
+					unset( $state['full'][ $rel ] );
+					self::save_state( $attachment_id, $state );
+				}
+			}
+			if ( is_file( $tmp ) ) {
+				wp_delete_file( $tmp );
 			}
 		}
 	}
@@ -440,10 +465,10 @@ final class PNCP_Watermark {
 	/**
 	 * Restores the clean full-size files from the backup.
 	 *
-	 * Only when the file on disk is still the one we wrote (same hash). If it changed (e.g.
-	 * «Enable Media Replace» uploaded a new image under the same name), the file on disk is the new clean
-	 * original and the old backup is deleted. A backup without a record is never deleted: it may be the only
-	 * clean copy.
+	 * When the file on disk is still our watermarked picture: the one we wrote (same hash) or, 3.14.3, the same
+	 * picture after an image optimizer compressed it again (compare()). If it is another picture (e.g. «Enable
+	 * Media Replace» uploaded a new image under the same name), the file on disk is the new clean original. A clean
+	 * copy is never deleted then, only renamed (keep_aside()).
 	 *
 	 * @param int                  $attachment_id ID.
 	 * @param array<string, mixed> $state         State.
@@ -471,28 +496,40 @@ final class PNCP_Watermark {
 				continue;
 			}
 			$hash = isset( $state['full'][ $rel ] ) ? (string) $state['full'][ $rel ] : '';
-			$ours = '' !== $hash && is_file( $path ) && md5_file( $path ) === $hash;
-			if ( $rel === $orig_rel ) {
-				$derived_ok = $ours;
-			} elseif ( '' !== $hash && $derived_ok && is_file( $path ) ) {
-				$ours = true;
-			}
 			if ( ! is_file( $path ) ) {
 				// The file is missing (e.g. offload plugin): the backup is never deleted in this case.
-				if ( '' !== $hash && copy( $backup, $path ) ) {
-					self::keep_owner( $path );
+				if ( '' !== $hash ) {
+					self::put_file( $backup, $path );
 				}
-			} elseif ( $ours ) {
-				if ( ! copy( $backup, $path ) ) {
-					$ok = false; // The file on disk is still the watermarked one.
-					continue;
-				}
-				self::drop_stale_copies( $path );
-			} elseif ( '' !== $hash ) {
-				wp_delete_file( $backup ); // A new file replaced the one we wrote: the backup is no longer valid.
+				continue;
 			}
-			// No record of the file (e.g. the record was lost): nothing can prove the backup is stale, and it may
-			// be the only clean copy. It is left alone, never deleted.
+			if ( '' !== $hash && md5_file( $path ) === $hash ) {
+				$is = 'ours';
+			} elseif ( $rel !== $orig_rel && $derived_ok ) {
+				$is = 'ours';
+			} else {
+				$is = self::compare( $path, $backup, isset( $state['how'] ) ? $state['how'] : array() );
+			}
+			if ( $rel === $orig_rel ) {
+				$derived_ok = 'ours' === $is || 'similar' === $is;
+			}
+			if ( 'clean' === $is ) {
+				continue; // Already the same file (a run that was cut short after putting it back, or before marking it).
+			}
+			if ( 'unknown' === $is ) {
+				$ok = false; // The two files cannot be compared here: nothing is changed.
+			} elseif ( 'new' === $is ) {
+				// Another picture replaced ours: it is the new original. The old clean copy only makes room for its copy.
+				if ( self::keep_aside( $backup, $backup ) ) {
+					wp_delete_file( $backup );
+				} else {
+					$ok = false;
+				}
+			} elseif ( ( 'similar' === $is && ! self::keep_aside( $path, $backup ) ) || ! self::put_file( $backup, $path ) ) {
+				$ok = false; // The file on disk is still the watermarked one.
+			} else {
+				self::drop_stale_copies( $path );
+			}
 		}
 		return $ok;
 	}
@@ -526,11 +563,15 @@ final class PNCP_Watermark {
 	public static function edit_from_clean( $path, $attachment_id ) {
 		$state = self::state( $attachment_id );
 		$rel   = self::relative( (string) $path );
-		if ( '' === $rel || empty( $state['full'][ $rel ] ) || ! is_file( (string) $path ) || md5_file( (string) $path ) !== $state['full'][ $rel ] ) {
+		if ( '' === $rel || empty( $state['full'][ $rel ] ) || ! is_file( (string) $path ) ) {
 			return $path;
 		}
 		$backup = self::backup_path( (string) $path );
-		return '' !== $backup && is_file( $backup ) ? $backup : $path;
+		if ( '' === $backup || ! is_file( $backup ) ) {
+			return $path;
+		}
+		// 3.14.3: also when an image optimizer compressed our watermarked file again.
+		return md5_file( (string) $path ) === $state['full'][ $rel ] || 'ours' === self::compare( (string) $path, $backup, $state['how'] ) ? $backup : $path;
 	}
 
 	/**
@@ -1100,7 +1141,7 @@ final class PNCP_Watermark {
 	 */
 	private static function lossless_size( $source, $path, $width, $height, $crop, $mime ) {
 		$ext = 'image/webp' === $mime ? 'webp' : 'jpg';
-		$tmp = trailingslashit( dirname( $path ) ) . 'pncp-' . wp_generate_password( 10, false ) . '.' . $ext;
+		$tmp = self::temp_file( dirname( $path ), $ext );
 		if ( ! self::resize_from( $source, $tmp, $width, $height, $crop, $mime, 100 ) ) {
 			if ( is_file( $tmp ) ) {
 				wp_delete_file( $tmp );
@@ -1227,8 +1268,9 @@ final class PNCP_Watermark {
 	}
 
 	/**
-	 * Saves the clean file. Called after restore_full, so the file on disk is clean
-	 * and the backup is always refreshed from it.
+	 * Saves the clean file. Called after restore_full, so the file on disk is clean and the backup is always
+	 * refreshed from it. 3.14.3: a different clean copy that is already there is renamed first, never overwritten,
+	 * and the new copy is checked.
 	 *
 	 * @param string $path File.
 	 * @return bool
@@ -1238,14 +1280,237 @@ final class PNCP_Watermark {
 		if ( '' === $backup || ! self::mkdir_owner( dirname( $backup ) ) ) {
 			return false;
 		}
-		$new = ! file_exists( $backup );
-		if ( ! copy( $path, $backup ) ) {
+		if ( is_file( $backup ) ) {
+			if ( md5_file( $backup ) === md5_file( $path ) ) {
+				return true;
+			}
+			if ( ! self::keep_aside( $backup, $backup ) ) {
+				return false;
+			}
+		}
+		return self::put_file( $path, $backup );
+	}
+
+	/**
+	 * 3.14.3: is there a clean copy of this image's full-size files? Creates no folder.
+	 *
+	 * @param int $attachment_id ID.
+	 * @return bool
+	 */
+	private static function has_backup( $attachment_id ) {
+		if ( ! get_option( 'pncp_backup_dir' ) ) {
 			return false;
 		}
-		if ( $new ) {
-			self::keep_owner( $backup );
+		foreach ( self::full_files( $attachment_id ) as $path ) {
+			$backup = self::backup_path( $path );
+			if ( '' !== $backup && is_file( $backup ) ) {
+				return true;
+			}
 		}
-		return true;
+		return false;
+	}
+
+	/**
+	 * 3.14.3: keeps a file in the hidden folder under a name of its own (photo.kept-<hash>.jpg), next to the
+	 * backup, when it is about to be replaced and nothing proves that it is not needed. Deleted with the image.
+	 *
+	 * @param string $file   The file to keep.
+	 * @param string $backup The backup path of the image it belongs to.
+	 * @return bool true only when a checked copy exists.
+	 */
+	private static function keep_aside( $file, $backup ) {
+		$hash = (string) md5_file( $file );
+		$ext  = (string) pathinfo( $backup, PATHINFO_EXTENSION );
+		$name = trailingslashit( dirname( $backup ) ) . pathinfo( $backup, PATHINFO_FILENAME ) . '.kept-' . substr( $hash, 0, 10 ) . ( '' !== $ext ? '.' . $ext : '' );
+		return ( is_file( $name ) && md5_file( $name ) === $hash ) || self::put_file( $file, $name );
+	}
+
+	/**
+	 * 3.14.3: copies a file over another one through a checked temporary file, so that neither a full disk nor a run
+	 * that is cut short leaves half an image. The target keeps its owner and permissions.
+	 *
+	 * @param string $source Source.
+	 * @param string $target Target.
+	 * @return bool true only when the target has the bytes of the source.
+	 */
+	private static function put_file( $source, $target ) {
+		$hash = is_file( $source ) ? (string) md5_file( $source ) : '';
+		if ( '' === $hash || ( is_file( $target ) && ! wp_is_writable( $target ) ) ) {
+			return false;
+		}
+		$target = is_link( $target ) ? (string) realpath( $target ) : $target;
+		$meta   = PNCP_File_Owner::capture( $target );
+		$done   = false;
+		// A file of another user: only an in-place write keeps its owner (root can give it back).
+		$foreign = null !== $meta && ! PNCP_File_Owner::is_root() && function_exists( 'posix_geteuid' ) && posix_geteuid() !== $meta['uid'];
+		if ( ! $foreign && wp_is_writable( dirname( $target ) ) ) {
+			$tmp  = self::temp_file( dirname( $target ), 'tmp' );
+			$done = @copy( $source, $tmp ) && md5_file( $tmp ) === $hash && @rename( $tmp, $target ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename -- Atomic replacement; a failure is handled.
+			if ( is_file( $tmp ) ) {
+				wp_delete_file( $tmp );
+			}
+			if ( $done && null !== $meta ) {
+				PNCP_File_Owner::restore( $target, $meta );
+			}
+		}
+		if ( ! $done ) {
+			$done = @copy( $source, $target ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A failure is handled.
+		}
+		if ( $done && null === $meta ) {
+			self::keep_owner( $target );
+		}
+		clearstatcache( true, $target );
+		return $done && is_file( $target ) && md5_file( $target ) === $hash;
+	}
+
+	/**
+	 * 3.14.3: the name of a new temporary file. It is deleted when the request ends, whatever happened to it.
+	 *
+	 * @param string $dir Folder.
+	 * @param string $ext Extension.
+	 * @return string
+	 */
+	private static function temp_file( $dir, $ext ) {
+		if ( ! self::$temp ) {
+			register_shutdown_function( array( __CLASS__, 'drop_temp' ) );
+		}
+		$file         = trailingslashit( $dir ) . 'pncp-' . wp_generate_password( 10, false ) . '.' . $ext;
+		self::$temp[] = $file;
+		return $file;
+	}
+
+	/**
+	 * Deletes the temporary files a run that ended early left behind.
+	 */
+	public static function drop_temp() {
+		foreach ( self::$temp as $file ) {
+			if ( is_file( $file ) ) {
+				wp_delete_file( $file );
+			}
+		}
+	}
+
+	/* ---------- Is the file on disk still our watermarked picture? ---------- */
+
+	/**
+	 * 3.14.3: what a full-size file is, compared with its clean copy. An image optimizer writes the watermarked file
+	 * again with other bytes, so the hash alone cannot tell it from a new image that replaced it.
+	 *
+	 * @param string               $path   File on disk.
+	 * @param string               $backup Its clean copy.
+	 * @param array<string, mixed> $how    How it was watermarked (how(); empty when not known).
+	 * @return string clean (same bytes as the copy) | ours (our watermarked picture) | similar (the same picture, but
+	 *                it is not certain that the difference is our watermark) | new (another picture, or the clean one
+	 *                saved again) | unknown (cannot be compared here).
+	 */
+	private static function compare( $path, $backup, $how ) {
+		if ( md5_file( $path ) === md5_file( $backup ) ) {
+			return 'clean';
+		}
+		if ( ! self::available() ) {
+			return 'unknown';
+		}
+		$mime = (string) wp_check_filetype( $backup )['type'];
+		$old  = self::grid( $backup, $mime );
+		$now  = self::grid( $path, $mime );
+		if ( ! $old || ! $now ) {
+			// Not enough memory for one of them, or a clean copy that does not open: no answer. A file on disk that is no
+			// image any more (cut short) is ours to repair; one of another type is a new image.
+			if ( ! $old || ! self::fits( $path ) ) {
+				return 'unknown';
+			}
+			return false === wp_getimagesize( $path ) ? 'similar' : 'new';
+		}
+		if ( abs( $now['w'] * $old['h'] - $old['w'] * $now['h'] ) > 0.01 * $old['w'] * $now['h'] ) {
+			return 'new'; // Other proportions.
+		}
+
+		// The clean copy watermarked again the same way: is that difference in the file on disk?
+		$s     = PNCP_Options::get();
+		$exact = ! empty( $how['src'] ) && self::how( $how )['src'] === $how['src'];
+		$tmp   = self::temp_file( dirname( $backup ), 'tmp' );
+		self::reset(); // The watermark image and its opacity may not be the ones of the current settings.
+		$ours = self::draw( $backup, $mime, $exact ? array_merge( $s, $how ) : $s, $tmp ) ? self::grid( $tmp, $mime ) : null;
+		self::reset();
+		if ( is_file( $tmp ) ) {
+			wp_delete_file( $tmp );
+		}
+		$energy = 0;
+		if ( $ours ) {
+			$along = 0;
+			$far   = array();
+			foreach ( $old['px'] as $i => $clean ) {
+				$mark    = $ours['px'][ $i ] - $clean;
+				$energy += $mark * $mark;
+				$along  += $mark * ( $now['px'][ $i ] - $clean );
+				$far[]   = abs( $now['px'][ $i ] - $ours['px'][ $i ] );
+			}
+			sort( $far );
+			$n = count( $far );
+			// 1 = our watermark at full strength, 0 = none of it.
+			if ( $energy >= 400 && $along > 0.6 * $energy && $along < 1.4 * $energy && $far[ (int) ( $n / 2 ) ] <= 8 ) {
+				return $far[ (int) ( $n * 0.99 ) ] <= 10 && $far[ $n - 1 ] <= 24 ? 'ours' : 'similar';
+			}
+		}
+		if ( $exact && $energy >= 400 ) {
+			return 'new'; // The watermark we drew is not in it.
+		}
+		// Not known how it was watermarked (before 3.14.3, or the record is lost, with other settings since): the same
+		// picture with a difference in a part of it.
+		$far = array();
+		foreach ( $old['px'] as $i => $clean ) {
+			$far[] = abs( $now['px'][ $i ] - $clean );
+		}
+		sort( $far );
+		return $far[ (int) ( count( $far ) / 2 ) ] <= 4 ? 'similar' : 'new';
+	}
+
+	/**
+	 * 3.14.3: the settings that decide how a watermark looks, for the record of the image.
+	 *
+	 * @param array<string, mixed> $s Settings.
+	 * @return array<string, mixed>
+	 */
+	private static function how( $s ) {
+		$how = array();
+		foreach ( array( 'watermark_image_id', 'watermark_size', 'watermark_opacity', 'watermark_position' ) as $key ) {
+			$how[ $key ] = isset( $s[ $key ] ) ? $s[ $key ] : '';
+		}
+		$file       = (int) $how['watermark_image_id'] > 0 ? (string) get_attached_file( (int) $how['watermark_image_id'] ) : '';
+		$how['src'] = '' !== $file && is_file( $file ) ? (string) md5_file( $file ) : (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		return $how;
+	}
+
+	/**
+	 * 3.14.3: an image reduced to 96 x 96 average colours, for compare().
+	 *
+	 * @param string $path File.
+	 * @param string $mime Type.
+	 * @return array{w: int, h: int, px: int[]}|null
+	 */
+	private static function grid( $path, $mime ) {
+		$image = self::load( $path, $mime );
+		if ( ! $image ) {
+			return null;
+		}
+		$n     = 96;
+		$small = imagecreatetruecolor( $n, $n );
+		imagefill( $small, 0, 0, imagecolorallocate( $small, 128, 128, 128 ) );
+		imagecopyresampled( $small, $image, 0, 0, 0, 0, $n, $n, imagesx( $image ), imagesy( $image ) );
+		$px = array();
+		for ( $y = 0; $y < $n; $y++ ) {
+			for ( $x = 0; $x < $n; $x++ ) {
+				$rgb  = imagecolorat( $small, $x, $y );
+				$px[] = ( $rgb >> 16 ) & 0xFF;
+				$px[] = ( $rgb >> 8 ) & 0xFF;
+				$px[] = $rgb & 0xFF;
+			}
+		}
+		return array(
+			'w'  => imagesx( $image ),
+			'h'  => imagesy( $image ),
+			'px' => $px,
+		);
 	}
 
 	/**
@@ -1273,7 +1538,8 @@ final class PNCP_Watermark {
 	}
 
 	/**
-	 * Deletes the backups of an image.
+	 * Deletes the backups of an image. 3.14.3: while the image stays, only a backup whose file is clean again
+	 * (the same bytes).
 	 *
 	 * @param int  $attachment_id ID.
 	 * @param bool $edits         Also those of the versions the image editor kept (deletion only).
@@ -1296,8 +1562,18 @@ final class PNCP_Watermark {
 		}
 		foreach ( array_unique( $paths ) as $path ) {
 			$backup = self::backup_path( $path );
-			if ( '' !== $backup && is_file( $backup ) ) {
+			if ( '' === $backup ) {
+				continue;
+			}
+			if ( is_file( $backup ) && ( $edits || ( is_file( $path ) && md5_file( $path ) === md5_file( $backup ) ) ) ) {
 				wp_delete_file( $backup );
+			}
+			if ( $edits ) {
+				$ext  = (string) pathinfo( $backup, PATHINFO_EXTENSION );
+				$kept = glob( addcslashes( trailingslashit( dirname( $backup ) ) . pathinfo( $backup, PATHINFO_FILENAME ), '*?[]{}\\' ) . '.kept-??????????' . ( '' !== $ext ? '.' . $ext : '' ) );
+				foreach ( $kept ? $kept : array() as $file ) {
+					wp_delete_file( $file );
+				}
 			}
 		}
 	}
@@ -1308,8 +1584,15 @@ final class PNCP_Watermark {
 	 * @param int $attachment_id ID.
 	 */
 	public static function on_delete( $attachment_id ) {
-		$edited = get_post_meta( $attachment_id, '_wp_attachment_backup_sizes', true );
-		if ( get_post_meta( $attachment_id, self::META, true ) || ( $edited && get_option( 'pncp_backup_dir' ) ) ) {
+		global $wpdb;
+		// 3.14.3: also without a record (the watermark was removed since): copies kept aside must not stay behind.
+		if ( ! get_option( 'pncp_backup_dir' ) ) {
+			return;
+		}
+		// Another attachment with the same file (a translation plugin's copy): the clean original is still needed.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One query per deleted image.
+		$shared = $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value = %s AND post_id <> %d LIMIT 1", (string) get_post_meta( $attachment_id, '_wp_attached_file', true ), (int) $attachment_id ) );
+		if ( ! $shared ) {
 			self::drop_backups( (int) $attachment_id, true );
 		}
 	}
@@ -1320,7 +1603,7 @@ final class PNCP_Watermark {
 	 * The state of an image.
 	 *
 	 * @param int $attachment_id ID.
-	 * @return array{full: array<string, string>, sizes: array<string, int>}
+	 * @return array{full: array<string, string>, sizes: array<string, int>, how: array<string, mixed>}
 	 */
 	public static function state( $attachment_id ) {
 		$state = get_post_meta( (int) $attachment_id, self::META, true );
@@ -1328,6 +1611,7 @@ final class PNCP_Watermark {
 		return array(
 			'full'  => isset( $state['full'] ) && is_array( $state['full'] ) ? array_map( 'strval', $state['full'] ) : array(),
 			'sizes' => isset( $state['sizes'] ) && is_array( $state['sizes'] ) ? array_map( 'intval', $state['sizes'] ) : array(),
+			'how'   => isset( $state['how'] ) && is_array( $state['how'] ) ? $state['how'] : array(),
 		);
 	}
 
@@ -1421,6 +1705,24 @@ final class PNCP_Watermark {
 	 */
 	public static function apply_to_file( $path, $mime, $s, $dest = null, $icc_from = null ) {
 		$dest = null === $dest ? $path : (string) $dest;
+		if ( ! self::draw( $path, $mime, $s, $dest, $icc_from ) ) {
+			return false;
+		}
+		self::drop_stale_copies( $dest );
+		return true;
+	}
+
+	/**
+	 * The drawing of apply_to_file(), without touching other plugins' copies of the file.
+	 *
+	 * @param string               $path     File to read.
+	 * @param string               $mime     Type.
+	 * @param array<string, mixed> $s        Settings.
+	 * @param string               $dest     File to write.
+	 * @param string|null          $icc_from File to take the JPEG colour profile from (null = $path).
+	 * @return bool
+	 */
+	private static function draw( $path, $mime, $s, $dest, $icc_from = null ) {
 		if ( ! self::available() || ! is_file( $path ) || ! wp_is_writable( is_file( $dest ) ? $dest : dirname( $dest ) ) ) {
 			return false;
 		}
@@ -1440,8 +1742,11 @@ final class PNCP_Watermark {
 			return false;
 		}
 
-		$width  = imagesx( $image );
-		$height = imagesy( $image );
+		// 3.14.3: a phone photo keeps its pixels as the sensor gave them and says in EXIF how to turn it. The watermark
+		// is drawn as the photo is seen, and the file keeps that note (GD drops it: the photo would lie on its side).
+		$turn   = 'image/jpeg' === $mime ? self::orientation( $path ) : 1;
+		$width  = $turn > 4 ? imagesy( $image ) : imagesx( $image );
+		$height = $turn > 4 ? imagesx( $image ) : imagesy( $image );
 		$mark_w = imagesx( $mark );
 		$mark_h = imagesy( $mark );
 		$target = max( 1, (int) round( $width * max( 5, min( 60, (int) $s['watermark_size'] ) ) / 100 ) );
@@ -1458,7 +1763,7 @@ final class PNCP_Watermark {
 
 		$position = (string) $s['watermark_position'];
 		if ( 'tiled' === $position ) {
-			self::tile( $image, $layer );
+			self::tile( $image, $layer, $turn, $width, $height );
 		} else {
 			$margin = (int) round( min( $width, $height ) * 0.02 );
 			switch ( $position ) {
@@ -1482,12 +1787,17 @@ final class PNCP_Watermark {
 					$x = $width - $dst_w - $margin;
 					$y = $height - $dst_h - $margin;
 			}
-			imagecopy( $image, $layer, $x, $y, 0, 0, $dst_w, $dst_h );
+			self::place( $image, self::turned( $layer, $turn ), $x, $y, $turn, $width, $height );
 		}
 
 		$new = ! file_exists( $dest );
 		if ( ! self::save( $image, $dest, $mime ) ) {
 			return false;
+		}
+		if ( $turn > 1 ) {
+			// An Exif segment with one tag, Orientation (0x0112, a short).
+			$tiff = "II*\0" . pack( 'VvvvVvvV', 8, 1, 0x0112, 3, 1, $turn, 0, 0 );
+			$icc  = "\xFF\xE1" . pack( 'n', 8 + strlen( $tiff ) ) . "Exif\0\0" . $tiff . $icc;
 		}
 		if ( '' !== $icc ) {
 			self::jpeg_put_icc( $dest, $icc );
@@ -1495,8 +1805,73 @@ final class PNCP_Watermark {
 		if ( $new ) {
 			self::keep_owner( $dest ); // 3.12.10: a size file that was missing, made now as root.
 		}
-		self::drop_stale_copies( $dest );
 		return true;
+	}
+
+	/**
+	 * 3.14.3: the EXIF orientation of a JPEG (1 = as stored).
+	 *
+	 * @param string $file JPEG file.
+	 * @return int 1–8.
+	 */
+	private static function orientation( $file ) {
+		$exif = function_exists( 'exif_read_data' ) ? @exif_read_data( $file ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Damaged metadata = as stored.
+		$turn = is_array( $exif ) && isset( $exif['Orientation'] ) && is_numeric( $exif['Orientation'] ) ? (int) $exif['Orientation'] : 1;
+		return $turn >= 1 && $turn <= 8 ? $turn : 1;
+	}
+
+	/**
+	 * 3.14.3: a layer as it must be stored in an image with this EXIF orientation, to be seen upright.
+	 *
+	 * @param resource|\GdImage $layer Layer.
+	 * @param int               $turn  EXIF orientation.
+	 * @return resource|\GdImage
+	 */
+	private static function turned( $layer, $turn ) {
+		if ( $turn > 4 ) {
+			$layer = imagerotate( $layer, 8 === $turn ? 270 : 90, imagecolorallocatealpha( $layer, 0, 0, 0, 127 ) );
+			imagesavealpha( $layer, true );
+		}
+		$flips = array(
+			2 => IMG_FLIP_HORIZONTAL,
+			3 => IMG_FLIP_BOTH,
+			4 => IMG_FLIP_VERTICAL,
+			5 => IMG_FLIP_VERTICAL,
+			7 => IMG_FLIP_HORIZONTAL,
+		);
+		if ( isset( $flips[ $turn ] ) ) {
+			imageflip( $layer, $flips[ $turn ] );
+		}
+		return $layer;
+	}
+
+	/**
+	 * 3.14.3: puts a layer from turned() on the image, at a position of the image as it is seen.
+	 *
+	 * @param resource|\GdImage $image  Image.
+	 * @param resource|\GdImage $layer  Layer, already turned.
+	 * @param int               $x      Left, as seen.
+	 * @param int               $y      Top, as seen.
+	 * @param int               $turn   EXIF orientation.
+	 * @param int               $width  Width of the image, as seen.
+	 * @param int               $height Height of the image, as seen.
+	 */
+	private static function place( $image, $layer, $x, $y, $turn, $width, $height ) {
+		$w     = imagesx( $layer );
+		$h     = imagesy( $layer );
+		$right = $width - $x - ( $turn > 4 ? $h : $w );
+		$below = $height - $y - ( $turn > 4 ? $w : $h );
+		$at    = array(
+			1 => array( $x, $y ),
+			2 => array( $right, $y ),
+			3 => array( $right, $below ),
+			4 => array( $x, $below ),
+			5 => array( $y, $x ),
+			6 => array( $y, $right ),
+			7 => array( $below, $right ),
+			8 => array( $below, $x ),
+		);
+		imagecopy( $image, $layer, $at[ $turn ][0], $at[ $turn ][1], 0, 0, $w, $h );
 	}
 
 	/**
@@ -1549,7 +1924,8 @@ final class PNCP_Watermark {
 	}
 
 	/**
-	 * Puts ICC profile segments into a JPEG written by GD (which has none), after its JFIF header.
+	 * Puts ICC profile segments (and, 3.14.3, the EXIF orientation) into a JPEG written by GD (which has none), after
+	 * its JFIF header.
 	 *
 	 * @param string $file JPEG file.
 	 * @param string $icc  Segments from jpeg_icc().
@@ -1595,24 +1971,26 @@ final class PNCP_Watermark {
 	 *
 	 * @param resource|\GdImage $image Image.
 	 * @param resource|\GdImage $layer Watermark (already with transparency).
+	 * @param int               $turn  EXIF orientation of the image.
+	 * @param int               $w     Width of the image, as seen.
+	 * @param int               $h     Height of the image, as seen.
 	 */
-	private static function tile( $image, $layer ) {
+	private static function tile( $image, $layer, $turn, $w, $h ) {
 		$rotated = imagerotate( $layer, 30, imagecolorallocatealpha( $layer, 0, 0, 0, 127 ) );
 		if ( ! $rotated ) {
 			return;
 		}
 		imagesavealpha( $rotated, true );
-		$w      = imagesx( $image );
-		$h      = imagesy( $image );
 		$tile_w = imagesx( $rotated );
 		$tile_h = imagesy( $rotated );
 		$step_x = max( 1, (int) round( $tile_w * 1.6 ) );
 		$step_y = max( 1, (int) round( $tile_h * 1.4 ) );
 		$row    = 0;
+		$turned = self::turned( $rotated, $turn );
 		for ( $y = -$tile_h / 2; $y < $h; $y += $step_y ) {
 			$offset = ( $row % 2 ) ? (int) round( $step_x / 2 ) : 0;
 			for ( $x = -$tile_w / 2 + $offset; $x < $w; $x += $step_x ) {
-				imagecopy( $image, $rotated, (int) $x, (int) $y, 0, 0, $tile_w, $tile_h );
+				self::place( $image, $turned, (int) $x, (int) $y, $turn, $w, $h );
 			}
 			++$row;
 		}
@@ -1641,6 +2019,9 @@ final class PNCP_Watermark {
 	 * @return resource|\GdImage|false
 	 */
 	private static function load( $path, $mime ) {
+		if ( ! self::fits( $path ) ) {
+			return false; // 3.14.3: too large for this server's memory: left without a watermark, not a fatal error.
+		}
 		switch ( $mime ) {
 			case 'image/jpeg':
 				return function_exists( 'imagecreatefromjpeg' ) ? @imagecreatefromjpeg( $path ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
@@ -1662,6 +2043,22 @@ final class PNCP_Watermark {
 				return $img;
 		}
 		return false;
+	}
+
+	/**
+	 * 3.14.3: is there memory to open the image? Only PHP's own GD counts against memory_limit (4 bytes per pixel, and
+	 * a little more while it reads); the system's library does not.
+	 *
+	 * @param string $path Path.
+	 * @return bool
+	 */
+	private static function fits( $path ) {
+		if ( ! defined( 'GD_BUNDLED' ) || ! constant( 'GD_BUNDLED' ) ) {
+			return true;
+		}
+		$limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );
+		$size  = $limit > 0 ? wp_getimagesize( $path ) : false;
+		return ! is_array( $size ) || memory_get_usage() + 5 * (int) $size[0] * (int) $size[1] < $limit;
 	}
 
 	/**

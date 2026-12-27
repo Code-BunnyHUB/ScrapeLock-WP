@@ -752,7 +752,7 @@ final class PNCP_Cli {
 	 * : export: write to this file instead of the screen.
 	 *
 	 * [--dry-run]
-	 * : import, set: only show what would change.
+	 * : import, set, undo: only show what would change.
 	 *
 	 * [--yes]
 	 * : import: do not ask for confirmation.
@@ -895,9 +895,26 @@ final class PNCP_Cli {
 					WP_CLI::error( __( 'There is no earlier version to restore.', 'scrapelock' ) );
 				}
 				$label  = PNCP_Settings_Io::reason_label( $list[0] );
+				if ( $dry ) {
+					// 3.14.3: only what it would change (before, --dry-run restored them).
+					$now = PNCP_Options::stored();
+					self::apply(
+						array(
+							'messages' => array(),
+							'changes'  => PNCP_Settings_Io::diff( $now, PNCP_Settings_Io::restored( $now, $list[0]['settings'] ) ),
+						),
+						'',
+						true,
+						false
+					);
+					return;
+				}
 				$result = PNCP_Settings_Io::restore( $list[0]['id'] );
 				if ( is_wp_error( $result ) ) {
 					WP_CLI::error( $result->get_error_message() );
+				}
+				if ( '' !== PNCP_Settings_Io::cdn_left_off() ) {
+					WP_CLI::warning( PNCP_Settings_Io::cdn_left_off() );
 				}
 				/* translators: 1: date and time, 2: what was about to change then (e.g. "Before an import") */
 				WP_CLI::success( sprintf( __( 'Restored the settings saved %1$s (%2$s). Run it again to undo this.', 'scrapelock' ), wp_date( 'Y-m-d H:i', (int) $list[0]['time'] ), $label ) );
@@ -1102,6 +1119,39 @@ final class PNCP_Cli {
 			),
 		);
 		WP_CLI\Utils\format_items( 'table', $items, array( 'setting', 'value' ) );
+	}
+
+	/**
+	 * 3.15.0: whose screenshot this is: reads the code of the reader's mark.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <code>
+	 * : The code on the screenshot, e.g. 7KQ2-M9XA-04TB. A ? for one or two letters that cannot be read.
+	 *
+	 * [--format=<format>]
+	 * : table, json, csv or yaml. Default: table.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp scrapelock mark 7KQ2-M9XA-04TB
+	 *     wp scrapelock mark '7KQ2-M?XA-04TB' --format=json
+	 *
+	 * @param string[]              $args       Arguments.
+	 * @param array<string, string> $assoc_args Options.
+	 */
+	public function mark( $args, $assoc_args ) {
+		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+		if ( ! in_array( $format, array( 'table', 'json', 'csv', 'yaml' ), true ) ) {
+			/* translators: %s: allowed values */
+			WP_CLI::error( sprintf( __( 'Unknown --format. Use: %s.', 'scrapelock' ), 'table, json, csv, yaml' ) );
+		}
+		$found = PNCP_Mark_Code::read( (string) $args[0] );
+		$rows  = $found ? PNCP_Mark_Code::rows( $found ) : array();
+		if ( ! $rows ) {
+			WP_CLI::error( PNCP_Mark_Code::problem( $found ) );
+		}
+		WP_CLI\Utils\format_items( $format, $rows, array( 'code', 'user_id', 'account', 'opened' ) );
 	}
 
 	/**

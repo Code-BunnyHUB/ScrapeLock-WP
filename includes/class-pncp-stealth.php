@@ -85,6 +85,17 @@ final class PNCP_Stealth {
 	const STATIC_EXT = 'css|js|mjs|map|json|png|jpe?g|gif|webp|avif|svg|ico|bmp|woff2?|ttf|otf|eot|mp4|m4v|webm|ogg|ogv|mp3|m4a|wav|pdf|vtt';
 
 	/**
+	 * 3.14.3: an element whose contents are plain text for the browser (group 1 = its name): "<!--" inside it is not
+	 * the start of a comment. Without backtracking, however long it is.
+	 */
+	const RAW_TEXT = '<(script|style|textarea|title)(?=[\s/>])[^>]*+>[^<]*+(?:<(?!/\1\b)[^<]*+)*+</\1\b';
+
+	/**
+	 * 3.14.3: an HTML comment, not a conditional one: tags in it are not tags of the page.
+	 */
+	const COMMENT = '<!--(?!-?>|\s*\[if).*?--!?>';
+
+	/**
 	 * Words that give WordPress, WooCommerce and the plugins away even in a file name (Wappalyzer reads
 	 * "woocommerce" and "wp-embed.min.js" anywhere in a script address). In the new addresses they are replaced
 	 * with a short code that the server rules turn back into the word. The slugs of the active plugins and themes
@@ -265,8 +276,15 @@ final class PNCP_Stealth {
 	 * @return bool
 	 */
 	private static function reserved( $slug ) {
-		if ( 0 === strpos( $slug, 'wp' ) || false !== strpos( $slug, 'WordPress' ) ) {
+		if ( 0 === strpos( $slug, 'wp' ) ) {
 			return true;
+		}
+		// 3.14.3: the slug is in lower case. One already saved is kept: its addresses are in use.
+		if ( false !== stripos( $slug, 'WordPress' ) ) {
+			$s = PNCP_Options::stored();
+			if ( ! in_array( $slug, array( isset( $s['stealth_base'] ) ? (string) $s['stealth_base'] : '', isset( $s['stealth_rest_prefix'] ) ? (string) $s['stealth_rest_prefix'] : '' ), true ) ) {
+				return true;
+			}
 		}
 		$taken = array( 'admin', 'login', 'dashboard', 'feed', 'comments', 'search', 'page', 'author', 'embed', 'trackback', 'sitemap', 'robots', 'index', 'xmlrpc', 'category', 'tag', 'type', 'attachment', 'favicon', 'well-known' );
 		if ( in_array( $slug, $taken, true ) ) {
@@ -377,6 +395,20 @@ final class PNCP_Stealth {
 	}
 
 	/**
+	 * 3.14.3: … and does WordPress make its own sitemaps? Not when an SEO plugin turned them off (it may serve
+	 * /sitemap.xml itself). Asked from init on, when that plugin has said so.
+	 *
+	 * @return bool
+	 */
+	private static function own_sitemap() {
+		if ( ! self::live_sitemap() ) {
+			return false;
+		}
+		/** This filter is documented in wp-includes/sitemaps/class-wp-sitemaps.php */
+		return (bool) apply_filters( 'wp_sitemaps_enabled', (bool) get_option( 'blog_public' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core filter.
+	}
+
+	/**
 	 * Does the sitemap get the address /sitemap.xml? Only with WordPress's own sitemaps and pretty permalinks,
 	 * and not when a file sitemap.xml exists.
 	 *
@@ -387,10 +419,7 @@ final class PNCP_Stealth {
 		if ( empty( $s['stealth_sitemap'] ) || '' === (string) get_option( 'permalink_structure' ) ) {
 			return false;
 		}
-		if ( ! function_exists( 'get_home_path' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-		}
-		return ! file_exists( trailingslashit( get_home_path() ) . 'sitemap.xml' );
+		return ! file_exists( PNCP_Paths::home() . 'sitemap.xml' );
 	}
 
 	/* ---------- The address map ---------- */
@@ -789,10 +818,7 @@ final class PNCP_Stealth {
 	 * @return string[]
 	 */
 	private static function sibling_lines( $server, $prefix, $base, $config ) {
-		if ( ! function_exists( 'get_home_path' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-		}
-		if ( file_exists( trailingslashit( get_home_path() ) . $base ) ) {
+		if ( file_exists( PNCP_Paths::home() . $base ) ) {
 			return array();
 		}
 		$groups = array();
@@ -843,10 +869,7 @@ final class PNCP_Stealth {
 	 * @return string
 	 */
 	private static function htaccess_file() {
-		if ( ! function_exists( 'get_home_path' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-		}
-		return trailingslashit( get_home_path() ) . '.htaccess';
+		return PNCP_Paths::home() . '.htaccess';
 	}
 
 	/**
@@ -863,11 +886,11 @@ final class PNCP_Stealth {
 	 * A text without the Stealth block (and the blank line written after it).
 	 *
 	 * @param string $text File contents.
-	 * @return string
+	 * @return string|null Null when it could not be read (3.14.3: never written over the file then).
 	 */
 	private static function without_block( $text ) {
 		$marker = preg_quote( self::MARKER, '/' );
-		return (string) preg_replace( '/^# BEGIN ' . $marker . '\R.*?^# END ' . $marker . '(?:\R\R?|\z)/ms', '', (string) $text, 1 );
+		return preg_replace( '/^# BEGIN ' . $marker . '\R.*?^# END ' . $marker . '(?:\R\R?|\z)/ms', '', (string) $text, 1 );
 	}
 
 	/**
@@ -883,7 +906,10 @@ final class PNCP_Stealth {
 			return false;
 		}
 		$new  = ! file_exists( $file );
-		$text = $new ? '' : (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		$text = $new ? '' : self::read_file( $file );
+		if ( null === $text ) {
+			return false; // 3.14.3: a file that cannot be read is not written over.
+		}
 		if ( false === strpos( $text, '# BEGIN ' . self::MARKER ) ) {
 			$empty = '# BEGIN ' . self::MARKER . "\n# END " . self::MARKER . "\n\n";
 			$pos   = strpos( $text, '# BEGIN WordPress' );
@@ -910,7 +936,7 @@ final class PNCP_Stealth {
 	 *
 	 * @return string
 	 */
-	private static function htaccess_fingerprint() {
+	public static function htaccess_fingerprint() {
 		$file = self::htaccess_file();
 		$text = is_readable( $file ) ? (string) file_get_contents( $file ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
 		$at   = strpos( $text, '# BEGIN ' . self::MARKER );
@@ -927,35 +953,54 @@ final class PNCP_Stealth {
 		if ( ! is_readable( $file ) ) {
 			return true;
 		}
-		$text = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		$text = (string) self::read_file( $file );
 		if ( false === strpos( $text, '# BEGIN ' . self::MARKER ) ) {
 			return true;
 		}
-		if ( ! wp_is_writable( $file ) ) {
+		$rest = self::without_block( $text );
+		if ( ! is_string( $rest ) || ! wp_is_writable( $file ) ) {
 			return false;
 		}
 		// owner: an in-place rewrite of the existing file (same inode), so it keeps its owner and mode.
-		$ok = false !== file_put_contents( $file, self::without_block( $text ), LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The site's own file, only our block goes.
+		$ok = false !== file_put_contents( $file, $rest, LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The site's own file, only our block goes.
 		clearstatcache();
 		return $ok;
 	}
 
 	/**
-	 * The current .htaccess, to put it back after a failed test (null = it did not exist).
+	 * The current .htaccess, to put it back after a failed test (null = it did not exist, false = it cannot be read).
 	 *
-	 * @return string|null
+	 * @return string|null|false
 	 */
 	private static function htaccess_backup() {
 		$file = self::htaccess_file();
-		return file_exists( $file ) ? (string) file_get_contents( $file ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		if ( ! file_exists( $file ) ) {
+			return null;
+		}
+		$text = self::read_file( $file );
+		return null === $text ? false : $text;
+	}
+
+	/**
+	 * 3.14.3: the contents of a local file, null when it cannot be read (not '', which would then be written back).
+	 *
+	 * @param string $file File.
+	 * @return string|null
+	 */
+	private static function read_file( $file ) {
+		$text = is_readable( $file ) ? file_get_contents( $file ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		return is_string( $text ) ? $text : null;
 	}
 
 	/**
 	 * Puts .htaccess back.
 	 *
-	 * @param string|null $before Contents (null = delete).
+	 * @param string|null|false $before Contents (null = delete, false = not known: left as it is).
 	 */
 	private static function htaccess_restore( $before ) {
+		if ( false === $before ) {
+			return;
+		}
 		$file = self::htaccess_file();
 		if ( null === $before ) {
 			wp_delete_file( $file );
@@ -1029,6 +1074,7 @@ final class PNCP_Stealth {
 			self::save_state( $state );
 			if ( $was_active ) {
 				self::reset_rewrite_rules();
+				self::purge_page_cache(); // 3.14.3: the stored pages have addresses that are no longer served.
 			}
 			return $result;
 		}
@@ -1126,7 +1172,8 @@ final class PNCP_Stealth {
 		}
 		$ok = isset( $rules[ '^' . rest_get_url_prefix() . '/?$' ] );
 		if ( $ok && self::active() && self::live_sitemap() ) {
-			$ok = isset( $rules['^sitemap-([a-z]+?)-(\d+?)\.xml$'] );
+			// 3.14.3: and not there when WordPress's own sitemaps were turned off since (another plugin's /sitemap.xml).
+			$ok = self::own_sitemap() === isset( $rules['^sitemap-([a-z]+?)-(\d+?)\.xml$'] );
 		}
 		// At most once an hour: if the rebuilt rules still do not match, something else shapes them.
 		if ( ! $ok && PNCP_Log::cache_add( 'pncp_stealth_heal', time(), HOUR_IN_SECONDS ) ) {
@@ -1166,6 +1213,7 @@ final class PNCP_Stealth {
 			$state['active'] = 0;
 			update_option( self::OPTION, $state, true );
 			self::reset_rewrite_rules();
+			self::purge_page_cache(); // 3.14.3: as in deactivate().
 		}
 		wp_clear_scheduled_hook( self::CRON );
 		wp_clear_scheduled_hook( self::REFRESH );
@@ -1296,6 +1344,14 @@ final class PNCP_Stealth {
 				if ( wp_is_writable( $entry['dir'] ) && false !== file_put_contents( $entry['dir'] . '/' . $name, $body ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temporary test file, deleted below.
 					$temp = $entry['dir'] . '/' . $name;
 					$file = $temp;
+					// 3.14.3: also when PHP's time limit ends the request in the middle of the test.
+					register_shutdown_function(
+						static function () use ( $temp ) {
+							if ( file_exists( $temp ) ) {
+								wp_delete_file( $temp );
+							}
+						}
+					);
 				} else {
 					$file = self::sample_file( $entry['dir'] );
 				}
@@ -1355,7 +1411,8 @@ final class PNCP_Stealth {
 				}
 			}
 			if ( ! empty( $config['ends']['comment'] ) ) {
-				$real  = self::fetch( site_url( 'wp-comments-post.php' ) );
+				// 3.14.3: with the scheme of home_url(): from WP-CLI and cron site_url() says http on an https site.
+				$real  = self::fetch( site_url( 'wp-comments-post.php', (string) wp_parse_url( home_url(), PHP_URL_SCHEME ) ) );
 				$alias = self::fetch( home_url( '/' . $base . '/comment' ) );
 				if ( is_wp_error( $real ) || is_wp_error( $alias ) || $real['code'] !== $alias['code'] ) {
 					/* translators: %s: address */
@@ -1556,6 +1613,7 @@ final class PNCP_Stealth {
 		if ( $sig === $state['sig'] && (int) ( isset( $state['files'] ) ? $state['files'] : 0 ) === $files && ! $rewrite ) {
 			return;
 		}
+		$old_sig = (string) $state['sig'];
 		if ( $htaccess ) {
 			$before = self::htaccess_backup();
 			if ( self::write_htaccess( self::rule_lines( 'apache', $base, $config ) ) && true === self::self_test( $base, $config ) ) {
@@ -1585,7 +1643,8 @@ final class PNCP_Stealth {
 			$state['pending'] = $sig;
 		}
 		self::save_state( $state );
-		if ( $sig === $state['sig'] ) {
+		// 3.14.3: not when only the text of the rules changed, or could not be changed: the addresses are the same.
+		if ( $sig === $state['sig'] && $sig !== $old_sig ) {
 			self::purge_page_cache(); // 3.12.6: the new map is in use.
 		}
 	}
@@ -1641,6 +1700,9 @@ final class PNCP_Stealth {
 	 * /sitemap.xml and its sub-sitemaps instead of /wp-sitemap*.xml.
 	 */
 	public static function sitemap_rules() {
+		if ( ! self::own_sitemap() ) {
+			return;
+		}
 		add_rewrite_rule( '^sitemap\.xml$', 'index.php?sitemap=index', 'top' );
 		add_rewrite_rule( '^sitemap\.xsl$', 'index.php?sitemap-stylesheet=sitemap', 'top' );
 		add_rewrite_rule( '^sitemap-index\.xsl$', 'index.php?sitemap-stylesheet=index', 'top' );
@@ -1687,15 +1749,19 @@ final class PNCP_Stealth {
 			return;
 		}
 		$path = self::request_path();
+		// 3.14.3: whatever way WordPress found the route (/wp%2Djson/, /index.php/wp-json/, a form field), unless the
+		// address it matched is under the new prefix.
+		$new = self::live_rest_prefix();
+		$got = rawurldecode( (string) $wp->request ) . '/';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only the presence of the key.
-		$route = isset( $_GET['rest_route'] ) && '' !== (string) get_option( 'permalink_structure' );
+		$route = '' !== (string) get_option( 'permalink_structure' ) && ( isset( $_GET['rest_route'] ) || ( ! empty( $wp->query_vars['rest_route'] ) && '' !== $new && 0 !== strpos( $got, $new . '/' ) ) );
 		if ( '' !== self::live_rest_prefix() && ( preg_match( '#^wp-json(?:/|$)#', $path ) || $route ) && ! self::signs_in() ) {
 			// /wp-json/ and ?rest_route= (WordPress's address of the REST API without pretty permalinks): only the
 			// new prefix answers visitors who do not sign in.
 			self::not_found( $wp );
 			return;
 		}
-		if ( self::live_sitemap() && preg_match( '#^wp-sitemap(?:-[a-z0-9_-]+)?\.(?:xml|xsl)$#', $path ) ) {
+		if ( self::own_sitemap() && preg_match( '#^wp-sitemap(?:-[a-z0-9_-]+)?\.(?:xml|xsl)$#', $path ) ) {
 			if ( self::verified_crawler() ) {
 				wp_safe_redirect( home_url( '/' . substr( $path, 3 ) ), 301 );
 				exit;
@@ -1711,9 +1777,12 @@ final class PNCP_Stealth {
 	 */
 	private static function request_path() {
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only compared.
-		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		$uri  = (string) preg_replace( '#^/{2,}#', '/', $uri ); // 3.14.3: //wp-json/ is not a host.
+		// 3.14.3: as WordPress reads it: decoded, and without /index.php.
+		$path = (string) preg_replace( '#/{2,}#', '/', rawurldecode( (string) wp_parse_url( $uri, PHP_URL_PATH ) ) );
 		$home = self::home_path();
-		return 0 === strpos( $path, $home ) ? (string) substr( $path, strlen( $home ) ) : ltrim( $path, '/' );
+		$path = 0 === stripos( $path, $home ) ? (string) substr( $path, strlen( $home ) ) : ltrim( $path, '/' );
+		return 0 === strpos( $path, 'index.php/' ) ? (string) substr( $path, 10 ) : $path;
 	}
 
 	/**
@@ -2318,30 +2387,54 @@ final class PNCP_Stealth {
 	 * @return string
 	 */
 	public static function clean_html( $html ) {
-		$out  = preg_replace(
-			array(
-				'~<meta\s[^>]*name=["\']generator["\'][^>]*>\s*~i',
-				'~<link\s[^>]*rel=["\'](?:https://api\.w\.org/|EditURI|wlwmanifest|pingback|shortlink)["\'][^>]*>\s*~i',
-				'~<link\s[^>]*type=["\'](?:application/json\+oembed|text/xml\+oembed)["\'][^>]*>\s*~i',
-				'~<link\s[^>]*href=["\'](?:https?:)?//s\.w\.org/?["\'][^>]*>\s*~i',
-				'~<script\b[^>]*>(?:(?!</script>).)*?_wpemojiSettings(?:(?!</script>).)*</script>\s*~is',
-				'~<script\b[^>]*\bid=["\']wp-emoji-settings["\'][^>]*>.*?</script>\s*~is',
-				'~<script\b[^>]*>(?:(?!</script>).)*?wp-emoji-settings(?:(?!</script>).)*</script>\s*~is',
-				'~<style\b[^>]*\bid=["\']wp-emoji-styles-inline-css["\'][^>]*>.*?</style>\s*~is',
-			),
-			'',
+		// 3.14.3: tags of the page only, not the text of scripts, styles and text fields; and one step at a time, so a
+		// step PHP gives up on (a very long page) leaves the others working.
+		$out  = preg_replace_callback(
+			'~' . self::RAW_TEXT . '|' . self::COMMENT . '|(?:'
+				. '<meta\s[^>]*name=["\']generator["\'][^>]*>'
+				. '|<link\s[^>]*rel=["\'](?:https://api\.w\.org/|EditURI|wlwmanifest|pingback|shortlink)["\'][^>]*>'
+				. '|<link\s[^>]*type=["\'](?:application/json\+oembed|text/xml\+oembed)["\'][^>]*>'
+				. '|<link\s[^>]*href=["\'](?:https?:)?//s\.w\.org/?["\'][^>]*>'
+				. ')\s*~is',
+			static function ( $m ) {
+				return isset( $m[1] ) || 0 === strpos( $m[0], '<!' ) ? $m[0] : '';
+			},
 			$html
 		);
 		$html = is_string( $out ) ? $out : $html;
+		$out  = preg_replace( '~<style\b[^>]*\bid=["\']wp-emoji-styles-inline-css["\'][^>]*>.*?</style>\s*~is', '', $html );
+		$html = is_string( $out ) ? $out : $html;
+		// The emoji script: whole scripts are matched without backtracking, however long they are.
+		if ( false !== stripos( $html, '_wpemojiSettings' ) || false !== stripos( $html, 'wp-emoji-settings' ) ) {
+			$out  = preg_replace_callback(
+				'~' . self::COMMENT . '|<script\b[^>]*+>[^<]*+(?:<(?!/script>)[^<]*+)*+</script>\s*~is',
+				static function ( $m ) {
+					if ( 0 === strpos( $m[0], '<!' ) ) {
+						return $m[0];
+					}
+					return false !== stripos( $m[0], '_wpemojiSettings' ) || false !== stripos( $m[0], 'wp-emoji-settings' ) ? '' : $m[0];
+				},
+				$html
+			);
+			$html = is_string( $out ) ? $out : $html;
+		}
 		// Ids of enqueued styles and scripts ("wp-block-library-css", "woocommerce-general-css"): a short code
 		// of the handle instead. The data of script modules keeps its id (the scripts read it).
 		$out  = preg_replace_callback(
-			'~(<(?:link|style|script)\b[^>]*?\sid=)(["\'])([^"\']+?)(-css|-inline-css|-js|-js-extra|-js-before|-js-after|-js-translations|-js-modulepreload|-js-module)\2~i',
-			function ( $m ) {
-				if ( 0 === strpos( $m[3], 'wp-script-module-data-' ) ) {
-					return $m[0];
-				}
-				return $m[1] . $m[2] . 's' . substr( md5( $m[3] ), 0, 8 ) . $m[4] . $m[2];
+			'~' . self::RAW_TEXT . '|' . self::COMMENT . '|<(?:link|style|script)\b[^>]*+>~is',
+			static function ( $m ) {
+				$end = (int) strpos( $m[0], '>' ); // 3.14.3: the opening tag only.
+				$tag = preg_replace_callback(
+					'~^(<(?:link|style|script)\b[^>]*?\sid=)(["\'])([^"\']+?)(-css|-inline-css|-js|-js-extra|-js-before|-js-after|-js-translations|-js-modulepreload|-js-module)\2~i',
+					static function ( $t ) {
+						if ( 0 === strpos( $t[3], 'wp-script-module-data-' ) ) {
+							return $t[0];
+						}
+						return $t[1] . $t[2] . 's' . substr( md5( $t[3] ), 0, 8 ) . $t[4] . $t[2];
+					},
+					substr( $m[0], 0, $end )
+				);
+				return is_string( $tag ) ? $tag . substr( $m[0], $end ) : $m[0];
 			},
 			$html
 		);
@@ -2358,12 +2451,12 @@ final class PNCP_Stealth {
 		$html = is_string( $out ) ? $out : $html;
 		// HTML comments that name WordPress, WooCommerce or an SEO or cache plugin (not conditional comments).
 		$out = preg_replace_callback(
-			'~<!--(.*?)-->[ \t]*\R?~s',
+			'~' . self::RAW_TEXT . '|<!--(?!-?>)(.*?)--!?>[ \t]*\R?~is',
 			function ( $m ) {
-				if ( preg_match( '~^\s*\[if|^\s*<!\[endif~i', $m[1] ) ) {
+				if ( ! isset( $m[2] ) || preg_match( '~^\s*\[if|^\s*<!\[endif~i', $m[2] ) ) {
 					return $m[0];
 				}
-				return preg_match( '~WordPress|woocommerce|wp[:_-]|yoast|rank math|all in one seo|seopress|elementor|jetpack|w3 total cache|super cache|wp rocket|litespeed|autoptimize|powered by~i', $m[1] ) ? '' : $m[0];
+				return preg_match( '~WordPress|woocommerce|wp[:_-]|yoast|rank math|all in one seo|seopress|elementor|jetpack|w3 total cache|super cache|wp rocket|litespeed|autoptimize|powered by~i', $m[2] ) ? '' : $m[0];
 			},
 			$html
 		);
@@ -2389,12 +2482,12 @@ final class PNCP_Stealth {
 			. '|(?:Optimized|Cached) (?:with|by) (?:the )?(?:SiteGround (?:Speed )?Optimizer|SG Optimizer)\b'
 			. ')|wprediscache\.com~i';
 		$out   = preg_replace_callback(
-			'~\R?<!--(.*?)-->[ \t]*~s',
+			'~' . self::RAW_TEXT . '|\R?<!--(?!-?>)(.*?)--!?>[ \t]*~is',
 			function ( $m ) use ( $signs ) {
-				if ( preg_match( '~^\s*\[if|<!\[endif\]\s*$~i', $m[1] ) ) {
+				if ( ! isset( $m[2] ) || preg_match( '~^\s*\[if|<!\[endif\]\s*$~i', $m[2] ) ) {
 					return $m[0];
 				}
-				return preg_match( $signs, $m[1] ) ? '' : $m[0];
+				return preg_match( $signs, $m[2] ) ? '' : $m[0];
 			},
 			$html
 		);
@@ -2460,7 +2553,8 @@ final class PNCP_Stealth {
 	public static function robots_txt( $output ) {
 		$admin = preg_quote( (string) self::same_host_path( admin_url() ), '#' );
 		$out   = preg_replace( '#^(?:Disallow|Allow):\s*' . $admin . '/(?:admin-ajax\.php)?\s*\R?#mi', '', (string) $output );
-		return is_string( $out ) ? $out : $output;
+		// 3.14.3: they may have been the only rules of "User-agent: *".
+		return is_string( $out ) ? PNCP_Bots::close_star_group( $out ) : $output;
 	}
 
 	/**
@@ -3299,7 +3393,7 @@ final class PNCP_Stealth {
 			'active'   => self::active() ? 'yes' : 'no',
 			'base'     => self::home_path() . (string) $s['stealth_base'] . '/',
 			'rest'     => '' === self::rest_prefix( $s ) ? 'wp-json' : self::rest_prefix( $s ),
-			'sitemap'  => self::active() && self::live_sitemap() ? 'sitemap.xml' : 'wp-sitemap.xml',
+			'sitemap'  => self::active() && self::own_sitemap() ? 'sitemap.xml' : 'wp-sitemap.xml',
 			'server'   => self::server(),
 			'htaccess' => ! empty( $state['htaccess'] ) ? 'written' : 'no',
 			'tested'   => $state['tested'] ? gmdate( 'Y-m-d H:i:s', (int) $state['tested'] ) . ' UTC' : '-',

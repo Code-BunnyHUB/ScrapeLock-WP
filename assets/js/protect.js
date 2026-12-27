@@ -5,8 +5,8 @@
  * on window in the capture phase: they run first, so no other script (not even "Allow
  * copy"-style extensions that work with listeners on the page) can bypass them with stopPropagation.
  *
- * Always leaves free: form fields, contenteditable, anything with the .pncp-allow class, and keyboard
- * navigation.
+ * Always leaves free: form fields, contenteditable, anything with the .pncp-allow class, what the site allows
+ * (cfg.allow: phones, emails, addresses, own selectors), and keyboard navigation.
  */
 ( function () {
 	'use strict';
@@ -17,7 +17,17 @@
 	}
 
 	var FIELDS = 'input, textarea, select, option, [contenteditable=""], [contenteditable="true"]';
-	var EDITABLE = FIELDS + ', .pncp-allow';
+	// What may be copied besides fields: .pncp-allow and, since 3.15.0, the site's own list. Each selector is tried on
+	// its own, so one the browser does not know is left out and the rest still work.
+	var ALLOW = [ '.pncp-allow' ].concat( cfg.allow || [] ).filter( function ( sel ) {
+		try {
+			document.createElement( 'i' ).matches( sel );
+			return true;
+		} catch ( err ) {
+			return false;
+		}
+	} ).join( ', ' );
+	var EDITABLE = FIELDS + ', ' + ALLOW;
 	var CAPTURE = { capture: true };
 	var toast = null;
 	var toastTimer = null;
@@ -44,12 +54,48 @@
 		return !! el.closest( EDITABLE ) || el.isContentEditable === true;
 	}
 
-	/** Is the current selection allowed? (e.g. entirely inside .pncp-allow) */
+	/** Is the current selection allowed: every range inside one allowed part? (From one part to another, what is
+	 * between them would come along: 3.15.0.) */
 	function selectionAllowed( sel ) {
-		if ( ! sel || sel.rangeCount === 0 ) {
-			return true;
+		for ( var i = 0; sel && i < sel.rangeCount; i++ ) {
+			if ( ! isAllowed( sel.getRangeAt( i ).commonAncestorContainer ) ) {
+				return false;
+			}
 		}
-		return isAllowed( sel.anchorNode ) && isAllowed( sel.focusNode );
+		return true;
+	}
+
+	/** Of a selection that takes in protected text too ("select all"), only the allowed parts, one per line. */
+	function allowedText( sel ) {
+		var out = [];
+		for ( var i = 0; sel && i < sel.rangeCount; i++ ) {
+			var range = sel.getRangeAt( i );
+			var top = elementOf( range.commonAncestorContainer );
+			if ( range.collapsed || ! top ) {
+				continue;
+			}
+			var all = top.querySelectorAll( ALLOW );
+			for ( var j = 0; j < all.length; j++ ) {
+				var el = all[ j ];
+				// Not a part inside another part (it comes with it), nor one that is not on the screen.
+				if ( ! range.intersectsNode( el ) || ( el.parentElement && el.parentElement.closest( ALLOW ) ) || ! el.getClientRects().length ) {
+					continue;
+				}
+				var part = document.createRange();
+				part.selectNodeContents( el );
+				if ( range.compareBoundaryPoints( 0, part ) > 0 ) { // START_TO_START
+					part.setStart( range.startContainer, range.startOffset );
+				}
+				if ( range.compareBoundaryPoints( 2, part ) < 0 ) { // END_TO_END
+					part.setEnd( range.endContainer, range.endOffset );
+				}
+				var text = part.toString().replace( /\s+/g, ' ' ).trim();
+				if ( text && out.indexOf( text ) === -1 ) {
+					out.push( text );
+				}
+			}
+		}
+		return out.join( '\n' );
 	}
 
 	/** Form field or contenteditable (not .pncp-allow, which is judged by the selection). */
@@ -62,6 +108,12 @@
 	function hasAllowedSelection() {
 		var sel = window.getSelection ? window.getSelection() : null;
 		return !! ( sel && sel.rangeCount > 0 && ! sel.isCollapsed && selectionAllowed( sel ) );
+	}
+
+	/** Is there a selection that takes in protected text? */
+	function hasMixedSelection() {
+		var sel = window.getSelection ? window.getSelection() : null;
+		return !! ( sel && ! sel.isCollapsed && ! selectionAllowed( sel ) );
 	}
 
 	/** The message area. It exists from page load: screen readers announce a live region only after it exists. */
@@ -107,6 +159,26 @@
 			.replace( />/g, '&gt;' )
 			.replace( /"/g, '&quot;' );
 	}
+
+	// 3.14.3: the page's own "Copy link" / coupon buttons select a temporary element and copy it from their click
+	// handler: a copy during a real click is theirs. Ctrl+C and the browser's menu never copy during a click.
+	var inClick = false;
+	// 3.14.3: the visitor just opened a tel: / mailto: (or other app) link, or the browser's find bar.
+	var leavingAt = 0;
+	window.addEventListener( 'click', function ( e ) {
+		if ( ! e.isTrusted ) {
+			return;
+		}
+		inClick = true;
+		setTimeout( function () {
+			inClick = false;
+		}, 0 );
+		var el = elementOf( targetOf( e ) );
+		var link = el && el.closest ? el.closest( 'a[href]' ) : null;
+		if ( link && /^(?!https?:|javascript:|data:|blob:)[a-z][a-z0-9+.-]*:/i.test( link.getAttribute( 'href' ) ) ) {
+			leavingAt = Date.now();
+		}
+	}, CAPTURE );
 
 	/** Stops the event before it reaches any other listener. */
 	function stop( e ) {
@@ -163,6 +235,10 @@
 		var SHOT_MS = Math.max( 500, Number( timeouts.shot ) || 5000 );
 		// Another window has the focus (snipping tool, screenshot app): blurred until the focus comes back, at most this long.
 		var AWAY_MS = Math.max( 500, Number( timeouts.away ) || 10000 );
+		// 3.15.0, cfg.blurWhen "keys": losing the focus counts only right after a screenshot shortcut (Win+Shift+S opens
+		// the snipping tool), so visitors who just change window or tab never see the blur.
+		var keysOnly = cfg.blurWhen === 'keys';
+		var shotAt = 0;
 		var shield = null;
 
 		/** A full-viewport layer whose backdrop-filter blurs whatever is under it. Made once, shown by a class: no DOM work at the critical moment. */
@@ -200,6 +276,7 @@
 			if ( blurSkipped() ) {
 				return;
 			}
+			shotAt = Date.now();
 			ensureShield();
 			if ( ! blurred() ) {
 				root.classList.add( 'pncp-blurred' );
@@ -239,6 +316,9 @@
 				}
 				return;
 			}
+			if ( ( e.ctrlKey || e.metaKey ) && letterOf( e ) === 'f' ) {
+				leavingAt = Date.now();
+			}
 			// Any other key after a pre-blur: it was an ordinary shortcut (Cmd+Shift+T…), not a screenshot.
 			if ( blurred() && document.hasFocus() ) {
 				blurOff();
@@ -266,7 +346,7 @@
 		// The snipping tool / a screenshot app takes the focus: blur at once (the capture may be taken right away),
 		// clear as soon as the visitor returns, and at the latest after AWAY_MS.
 		window.addEventListener( 'blur', function () {
-			if ( focusStaysInPage() ) {
+			if ( focusStaysInPage() || Date.now() - leavingAt < 1500 || ( keysOnly && Date.now() - shotAt > 2000 ) ) {
 				return;
 			}
 			blurOn( AWAY_MS );
@@ -280,7 +360,9 @@
 		window.addEventListener( 'focus', blurOff );
 		document.addEventListener( 'visibilitychange', function () {
 			if ( document.visibilityState === 'hidden' ) {
-				blurOn( AWAY_MS );
+				if ( ! keysOnly ) {
+					blurOn( AWAY_MS );
+				}
 			} else if ( document.hasFocus() ) {
 				blurOff();
 			}
@@ -308,12 +390,14 @@
 		}
 		window.addEventListener( 'contextmenu', function ( e ) {
 			var target = elementOf( targetOf( e ) );
-			if ( isField( target ) || isAllowed( target ) ) {
+			// An image inside an allowed phone or email link stays blocked ("Save image as"), but not in .pncp-allow.
+			var media = target && target.closest && target.closest( 'img, picture, video, audio, canvas' );
+			if ( isField( target ) || ( isAllowed( target ) && ( ! media || target.closest( '.pncp-allow' ) ) ) ) {
 				return;
 			}
 			// Even with the link menu allowed, an image (or other media) inside a link keeps the block:
 			// otherwise "Save image as" would be open on every gallery and product image that links to its file.
-			if ( cfg.allowLinkMenu && target && target.closest && target.closest( 'a[href]' ) && ! target.closest( 'img, picture, video, audio, canvas' ) ) {
+			if ( cfg.allowLinkMenu && target && target.closest && target.closest( 'a[href]' ) && ! media ) {
 				return;
 			}
 			stop( e );
@@ -325,7 +409,7 @@
 	if ( cfg.imageDrag || cfg.textDrag ) {
 		window.addEventListener( 'dragstart', function ( e ) {
 			var el = elementOf( targetOf( e ) );
-			if ( ! el || isAllowed( el ) ) {
+			if ( ! el || isField( el ) || ( el.closest && el.closest( '.pncp-allow' ) && ! hasMixedSelection() ) ) {
 				return;
 			}
 			var tag = String( el.tagName ).toUpperCase();
@@ -340,7 +424,7 @@
 			// and links keep working.
 			var sel = window.getSelection ? window.getSelection() : null;
 			var draggingText = !! ( sel && ! sel.isCollapsed && sel.containsNode && sel.containsNode( el, true ) );
-			if ( cfg.textDrag && draggingText && ! ( el.closest && el.closest( '[draggable="true"]' ) ) ) {
+			if ( cfg.textDrag && draggingText && ! selectionAllowed( sel ) && ! ( el.closest && el.closest( '[draggable="true"]' ) ) ) {
 				stop( e );
 			}
 		}, CAPTURE );
@@ -348,8 +432,16 @@
 
 	/* ---------- Text selection ---------- */
 	if ( cfg.selection ) {
+		// 3.15.0: "select all" goes through where copying is blocked: the styles keep the text out of it, and onCopy()
+		// copies only the allowed parts (phones, emails…). With the other copy choices it stays blocked, as before.
+		var allAt = 0;
+		window.addEventListener( 'keydown', function ( e ) {
+			if ( cfg.copyMode === 'block' && ( e.ctrlKey || e.metaKey ) && ! e.altKey && letterOf( e ) === 'a' ) {
+				allAt = Date.now();
+			}
+		}, CAPTURE );
 		window.addEventListener( 'selectstart', function ( e ) {
-			if ( ! isAllowed( targetOf( e ) ) ) {
+			if ( ! isAllowed( targetOf( e ) ) && Date.now() - allAt > 500 ) {
 				stop( e );
 			}
 		}, CAPTURE );
@@ -376,11 +468,14 @@
 				return;
 			}
 			var key = letterOf( e );
-			if ( keys.indexOf( key ) === -1 || isAllowed( targetOf( e ) ) ) {
+			// Not isAllowed(): a phone link that has the focus must not open Ctrl+U or Ctrl+S.
+			var at = elementOf( targetOf( e ) );
+			if ( keys.indexOf( key ) === -1 || isField( at ) || ( at && at.closest && at.closest( '.pncp-allow' ) ) ) {
 				return;
 			}
 			// Copying text from .pncp-allow (phone, coupon) with the keyboard.
-			if ( ( key === 'c' || key === 'x' ) && hasAllowedSelection() ) {
+			// 3.15.0: also of a wider selection ("select all"): onCopy() then copies only the allowed parts.
+			if ( ( key === 'c' || key === 'x' ) && ( hasAllowedSelection() || allowedText( window.getSelection() ) ) ) {
 				return;
 			}
 			stop( e );
@@ -414,11 +509,16 @@
 		var sel = window.getSelection ? window.getSelection() : null;
 		// For .pncp-allow the selection decides, not the target: a selection that starts there
 		// and extends into protected text does not pass.
-		if ( isField( targetOf( e ) ) || hasAllowedSelection() ) {
+		if ( inClick || isField( targetOf( e ) ) || hasAllowedSelection() ) {
 			return;
 		}
 		if ( cfg.copyMode === 'block' ) {
+			var some = e.clipboardData ? allowedText( sel ) : '';
 			stop( e );
+			if ( some ) {
+				e.clipboardData.setData( 'text/plain', some );
+				return;
+			}
 			showMessage();
 			return;
 		}

@@ -128,6 +128,9 @@ final class PNCP_Webbotauth {
 	 */
 	public static function init() {
 		add_action( PNCP_Log::CRON, array( __CLASS__, 'cron' ), 40 );
+		// 3.14.3: the pre-cache check knows the agents turned on and their policy.
+		add_action( 'add_option_' . self::OPTION, array( 'PNCP_Precheck', 'refresh' ), 10, 0 );
+		add_action( 'update_option_' . self::OPTION, array( 'PNCP_Precheck', 'refresh' ), 10, 0 );
 		if ( is_admin() ) {
 			add_action( 'admin_post_' . self::ACTION, array( __CLASS__, 'handle' ) );
 		}
@@ -359,7 +362,7 @@ final class PNCP_Webbotauth {
 
 	/**
 	 * 3.14.0 review fix: the authorities a signature must cover to count here: the host of home_url() (lowercase,
-	 * with its port unless 80 or 443). Filter `pncp_webbotauth_authorities` adds others (another domain of the site).
+	 * with its port unless 80 or 443), 3.14.3: with and without "www." (the site redirects one to the other). Filter `pncp_webbotauth_authorities` adds others (another domain of the site).
 	 *
 	 * @return string[]
 	 */
@@ -368,11 +371,14 @@ final class PNCP_Webbotauth {
 		$host = strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) );
 		$port = wp_parse_url( $home, PHP_URL_PORT );
 		$out  = array( self::plain_authority( $host . ( $port ? ':' . (int) $port : '' ) ) );
+		if ( substr_count( $host, '.' ) > 0 && ! filter_var( $host, FILTER_VALIDATE_IP ) ) {
+			$out[] = 0 === strpos( $out[0], 'www.' ) ? substr( $out[0], 4 ) : 'www.' . $out[0];
+		}
 		$more = apply_filters( 'pncp_webbotauth_authorities', $out );
 		foreach ( is_array( $more ) ? $more : array() as $one ) {
 			$out[] = self::plain_authority( (string) $one );
 		}
-		return array_values( array_unique( array_filter( $out, 'strlen' ) ) );
+		return array_values( array_unique( array_filter( array_map( 'strval', $out ), 'strlen' ) ) );
 	}
 
 	/**
@@ -423,6 +429,10 @@ final class PNCP_Webbotauth {
 		}
 		foreach ( self::hosts( $c ) as $host ) {
 			if ( empty( $stored[ $host ]['keys'] ) || ! is_array( $stored[ $host ]['keys'] ) ) {
+				continue;
+			}
+			// 3.14.3: keys that could not be fetched again for a week no longer count: a withdrawn directory is gone.
+			if ( ! empty( $stored[ $host ]['fetched'] ) && $now - (int) $stored[ $host ]['fetched'] > WEEK_IN_SECONDS ) {
 				continue;
 			}
 			foreach ( $stored[ $host ]['keys'] as $kid => $key ) {

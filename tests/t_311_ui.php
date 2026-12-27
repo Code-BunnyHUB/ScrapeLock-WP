@@ -85,6 +85,14 @@ $groups = array(
 	'security' => array( 'hardening', 'rules', 'lockdown' ),
 	'records'  => array( 'log', 'traffic', 'attacks', 'report' ), // 3.14.0: the Report tab.
 );
+$group_of = static function ( $tab, $tabs ) {
+	foreach ( PNCP_Admin_Tabs::grouped( $tabs ) as $key => $group ) {
+		if ( isset( $group['tabs'][ $tab ] ) ) {
+			return $key;
+		}
+	}
+	return '';
+};
 $tabs   = array( 'general', 'bots', 'content', 'images', 'rules', 'log', 'traffic', 'attacks', 'report', 'hardening', 'lockdown' );
 $all    = array();
 foreach ( PNCP_Admin_Tabs::grouped( array_fill_keys( $tabs, 'x' ) ) as $key => $group ) {
@@ -93,7 +101,7 @@ foreach ( PNCP_Admin_Tabs::grouped( array_fill_keys( $tabs, 'x' ) ) as $key => $
 t( 'grouped(): οι 4 ομάδες με τις 11 καρτέλες, καθεμία μία φορά', $groups === $all, wp_json_encode( $all ) );
 $extra = PNCP_Admin_Tabs::grouped( array( 'general' => 'A', 'newtab' => 'B' ) );
 t( 'grouped(): καρτέλα χωρίς ομάδα στο «More», χωρίς άδειες ομάδες', array( 'content', 'more' ) === array_keys( $extra ) && isset( $extra['more']['tabs']['newtab'] ), wp_json_encode( $extra ) );
-t( 'group_of(): Lockdown στο Security, Attacks στο Records', 'security' === PNCP_Admin_Tabs::group_of( 'lockdown', array_fill_keys( $tabs, 'x' ) ) && 'records' === PNCP_Admin_Tabs::group_of( 'attacks', array_fill_keys( $tabs, 'x' ) ) );
+t( 'grouped(): Lockdown στο Security, Attacks στο Records', 'security' === $group_of( 'lockdown', array_fill_keys( $tabs, 'x' ) ) && 'records' === $group_of( 'attacks', array_fill_keys( $tabs, 'x' ) ) );
 
 foreach ( $tabs as $tab ) {
 	list( $code, $body ) = http( $page . '&tab=' . $tab );
@@ -103,7 +111,7 @@ foreach ( $tabs as $tab ) {
 		$ok = $ok && false !== strpos( $nav, 'pncp-tab-group--' . $g );
 	}
 	// The active tab is inside its own group, and that group is the current one.
-	$group = PNCP_Admin_Tabs::group_of( $tab, array_fill_keys( $tabs, 'x' ) );
+	$group = $group_of( $tab, array_fill_keys( $tabs, 'x' ) );
 	$ok    = $ok && (bool) preg_match( '#pncp-tab-group--' . $group . ' is-current".*?tab=' . $tab . '" class="nav-tab nav-tab-active#s', $nav );
 	$ok    = $ok && count( $tabs ) === preg_match_all( '/class="nav-tab[ "]/', $nav ) && 1 === substr_count( $nav, 'nav-tab-active' );
 	t( "tab=$tab: η σωστή καρτέλα, ενεργή μέσα στην ομάδα της, όλες οι ομάδες", $ok, $code . ' ' . shown_tab( $body ) );

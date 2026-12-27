@@ -32,6 +32,11 @@ final class PNCP_Options {
 	const MONITOR_ENDED_OPTION = 'pncp_monitor_ended';
 
 	/**
+	 * 3.14.3: the longest line of a list (parse_list()).
+	 */
+	const MAX_LINE = 300;
+
+	/**
 	 * Cache of get() for the current request.
 	 *
 	 * @var array<string, mixed>|null
@@ -86,6 +91,10 @@ final class PNCP_Options {
 			// 3.12.5: who gets the screenshot blur: everyone, or only visitors who are not signed in (decided in the
 			// browser, so cached pages work: PNCP_Signin_Hint).
 			'blur_on_capture_scope' => array( 'all', 'guests' ),
+			// 3.15.0: when the blur comes: also at every change of window, or only after a screenshot shortcut.
+			'blur_on_capture_when'  => array( 'away', 'keys' ),
+			// 3.15.0: what the reader's mark shows: the user name, or the site's name and a code (PNCP_Mark_Code).
+			'user_mark_show'        => array( 'name', 'code' ),
 			// 3.14.0 challenge: which clients get the challenge page (PNCP_Challenge).
 			'challenge_level'       => array( 'normal', 'strict' ),
 		);
@@ -109,6 +118,7 @@ final class PNCP_Options {
 			'block_devtools',
 			'block_image_drag',
 			'block_text_drag',
+			'copy_contacts', // 3.15.0.
 			'blur_on_capture',
 			'show_message',
 			'skip_woo_pages',
@@ -242,7 +252,7 @@ final class PNCP_Options {
 	 * @return string[]
 	 */
 	public static function list_keys() {
-		return array( 'bot_list', 'allow_list', 'private_paths', 'block_referrers', 'content_paths', 'challenge_exclude' ); // 3.14.0 challenge: challenge_exclude.
+		return array( 'bot_list', 'allow_list', 'private_paths', 'block_referrers', 'content_paths', 'challenge_exclude', 'copy_selectors' ); // 3.15.0: copy_selectors; 3.14.0 challenge: challenge_exclude.
 	}
 
 	/**
@@ -262,7 +272,7 @@ final class PNCP_Options {
 	 */
 	public static function sections() {
 		return array(
-			'general' => array( 'enabled', 'scope_posts', 'scope_pages', 'scope_home', 'scope_products', 'skip_woo_pages', 'excluded_ids', 'block_selection', 'block_context_menu', 'block_shortcuts', 'block_devtools', 'block_image_drag', 'block_text_drag', 'blur_on_capture', 'blur_on_capture_scope', 'copy_mode', 'attribution_min_chars', 'print_mode', 'exempt_cap', 'show_message', 'message', 'block_framing', 'tdm_reservation', 'tdm_policy_url', 'user_mark', 'user_mark_guests', 'user_mark_opacity', 'text_trace', 'rate_limit_account', 'shared_alert', 'shared_ips', 'shared_logout' ),
+			'general' => array( 'enabled', 'scope_posts', 'scope_pages', 'scope_home', 'scope_products', 'skip_woo_pages', 'excluded_ids', 'block_selection', 'block_context_menu', 'block_shortcuts', 'block_devtools', 'block_image_drag', 'block_text_drag', 'copy_contacts', 'copy_selectors', 'blur_on_capture', 'blur_on_capture_when', 'blur_on_capture_scope', 'copy_mode', 'attribution_min_chars', 'print_mode', 'exempt_cap', 'show_message', 'message', 'block_framing', 'tdm_reservation', 'tdm_policy_url', 'user_mark', 'user_mark_show', 'user_mark_guests', 'user_mark_opacity', 'text_trace', 'rate_limit_account', 'shared_alert', 'shared_ips', 'shared_logout' ),
 			'bots'    => array( 'monitor_mode', 'block_bots', 'block_empty_ua', 'block_fake_crawlers', 'require_browser_headers', 'block_headless', 'trap_enabled', 'probe_ban', 'block_http_libs', 'block_archivers', 'block_seo_crawlers', 'block_tech_profilers', 'block_ip_host', 'ipv6_wide', 'bot_list', 'allow_list', 'allow_ips', 'allow_ai_search', 'verify_ai_bots', 'robots_ai_block', 'content_signal', 'block_ips', 'block_referrers', 'block_user_enum', 'block_author_archives', 'rate_limit', 'rate_limit_search', 'rate_limit_rest', 'rate_limit_404', 'rate_limit_sitemap', 'human_check', 'rate_limit_unverified', 'challenge', 'challenge_level', 'challenge_exclude', 'geo_db', 'countries_block', 'countries_strict', 'rate_limit_country', 'rate_limit_datacenter', 'rate_limit_cart', 'rate_limit_coupon', 'reputation', 'rate_limit_lowrep', 'rate_limit_apionly', 'crowdsec_mode', 'crowdsec_url', 'crowdsec_key', 'crowdsec_action', 'rate_limit_crowdsec', 'ban_strikes', 'ban_minutes', 'syslog_bans', 'auto_emergency', 'auto_emergency_mode', 'auto_emergency_min', 'early_mode', 'precheck', 'ip_header', 'trust_cloudflare', 'trust_bunny', 'trust_any_proxy', 'trusted_proxies', 'cdn_secret', 'cdn_only', 'login_limit', 'login_max', 'login_window', 'login_ban_minutes', 'login_user_max', 'login_user_minutes', 'login_user_email', 'login_generic_errors', 'login_slug', 'bunny_import', 'bunny_all_lines', 'bunny_flood_4xx', 'bunny_strikes', 'bunny_rate', 'bunny_login_allow' ),
 			'content' => array( 'rest_hide_content', 'hide_rest_discovery', 'graphql_hide_content', 'feed_mode', 'feed_source_link', 'list_excerpts', 'private_paths', 'private_ips', 'disable_pingback', 'hide_versions', 'hide_fingerprint', 'block_upload_php', 'hotlink_originals' ),
 			'images'  => array( 'watermark_enabled', 'watermark_full', 'watermark_products', 'watermark_image_id', 'watermark_opacity', 'watermark_size', 'watermark_position', 'watermark_min_width' ),
@@ -637,6 +647,24 @@ final class PNCP_Options {
 	}
 
 	/**
+	 * 3.14.4: reads the options that most requests ask for one by one in a single query. Several of them usually do
+	 * not exist (no verification file, a site that was never locked): without a persistent object cache each of those
+	 * is a query of its own on every request. With one, or with APCu (PNCP_Defer::pre_option()), nothing is needed.
+	 * What WordPress has already loaded is left out by WordPress itself.
+	 */
+	public static function prime() {
+		if ( ! function_exists( 'wp_prime_option_caches' ) || '' !== PNCP_Defer::store() ) { // WordPress 6.4+.
+			return;
+		}
+		$names = array( 'pncp_verify_files', 'pncp_ip_lists_cloudflare', 'pncp_ip_lists_bunny', 'pncp_dc_groups', '_transient_pncp_server_outbound', '_transient_timeout_pncp_server_outbound' );
+		if ( ! is_multisite() ) { // On a network Lockdown's state is a network option.
+			$names[] = 'pncp_lockdown';
+			$names[] = 'pncp_lockdown_snap';
+		}
+		wp_prime_option_caches( $names );
+	}
+
+	/**
 	 * Defaults.
 	 *
 	 * @return array<string, mixed>
@@ -673,6 +701,11 @@ final class PNCP_Options {
 			'blur_on_capture'         => 0,
 			// 3.12.5: who gets the blur. "all" is how it always worked; existing sites get it too (new_in_3125()).
 			'blur_on_capture_scope'   => 'all',
+			// 3.15.0: existing sites keep all of these as they were (new_in_3150()); new installs: install_values_3150().
+			'blur_on_capture_when'    => 'away',
+			'user_mark_show'          => 'name',
+			'copy_contacts'           => 0,
+			'copy_selectors'          => '',
 			'show_message'            => 1,
 			'skip_woo_pages'          => 1,
 			'copy_mode'               => 'attribution',
@@ -926,8 +959,34 @@ final class PNCP_Options {
 				'ban_minutes'   => 120,
 			),
 			self::install_values_3121(),
-			self::install_values_31214()
+			self::install_values_31214(),
+			self::install_values_3150()
 		);
+	}
+
+	/**
+	 * 3.15.0: what new installs get: phones, emails and addresses may be copied, the reader's mark (off until turned
+	 * on) shows a code and not the user name, and the blur (off too) comes only after a screenshot shortcut. Sites
+	 * installed before keep what they have.
+	 *
+	 * @return array<string, int|string>
+	 */
+	public static function install_values_3150() {
+		return array(
+			'copy_contacts'        => 1,
+			'user_mark_show'       => 'code',
+			'blur_on_capture_when' => 'keys',
+		);
+	}
+
+	/**
+	 * The settings added in 3.15.0, with the values existing sites get on upgrade: everything as before. Stored on
+	 * upgrade, so an export or a settings list shows them.
+	 *
+	 * @return array<string, int|string>
+	 */
+	public static function new_in_3150() {
+		return array_intersect_key( self::defaults(), array_flip( array( 'copy_contacts', 'copy_selectors', 'user_mark_show', 'blur_on_capture_when' ) ) );
 	}
 
 	/**
@@ -1058,11 +1117,12 @@ final class PNCP_Options {
 		$defaults = self::install_defaults();
 		$out      = array();
 		$sets     = array(
-			// 3.13.0 and 3.12.1: the values sites installed before them have (defaults()), where new installs get others.
+			// 3.15.0, 3.13.0 and 3.12.1: the values sites installed before them have (defaults()), where new installs get others.
+			'3.15.0' => array_intersect_key( self::defaults(), self::install_values_3150() ),
 			'3.13.0' => array_intersect_key( self::defaults(), self::install_values_31214() ),
 			'3.12.1'  => array_intersect_key( self::defaults(), self::install_values_3121() ),
 			// 3.11: the values sites installed before 3.11 have (defaults()), where new installs get others.
-			'3.11'    => array_diff_key( array_intersect_key( self::defaults(), self::install_values() ), self::install_values_3121(), self::install_values_31214() ),
+			'3.11'    => array_diff_key( array_intersect_key( self::defaults(), self::install_values() ), self::install_values_3121(), self::install_values_31214(), self::install_values_3150() ),
 			'3.0'     => self::new_in_300(),
 			'2.9'     => self::new_in_290(),
 			'2.6'     => self::new_in_260(),
@@ -1071,8 +1131,8 @@ final class PNCP_Options {
 		);
 		foreach ( $sets as $since => $values ) {
 			foreach ( $values as $key => $value ) {
-				if ( isset( $out[ $key ] ) && in_array( $out[ $key ]['since'], array( '3.11', '3.12.1', '3.13.0' ), true ) ) {
-					continue; // 3.11, 3.12.1 or 3.13.0 is the version that changed it last.
+				if ( isset( $out[ $key ] ) && in_array( $out[ $key ]['since'], array( '3.11', '3.12.1', '3.13.0', '3.15.0' ), true ) ) {
+					continue; // 3.11, 3.12.1, 3.13.0 or 3.15.0 is the version that changed it last.
 				}
 				if ( isset( $defaults[ $key ] ) && (string) $defaults[ $key ] !== (string) $value ) {
 					$out[ $key ] = array(
@@ -1204,10 +1264,14 @@ final class PNCP_Options {
 	 * always-allowed IP, or an official address of a search engine, an AI search service or a CDN edge (that
 	 * would block every visitor behind it).
 	 *
-	 * @param string $ip IP.
+	 * @param string $ip IP, or an IPv6 network as the temporary blocks name it (ban_network()).
 	 * @return string invalid | local | own | allowed | official, or ''.
 	 */
 	public static function ban_refusal( $ip ) {
+		$net = self::ban_network( $ip );
+		if ( '' !== $net ) {
+			return self::network_refusal( $net );
+		}
 		$ip = PNCP_Ip::normalize( (string) $ip );
 		if ( '' === $ip ) {
 			return 'invalid';
@@ -1223,6 +1287,62 @@ final class PNCP_Options {
 		}
 		if ( PNCP_Bots::is_official_crawler_ip( $ip ) || '' !== PNCP_Ip::official_owner( $ip ) || self::crawler_fallback_ip( $ip ) ) {
 			return 'official';
+		}
+		return '';
+	}
+
+	/**
+	 * 3.14.3: an IPv6 network written as PNCP_Ip::limit_key() writes it (2001:db8:1:2::/64), which is how a
+	 * temporary block of an IPv6 address is stored and listed; '' for anything else.
+	 *
+	 * @param string $value IP or network.
+	 * @return string
+	 */
+	private static function ban_network( $value ) {
+		$parts = explode( '/', trim( (string) $value ), 2 );
+		if ( ! isset( $parts[1] ) || ! ctype_digit( $parts[1] ) ) {
+			return '';
+		}
+		$base = PNCP_Ip::normalize( $parts[0] );
+		$net  = $base . '/' . $parts[1];
+		return false !== strpos( $base, ':' ) && PNCP_Ip::limit_key( $base, (int) $parts[1] ) === $net ? $net : '';
+	}
+
+	/**
+	 * 3.14.3: ban_refusal() for an IPv6 network: refused when any address of it must not be blocked.
+	 *
+	 * @param string $net Network (ban_network()).
+	 * @return string
+	 */
+	private static function network_refusal( $net ) {
+		$base    = strstr( $net, '/', true );
+		$touches = static function ( $ranges ) use ( $net, $base ) {
+			if ( PNCP_Ip::in_any( $base, $ranges ) ) {
+				return true;
+			}
+			foreach ( $ranges as $range ) { // Two networks are one inside the other or apart: the range's own address tells.
+				if ( false !== strpos( (string) $range, ':' ) && PNCP_Ip::in_any( explode( '/', (string) $range, 2 )[0], array( $net ) ) ) {
+					return true;
+				}
+			}
+			return false;
+		};
+		if ( PNCP_Ip::is_private( $base ) || $touches( PNCP_Server_Ips::ips() ) ) {
+			return 'local';
+		}
+		if ( PNCP_Ip::in_any( PNCP_Ip::client_ip(), array( $net ) ) ) {
+			return 'own';
+		}
+		if ( $touches( self::parse_list( self::stored()['allow_ips'] ) ) ) {
+			return 'allowed';
+		}
+		if ( '' !== PNCP_Ip::official_owner( $base ) || self::crawler_fallback_ip( $base ) ) {
+			return 'official';
+		}
+		foreach ( array( 'google', 'bing', 'apple', 'duckduckgo', 'openai_search', 'openai_user', 'perplexity_bot', 'perplexity_user', 'anthropic', 'cloudflare', 'bunny' ) as $list ) {
+			if ( $touches( PNCP_Ip::list_of( $list ) ) ) {
+				return 'official';
+			}
 		}
 		return '';
 	}
@@ -1281,7 +1401,8 @@ final class PNCP_Options {
 		}
 		// Saved as it is checked: "203.0.113.7:443", "[2001:db8::1]" or "::ffff:203.0.113.7" become the plain
 		// address, which the list matches (and keeps on the next save of the Bots tab).
-		$ip     = PNCP_Ip::normalize( $ip );
+		$net    = self::ban_network( $ip ); // 3.14.3: an IPv6 network from "IPs blocked now".
+		$ip     = '' !== $net ? $net : PNCP_Ip::normalize( $ip );
 		$stored = self::stored();
 		$list   = self::parse_list( $stored['block_ips'] );
 		if ( in_array( $ip, $list, true ) ) {
@@ -1307,11 +1428,25 @@ final class PNCP_Options {
 	/**
 	 * Is the IP in "Always blocked IPs"?
 	 *
-	 * @param string $ip IP.
+	 * @param string $ip IP, or an IPv6 network (ban_network()): the whole of it.
 	 * @return bool
 	 */
 	public static function is_blocked_permanently( $ip ) {
-		return PNCP_Ip::in_any( (string) $ip, self::parse_list( self::stored()['block_ips'] ) );
+		$list = self::parse_list( self::stored()['block_ips'] );
+		$net  = self::ban_network( $ip );
+		if ( '' !== $net ) {
+			$first = (string) inet_pton( strstr( $net, '/', true ) );
+			$bits  = (int) substr( strrchr( $net, '/' ), 1 );
+			$last  = (string) inet_ntop( $first | pack( 'H*', str_pad( str_repeat( '0', intdiv( $bits, 4 ) ) . ( $bits % 4 ? dechex( 15 >> ( $bits % 4 ) ) : '' ), 32, 'f' ) ) );
+			$first = (string) inet_ntop( $first );
+			foreach ( $list as $range ) {
+				if ( PNCP_Ip::in_any( $first, array( $range ) ) && PNCP_Ip::in_any( $last, array( $range ) ) ) {
+					return true;
+				}
+			}
+			return false;
+		}
+		return PNCP_Ip::in_any( (string) $ip, $list );
 	}
 
 	/**
@@ -1476,6 +1611,7 @@ final class PNCP_Options {
 					'feed_mode'               => 'excerpt',
 					'require_browser_headers' => 0,
 					'blur_on_capture'         => 0,
+					'block_devtools'          => 0, // 3.14.3: Strict and Maximum turn it on; Balanced left it on after them.
 					// 3.13.0: lists show excerpts (new installs have it on too, install_values_31214()).
 					'list_excerpts'           => 1,
 					'rate_limit'              => 60,
@@ -1732,6 +1868,7 @@ final class PNCP_Options {
 		return array(
 			// 3.6: the reader's mark and the trace are printed into the page; the fingerprint changes its head.
 			'user_mark',
+			'user_mark_show',
 			'user_mark_guests',
 			'user_mark_opacity',
 			'text_trace',
@@ -1750,7 +1887,10 @@ final class PNCP_Options {
 			'block_devtools',
 			'block_image_drag',
 			'block_text_drag',
+			'copy_contacts',
+			'copy_selectors',
 			'blur_on_capture',
+			'blur_on_capture_when',
 			'blur_on_capture_scope',
 			'copy_mode',
 			'attribution_min_chars',
@@ -1996,7 +2136,31 @@ final class PNCP_Options {
 		$clean['message'] = '' === $message || in_array( $message, self::default_messages(), true ) ? '' : mb_substr( $message, 0, 200 );
 
 		foreach ( self::list_keys() as $key ) {
-			$clean[ $key ] = implode( "\n", self::parse_list( isset( $input[ $key ] ) ? (string) $input[ $key ] : '' ) );
+			$raw = isset( $input[ $key ] ) ? (string) $input[ $key ] : '';
+			if ( 'private_paths' === $key ) {
+				// 3.14.3: an address copied from the browser (/%CE%B1%CE%B2/) is kept as letters: sanitize_text_field()
+				// takes the codes out, and the line would protect nothing.
+				$raw = (string) preg_replace_callback(
+					'/(?:%[89A-F][0-9A-F])+/i',
+					static function ( $m ) {
+						$text = rawurldecode( $m[0] );
+						return wp_check_invalid_utf8( $text ) === $text ? $text : $m[0];
+					},
+					$raw
+				);
+			}
+			$clean[ $key ] = implode( "\n", self::parse_list( $raw ) );
+		}
+		// 3.14.3: a line is never cut (an address at its end became another range): one that is too long is not saved.
+		foreach ( array_merge( self::list_keys(), self::ip_list_keys() ) as $key ) {
+			$long = isset( $input[ $key ] ) && self::saved_here( $key, $input ) ? self::long_lines( (string) $input[ $key ] ) : array();
+			if ( $long ) {
+				self::notify(
+					'pncp_' . $key . '_line',
+					/* translators: 1: name of the setting, 2: number of characters, 3: the lines that were not saved */
+					sprintf( __( 'These lines of “%1$s” were not saved, because they are longer than %2$d characters: %3$s.', 'scrapelock' ), PNCP_Setting_Labels::label( $key ), self::MAX_LINE, self::name_lines( $long ) )
+				);
+			}
 		}
 		// 3.5: addresses after "@" that are not IPs are ignored at runtime (split_allow_entry()); the line is saved
 		// as before, and the administrator is told which addresses do nothing.
@@ -2018,6 +2182,18 @@ final class PNCP_Options {
 		if ( $refused && function_exists( 'add_settings_error' ) ) {
 			/* translators: %s: the refused lines */
 			add_settings_error( PNCP_OPTION, 'pncp_private_paths', sprintf( __( 'These private URLs were not saved, because they would block the homepage or every page for all visitors: %s. Use the path of the feed (e.g. /skroutz.xml) or its query (e.g. /?feed=skroutz).', 'scrapelock' ), implode( ', ', $refused ) ) );
+		}
+
+		// 3.15.0: a line that is not one whole CSS selector, or that would allow the whole page, is not saved.
+		$parts   = self::parse_list( $clean['copy_selectors'] );
+		$refused = array_diff( $parts, array_filter( $parts, array( 'PNCP_Frontend', 'allow_selector' ) ) );
+		if ( $refused ) {
+			$clean['copy_selectors'] = implode( "\n", array_diff( $parts, $refused ) );
+			self::notify(
+				'pncp_copy_selectors',
+				/* translators: %s: the refused lines */
+				sprintf( __( 'These lines were not saved, because they are not one simple CSS selector or would leave the whole page free to copy: %s. Write one per line, e.g. .contact-info or #iban.', 'scrapelock' ), self::name_lines( $refused ) )
+			);
 		}
 
 		// 3.5: the lines that are not an IP or a CIDR range are still dropped, but the administrator is told which,
@@ -2097,7 +2273,7 @@ final class PNCP_Options {
 				$value = (string) $stored[ $text_key ];
 				if ( function_exists( 'add_settings_error' ) && isset( $input[ $text_key ] ) && self::saved_here( $text_key, $input ) ) {
 					/* translators: 1: what was typed, 2: why it cannot be used */
-					add_settings_error( PNCP_OPTION, 'pncp_' . $text_key, sprintf( __( 'Stealth: “%1$s” was not saved. %2$s', 'scrapelock' ), $raw, $why ) );
+					add_settings_error( PNCP_OPTION, 'pncp_' . $text_key, sprintf( __( 'Stealth: “%1$s” was not saved. %2$s', 'scrapelock' ), self::display_line( $raw ), $why ) );
 				}
 			}
 			$clean[ $text_key ] = ( 'stealth_base' === $text_key && '' === $value ) ? 'assets' : $value;
@@ -2441,7 +2617,8 @@ final class PNCP_Options {
 	}
 
 	/**
-	 * Line list: no blanks, duplicates or control characters, up to 200 lines of 100 characters.
+	 * Line list: no blanks, duplicates or control characters, up to 200 lines of MAX_LINE characters. 3.14.3: a
+	 * longer line is left out, never cut: "…@203.0.113.0/24" cut one character short is "/2", a far wider range.
 	 *
 	 * @param string $raw Text with one value per line.
 	 * @return string[]
@@ -2461,8 +2638,8 @@ final class PNCP_Options {
 		foreach ( $lines as $line ) {
 			// 3.4.3: sanitize_text_field() keeps control characters other than tabs and line breaks (\x01, \x7f).
 			$line = trim( (string) preg_replace( '/[\x00-\x1F\x7F]+/', '', sanitize_text_field( $line ) ) );
-			if ( '' !== $line ) {
-				$out[ strtolower( $line ) ] = mb_substr( $line, 0, 100 );
+			if ( '' !== $line && mb_strlen( $line ) <= self::MAX_LINE ) {
+				$out[ strtolower( $line ) ] = $line;
 			}
 		}
 		$out = array_slice( array_values( $out ), 0, 200 );
@@ -2471,6 +2648,23 @@ final class PNCP_Options {
 				self::$lists = array();
 			}
 			self::$lists[ $raw ] = $out;
+		}
+		return $out;
+	}
+
+	/**
+	 * 3.14.3: the lines parse_list() leaves out because they are too long.
+	 *
+	 * @param string $raw Text with one value per line.
+	 * @return string[]
+	 */
+	private static function long_lines( $raw ) {
+		$out = array();
+		foreach ( strlen( $raw ) > self::MAX_LINE ? preg_split( '/\r\n|\r|\n/', $raw ) : array() as $line ) {
+			$line = trim( (string) preg_replace( '/[\x00-\x1F\x7F]+/', '', sanitize_text_field( $line ) ) );
+			if ( mb_strlen( $line ) > self::MAX_LINE ) {
+				$out[] = $line;
+			}
 		}
 		return $out;
 	}
@@ -2576,7 +2770,8 @@ final class PNCP_Options {
 	 * @param string $list The sanitized list.
 	 */
 	private static function report_allow_pins( $list ) {
-		$bad = array();
+		$bad  = array();
+		$wide = array();
 		foreach ( self::parse_list( $list ) as $entry ) {
 			$parts = explode( '@', $entry, 2 );
 			if ( ! isset( $parts[1] ) ) {
@@ -2585,6 +2780,8 @@ final class PNCP_Options {
 			foreach ( preg_split( '/[\s,]+/', $parts[1] ) as $range ) {
 				if ( '' !== $range && ! PNCP_Ip::valid_range( $range ) ) {
 					$bad[ $range ] = $range;
+				} elseif ( '' !== $range && self::range_too_wide( $range ) ) {
+					$wide[ $range ] = $range;
 				}
 			}
 		}
@@ -2593,6 +2790,15 @@ final class PNCP_Options {
 				'pncp_allow_list_pins',
 				/* translators: %s: the addresses that are ignored */
 				sprintf( __( 'In “Always allowed User-Agents”, these addresses after “@” are not valid IPs and are ignored: %s. An entry whose addresses are all invalid is never accepted.', 'scrapelock' ), self::name_lines( array_values( $bad ) ) ),
+				'warning'
+			);
+		}
+		if ( $wide ) {
+			// 3.14.3: earlier versions cut a line after 100 characters, which could leave such a range at its end.
+			self::notify(
+				'pncp_allow_list_wide',
+				/* translators: %s: the ranges */
+				sprintf( __( 'In “Always allowed User-Agents”, these ranges after “@” hold a large part of the internet: %s. Check that the line is complete.', 'scrapelock' ), self::name_lines( array_values( $wide ) ) ),
 				'warning'
 			);
 		}

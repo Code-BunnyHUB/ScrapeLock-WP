@@ -1,0 +1,38 @@
+# ScrapeLock test sites. A closed network ("internal"): nothing here can reach a real site.
+# The subnet looks public on purpose: ScrapeLock never checks loopback and private addresses.
+name: scrapelock-test
+networks:
+  net:
+    internal: true
+    ipam: { config: [ { subnet: 45.90.10.0/24 } ] }
+services:
+  db:
+    image: mysql:8.4
+    command: [ "--innodb-flush-log-at-trx-commit=0", "--skip-log-bin", "--innodb-buffer-pool-size=512M" ]
+    environment: { MYSQL_ROOT_PASSWORD: root }
+    tmpfs: [ /var/lib/mysql ]
+    networks: { net: { ipv4_address: 45.90.10.10 } }
+  redis:
+    image: redis:7
+    networks: { net: { ipv4_address: 45.90.10.11 } }
+  php:
+    build: { context: "${SL_CACHE}", dockerfile: "${SL_HERE}/build/Dockerfile", args: { BASE: "wordpress:php8.3-fpm" } }
+    image: sl-php83
+    volumes: [ "${SL_SITES}:/sites", "${SL_CACHE}:/cache:ro", "${SL_REPO}:/repo:ro", "nginx-sl:/etc/nginx/sl" ]
+    networks: { net: { ipv4_address: 45.90.10.12 } }
+  php74:
+    build: { context: "${SL_CACHE}", dockerfile: "${SL_HERE}/build/Dockerfile", args: { BASE: "wordpress:php7.4-fpm" } }
+    image: sl-php74
+    volumes: [ "${SL_SITES}:/sites", "${SL_CACHE}:/cache:ro", "${SL_REPO}:/repo:ro" ]
+    networks: { net: { ipv4_address: 45.90.10.13 } }
+  nginx:
+    image: nginx:stable
+    volumes: [ "${SL_SITES}:/sites:ro", "${SL_HERE}/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro", "nginx-sl:/etc/nginx/sl" ]
+    networks: { net: { ipv4_address: 45.90.10.20, aliases: [ s1.test, s2.test, s3.test, s4.test ] } }
+    depends_on: [ php, php74 ]
+  visitor: # Another address than the server's: the Nginx rules exempt the server itself.
+    image: sl-php83
+    command: [ "sleep", "infinity" ]
+    volumes: [ "${SL_REPO}:/repo:ro" ]
+    networks: { net: { ipv4_address: 45.90.10.50 } }
+volumes: { nginx-sl: {} }

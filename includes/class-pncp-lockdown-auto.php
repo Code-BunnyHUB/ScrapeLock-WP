@@ -194,6 +194,15 @@ final class PNCP_Lockdown_Auto {
 	}
 
 	/**
+	 * 3.14.3: why the automatic lock cannot work here (PNCP_Lockdown::auto_lock() needs the guard file).
+	 *
+	 * @return string
+	 */
+	public static function no_guard_text() {
+		return __( 'The automatic lock is on, but it cannot lock the site: WordPress cannot write the guard file to wp-content/mu-plugins. Let the web server write to that folder, or lock the site by hand.', 'scrapelock' );
+	}
+
+	/**
 	 * The "Lock now" link (admin-post, with the nonce): locking again needs no code.
 	 *
 	 * @return string

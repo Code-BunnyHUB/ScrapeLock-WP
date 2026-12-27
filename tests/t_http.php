@@ -149,7 +149,7 @@ t( 'browser: το script της προστασίας είναι το πρώτο 
 t( 'browser: data-cfasync=false (Rocket Loader) και στα δύο inline scripts (3.4.0)', (bool) preg_match( '/<script[^>]*data-cfasync="false"[^>]*id="pncp-protect-js-before"/', $head ) && (bool) preg_match( '/<script[^>]*data-cfasync="false"[^>]*id="pncp-protect-js-after"/', $head ) );
 t( 'browser: παγίδα στη σελίδα με aria-hidden', false !== strpos( $body, PNCP_Bots::trap_path() ) && false !== strpos( $body, 'aria-hidden="true"' ) );
 // 3.14.1: και inline, γιατί οι βελτιστοποιητές που αφαιρούν «αχρησιμοποίητο» CSS μπορεί να σβήσουν τον κανόνα του <head>.
-t( 'browser: η παγίδα κρύβεται με CSS στο <head> και με inline style (3.14.1)', false !== strpos( $head, '.pncp-hp{position:absolute' ) && (bool) preg_match( '/<a [^>]*style="position:absolute!important;left:-10000px!important;[^"]*"[^>]*class="pncp-hp"/', $body ) );
+t( 'browser: η παγίδα κρύβεται με CSS στο <head>, με hidden και με inline style (3.16.0)', false !== strpos( $head, '.pncp-hp{display:none!important}' ) && (bool) preg_match( '/<div class="pncp-hp" hidden [^>]*style="display:none!important"/', $body ) );
 t( 'browser: τίποτα στο αρχείο', array() === log_reasons(), implode( ',', log_reasons() ) );
 
 /* ---------- Bots ---------- */
@@ -167,7 +167,7 @@ t( 'αρχείο: bot_ua, bot_ua, empty_ua', array( 'bot_ua', 'bot_ua', 'empty_u
 $d = PNCP_Options::defaults();
 t( 'νέα εγκατάσταση: όρια ενεργά (60 / 20 / 60), DevTools ανενεργό', 60 === $d['rate_limit'] && 20 === $d['rate_limit_search'] && 60 === $d['rate_limit_rest'] && 0 === $d['block_devtools'] );
 $p = PNCP_Options::profiles();
-t( 'προφίλ: DevTools μόνο σε Αυστηρό / Μέγιστο', ! isset( $p['balanced']['block_devtools'] ) && 1 === $p['strict']['block_devtools'] && 1 === $p['maximum']['block_devtools'] );
+t( 'προφίλ: DevTools μόνο σε Αυστηρό / Μέγιστο', empty( $p['balanced']['block_devtools'] ) && 1 === $p['strict']['block_devtools'] && 1 === $p['maximum']['block_devtools'] );
 fresh();
 settings( array( 'require_browser_headers' => 1, 'allow_list' => "PriceBot@198.51.100.50, 198.51.100.60/31\nSkroutz\nBadEntry@not-an-ip" ) );
 $pb = array( 'User-Agent' => 'PriceBot/1.0' );
@@ -387,13 +387,13 @@ t( 'παγίδα από prefetch: χωρίς αποκλεισμό', ! PNCP_Log::
 list( $code ) = req( $trap, browser( '203.0.113.31', array( 'Sec-Fetch-Site' => 'same-origin', 'Sec-Fetch-Dest' => 'document' ) ) );
 wp_cache_flush(); PNCP_Log::reset_cache(); // Οι αποκλεισμοί είναι option με autoload: το CLI κρατά ό,τι διάβασε.
 t( 'παγίδα από headless browser στο site: αποκλεισμός', PNCP_Log::is_banned( '203.0.113.31' ) );
-list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome' ) );
+list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome', 'Accept' => 'text/html', 'Accept-Language' => 'el' ) );
 wp_cache_flush(); PNCP_Log::reset_cache();
 t( 'παγίδα από «browser» χωρίς Sec-Fetch (παλιό Safari;): όχι αποκλεισμός την πρώτη φορά', ! PNCP_Log::is_banned( '203.0.113.32' ) );
-list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome' ) );
+list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome', 'Accept' => 'text/html', 'Accept-Language' => 'el' ) );
 wp_cache_flush(); PNCP_Log::reset_cache();
 t( '… ούτε τη δεύτερη φορά', ! PNCP_Log::is_banned( '203.0.113.32' ) );
-list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome' ) );
+list( $code ) = req( $trap, array( 'X-Test-IP' => '203.0.113.32', 'User-Agent' => 'Mozilla/5.0 Chrome', 'Accept' => 'text/html', 'Accept-Language' => 'el' ) );
 list( $code2 ) = req( $url, browser( '203.0.113.32' ) );
 wp_cache_flush(); PNCP_Log::reset_cache();
 t( '… αποκλεισμός την τρίτη φορά και 403 μετά', PNCP_Log::is_banned( '203.0.113.32' ) && 403 === $code2, (string) $code2 );
@@ -1630,14 +1630,27 @@ $pncp_peek = static function ( $minute ) {
 		return self::peek( 'surge', 'site', $minute );
 	} )->bindTo( null, 'PNCP_Bots' )( $minute );
 };
+// A clean start: no count left in this minute by the checks above, and the count not suspended because an earlier
+// write to the database was slow (PNCP_Breaker, 10 minutes: seen on a busy CI machine, where it read 0).
+$pncp_zero = static function ( $minute ) {
+	PNCP_Breaker::reset( 'surge' );
+	$key = ( function ( $minute ) {
+		return self::counter_key( 'surge', 'site', $minute );
+	} )->bindTo( null, 'PNCP_Bots' )( $minute );
+	PNCP_Log::kv_delete( $key );
+	delete_transient( $key );
+	wp_cache_flush();
+};
 settings( array( 'auto_emergency' => 0, 'rate_limit' => 0 ) );
 same_minute();
 $pncp_min = (int) floor( time() / 60 );
+$pncp_zero( $pncp_min );
 req( $url, browser( '192.0.2.230' ) );
 t( 'αυτόματο Emergency κλειστό: καμία μέτρηση (κανένα επιπλέον γράψιμο)', 0 === $pncp_peek( $pncp_min ) );
 settings( array( 'auto_emergency' => 1, 'auto_emergency_min' => 100000 ) );
 same_minute();
 $pncp_min = (int) floor( time() / 60 );
+$pncp_zero( $pncp_min );
 foreach ( array( '192.0.2.231', '192.0.2.232', '192.0.2.233' ) as $pncp_ip ) {
 	req( $url, browser( $pncp_ip, array( 'X-Test-Surge-Exact' => '1' ) ) );
 }

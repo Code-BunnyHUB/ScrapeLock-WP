@@ -8,7 +8,8 @@
  * signature) continues where the last run stopped, a rotated file is finished from "<path>.1" (or "<path>.1.gz"
  * with zlib) before the new file is read from its start, and each run stops at a time, byte and line budget.
  * The path must be absolute, without "..", stream wrappers or a hidden file name, named like an access log, and
- * allowed by open_basedir (also where a symlink points to).
+ * allowed by open_basedir (also where a symlink points to). 3.14.3: a line whose virtual host is another site is
+ * read past, never stored: such a log is shared by several sites of the server.
  *
  * @package ScrapeLock
  */
@@ -108,6 +109,8 @@ final class PNCP_Traffic_Log {
 			'unreadable'     => __( 'PHP cannot read this file (it does not exist, or its permissions do not allow the web server user to read it).', 'scrapelock' ),
 			'not_access_log' => __( 'This does not look like an access log: the name must end in .log or contain "access", and its lines must be in the Nginx / Apache "combined" format.', 'scrapelock' ),
 			'read_error'     => __( 'The access log could not be read.', 'scrapelock' ),
+			/* translators: %s: host names of this site */
+			'other_sites'    => sprintf( __( 'The lines read are all of other sites (each line starts with the name of its site), so none of them is stored. Only the lines of %s are: choose the log of this site.', 'scrapelock' ), implode( ', ', PNCP_Edge::site_hosts() ) ),
 			'ok'             => __( 'The access log can be read.', 'scrapelock' ),
 		);
 		return isset( $texts[ $code ] ) ? $texts[ $code ] : (string) $code;
@@ -167,9 +170,10 @@ final class PNCP_Traffic_Log {
 	 * "Test this path": may it be read, can it be read, and do its last lines read as an access log?
 	 *
 	 * @param string $path Path.
-	 * @return array{code:string, lines:int, parsed:int, sample:array<string, mixed>|null} code: not_set |
-	 *         not_absolute | not_allowed | unreadable | not_access_log | ok; lines: lines looked at (the last 64 KB);
-	 *         parsed: how many of them read as access log lines; sample: the last one, parsed.
+	 * @return array{code:string, lines:int, parsed:int, sample:array<string, mixed>|null, named:bool} code: not_set |
+	 *         not_absolute | not_allowed | unreadable | not_access_log | other_sites | ok; lines: lines looked at (the
+	 *         last 64 KB); parsed: how many of them read as access log lines; sample: the last one of this site, parsed;
+	 *         named: some lines name this site.
 	 */
 	public static function test_path( $path ) {
 		$out  = array(
@@ -177,6 +181,7 @@ final class PNCP_Traffic_Log {
 			'lines'  => 0,
 			'parsed' => 0,
 			'sample' => null,
+			'named'  => false,
 		);
 		$path = trim( (string) $path );
 		$why  = self::path_refusal( $path );
@@ -202,7 +207,8 @@ final class PNCP_Traffic_Log {
 		if ( $from > 0 ) {
 			array_shift( $lines ); // Cut in the middle.
 		}
-		$s = PNCP_Options::get();
+		$s   = PNCP_Options::get();
+		$own = 0;
 		foreach ( $lines as $line ) {
 			if ( '' === trim( $line ) ) {
 				continue;
@@ -211,14 +217,64 @@ final class PNCP_Traffic_Log {
 			$row = self::parse_line( $line, $s );
 			if ( $row ) {
 				++$out['parsed'];
-				$out['sample'] = $row;
+				$whose = self::whose( $row['vhost'] );
+				if ( 'other' !== $whose ) {
+					++$own;
+					$out['named'] = $out['named'] || 'own' === $whose;
+					$out['sample'] = $row;
+				}
 			}
 		}
 		if ( is_array( $out['sample'] ) && isset( $out['sample']['ip'] ) ) {
 			$out['sample']['ip'] = PNCP_Traffic::shown_ip( (string) $out['sample']['ip'] ); // As the record would hold it.
 		}
-		$out['code'] = $out['lines'] > 0 && 0 === $out['parsed'] ? 'not_access_log' : 'ok';
+		$out['code'] = $out['lines'] > 0 && 0 === $out['parsed'] ? 'not_access_log' : ( $out['parsed'] > 0 && 0 === $own ? 'other_sites' : 'ok' );
 		return $out;
+	}
+
+	/**
+	 * 3.14.3: whose line it is, by the virtual host in front of it: 'own', 'other', or '' when it says nothing (no
+	 * name, an IP, or a name without a dot such as "localhost" or "_"). With or without "www.", any port.
+	 *
+	 * @param string $vhost What stands in front of the address ('' = nothing).
+	 * @return string
+	 */
+	private static function whose( $vhost ) {
+		$name = self::bare_host( preg_replace( '#:\d*$#', '', (string) $vhost ) );
+		if ( in_array( $name, array_map( array( __CLASS__, 'bare_host' ), PNCP_Edge::site_hosts() ), true ) ) {
+			return 'own';
+		}
+		return preg_match( '#^(?:[a-z0-9_-]+\.)+[a-z][a-z0-9-]*$#', $name ) ? 'other' : '';
+	}
+
+	/**
+	 * A host name in lower case, without "www." and a final dot.
+	 *
+	 * @param string $host Host.
+	 * @return string
+	 */
+	private static function bare_host( $host ) {
+		return (string) preg_replace( '#^www\.#', '', rtrim( strtolower( (string) $host ), '.' ) );
+	}
+
+	/**
+	 * 3.14.3: the warning that a log may hold the requests of other sites too, when nothing tells whose they are:
+	 * neither the lines (a virtual host) nor the path (this site's host name). '' when something does.
+	 *
+	 * @param string               $path Path.
+	 * @param array<string, mixed> $test test_path() of it.
+	 * @return string
+	 */
+	public static function shared_note( $path, $test ) {
+		if ( ! isset( $test['code'] ) || 'ok' !== $test['code'] || ! empty( $test['named'] ) ) {
+			return '';
+		}
+		foreach ( PNCP_Edge::site_hosts() as $host ) {
+			if ( false !== stripos( (string) $path, self::bare_host( $host ) ) ) {
+				return '';
+			}
+		}
+		return __( 'If this server also runs other sites, this log may hold their requests and visitors too, and its lines do not say which site they are for. Then use a log of this site only.', 'scrapelock' );
 	}
 
 	/**
@@ -263,6 +319,7 @@ final class PNCP_Traffic_Log {
 		$rest = (string) $m[9]; // Unmatched optional groups are '' (the last group always matches).
 		$s    = null === $s ? PNCP_Options::get() : $s;
 		return array(
+			'vhost'   => (string) $m[1],
 			'ts'      => $time->getTimestamp(),
 			'ip'      => self::client( $peer, self::forwarded( $rest ), $s ),
 			'method'  => $method,
@@ -419,7 +476,7 @@ final class PNCP_Traffic_Log {
 	 * are kept in PNCP_Traffic::STATE ("server").
 	 *
 	 * @param float $deadline microtime( true ) to stop at.
-	 * @return array{lines:int, stored:int, error:string} error: a code of test_path(), or read_error.
+	 * @return array{lines:int, stored:int, error:string} error: a code of test_path(), read_error or other_sites.
 	 */
 	public static function run( $deadline ) {
 		$path   = PNCP_Traffic::settings()['log_path'];
@@ -430,6 +487,7 @@ final class PNCP_Traffic_Log {
 			'stored' => 0,
 			'error'  => '',
 		);
+		$own    = 0;
 		$why    = self::path_refusal( $path );
 		$st     = '' === $why ? self::stat( $path ) : null;
 		if ( '' === $why && ( null === $st || ! @is_readable( $path ) ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- open_basedir warnings.
@@ -439,8 +497,7 @@ final class PNCP_Traffic_Log {
 			$result['error']    = $why;
 			$cursor['error']    = $why;
 			$cursor['last_run'] = time();
-			$state['server']    = $cursor;
-			PNCP_Traffic::save_state( $state );
+			PNCP_Traffic::update_state( array( 'server' => $cursor ) );
 			return $result;
 		}
 		/**
@@ -472,6 +529,20 @@ final class PNCP_Traffic_Log {
 				$read              = self::read( $old['path'], $old['gz'], (int) $cursor['offset'], $budget, $s );
 				$result['lines']  += $read['lines'];
 				$result['stored'] += $read['stored'];
+				$own              += $read['own'];
+				if ( $read['more'] ) {
+					// 3.14.3: the budget ended inside the old file: the cursor stays in it, and the next run goes on
+					// from there before it opens the new one.
+					$cursor['offset']   = $read['offset'];
+					$cursor['last_run'] = time();
+					$cursor['last_ok']  = time();
+					$cursor['error']    = '';
+					$cursor['lines']    = $result['lines'];
+					$cursor['own']      = $own > 0 || ! empty( $cursor['own'] );
+					PNCP_Traffic::flush();
+					PNCP_Traffic::update_state( array( 'server' => $cursor ) );
+					return $result;
+				}
 			}
 			$offset = 0;
 		} elseif ( $same ) {
@@ -486,6 +557,11 @@ final class PNCP_Traffic_Log {
 		}
 		$result['lines']  += $read['lines'];
 		$result['stored'] += $read['stored'];
+		// 3.14.3: a line of this site was seen in this log (now or before): then a run without one is a quiet moment.
+		$own = $own + $read['own'] > 0 || ( isset( $cursor['path'] ) && $cursor['path'] === $path && ! empty( $cursor['own'] ) );
+		if ( '' === $result['error'] && ! $own && $read['others'] > 0 ) {
+			$result['error'] = 'other_sites';
+		}
 		$cursor = array(
 			'path'     => $path,
 			'dev'      => $st['dev'],
@@ -496,11 +572,10 @@ final class PNCP_Traffic_Log {
 			'last_ok'  => '' === $result['error'] ? time() : ( isset( $cursor['last_ok'] ) ? (int) $cursor['last_ok'] : 0 ),
 			'error'    => $result['error'],
 			'lines'    => $result['lines'],
+			'own'      => $own,
 		);
 		PNCP_Traffic::flush();
-		$state           = PNCP_Traffic::state();
-		$state['server'] = $cursor;
-		PNCP_Traffic::save_state( $state );
+		PNCP_Traffic::update_state( array( 'server' => $cursor ) );
 		return $result;
 	}
 
@@ -542,13 +617,18 @@ final class PNCP_Traffic_Log {
 	 * @param int                                        $offset Byte offset (of the uncompressed data).
 	 * @param array{bytes:int, lines:int, deadline:float} $budget Budget, used up in place.
 	 * @param array<string, mixed>                       $s      Settings.
-	 * @return array{offset:int|null, lines:int, stored:int} offset: where the next run starts (null = not opened).
+	 * @return array{offset:int|null, lines:int, stored:int, own:int, others:int, more:bool} offset: where the next run
+	 *         starts (null = not opened); own, others: requests of this site and of other sites; more: stopped by the
+	 *         budget, not by the end of the file.
 	 */
 	private static function read( $path, $gz, $offset, &$budget, $s ) {
 		$out = array(
 			'offset' => null,
 			'lines'  => 0,
 			'stored' => 0,
+			'own'    => 0,
+			'others' => 0,
+			'more'   => false,
 		);
 		$fh  = $gz ? @gzopen( $path, 'rb' ) : @fopen( $path, 'rb' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- A local log file, read only.
 		if ( ! $fh ) {
@@ -574,7 +654,12 @@ final class PNCP_Traffic_Log {
 				}
 			}
 		}
-		while ( $budget['bytes'] > 0 && $budget['lines'] > 0 && microtime( true ) < $budget['deadline'] ) {
+		while ( true ) {
+			// 3.14.3: also at the most rows a run stores: the lines past it were read and lost.
+			if ( $budget['bytes'] <= 0 || $budget['lines'] <= 0 || microtime( true ) >= $budget['deadline'] || PNCP_Traffic::run_full( 'server' ) ) {
+				$out['more'] = true;
+				break;
+			}
 			$line = $gz ? gzgets( $fh, self::MAX_LINE + 2 ) : fgets( $fh, self::MAX_LINE + 2 );
 			if ( ! is_string( $line ) || '' === $line ) {
 				break;
@@ -597,7 +682,15 @@ final class PNCP_Traffic_Log {
 			$budget['lines']   -= 1;
 			$out['lines']      += 1;
 			$row                = self::parse_line( $line, $s );
-			if ( $row && PNCP_Traffic::ingest( $row, 'server' ) ) {
+			if ( ! $row ) {
+				continue;
+			}
+			if ( 'other' === self::whose( $row['vhost'] ) ) {
+				++$out['others'];
+				continue;
+			}
+			++$out['own'];
+			if ( PNCP_Traffic::ingest( $row, 'server' ) ) {
 				++$out['stored'];
 			}
 		}
