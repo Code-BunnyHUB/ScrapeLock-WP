@@ -40,6 +40,9 @@ final class PNCP_Abilities {
 	 * The abilities.
 	 */
 	public static function register() {
+		if ( ! function_exists( 'wp_register_ability' ) ) { // WordPress 6.9+.
+			return;
+		}
 		$ip_schema = array(
 			'type'        => 'string',
 			'description' => __( 'IPv4 or IPv6 address. An IPv6 address counts as its /64 network.', 'scrapelock' ),

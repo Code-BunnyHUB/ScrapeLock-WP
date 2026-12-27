@@ -496,7 +496,7 @@ final class PNCP_Copyfind {
 		// 3.14.3: first the posts without a fingerprint of this version, wherever they are; then, among the first
 		// posts, those changed without save_post.
 		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery -- Only placeholders are interpolated; wp-admin or WP-CLI, on demand.
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- Only placeholders are interpolated; wp-admin or WP-CLI, on demand.
 		$new = $wpdb->get_col( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = %s AND m.meta_value LIKE %s WHERE p.post_type IN ($in) AND p.post_status = 'publish' AND p.post_password = '' AND m.meta_id IS NULL ORDER BY p.ID ASC LIMIT %d", array_merge( array( self::META, '%' . $wpdb->esc_like( 's:1:"v";i:' . self::VERSION . ';' ) . '%' ), $types, array( $limit ) ) ) );
 		foreach ( array_unique( array_merge( array_map( 'intval', $new ), self::post_ids( 0, $limit * 5 ) ) ) as $id ) {
 			$post = get_post( $id );
@@ -531,7 +531,7 @@ final class PNCP_Copyfind {
 		// 3.14.3: straight from $after: reading pages from the first post stopped at 5000 posts, so newer ones were
 		// never searched.
 		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery -- Only placeholders are interpolated; wp-admin, cron or WP-CLI.
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- Only placeholders are interpolated; wp-admin, cron or WP-CLI.
 		$ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type IN ($in) AND post_status = 'publish' AND post_password = '' AND ID > %d ORDER BY ID ASC LIMIT %d", array_merge( $types, array( (int) $after, max( 1, (int) $number ) ) ) ) ) );
 		update_meta_cache( 'post', $ids );
 		return $ids;
@@ -552,7 +552,7 @@ final class PNCP_Copyfind {
 			return array();
 		}
 		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery -- Only placeholders are interpolated; on the owner's click.
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- Only placeholders are interpolated; on the owner's click.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT m.post_id, m.meta_value FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND m.post_id > %d AND p.post_type IN ($in) AND p.post_status = 'publish' ORDER BY m.post_id ASC LIMIT %d", array_merge( array( self::META, (int) $after ), $types, array( (int) $number ) ) ), ARRAY_A );
 		$out  = array();
 		foreach ( (array) $rows as $row ) {
