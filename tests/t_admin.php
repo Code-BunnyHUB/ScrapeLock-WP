@@ -173,6 +173,7 @@ foreach ( array( 'strict', 'maximum', 'balanced' ) as $profile ) {
 t( 'προφίλ: δεν αγγίζει λίστες και feeds', '/skroutz.xml' === PNCP_Options::stored()['private_paths'] );
 
 /* ---------- Token ---------- */
+http( '/wp-admin/admin-post.php', array( 'action' => 'pncp_token', 'op' => 'rotate', 'grace' => '0', '_wpnonce' => wp_create_nonce( 'pncp_token' ) ) ); // There is one already, for "the previous token" below.
 list( $code, , $loc ) = http(
 	'/wp-admin/admin-post.php',
 	array(
@@ -236,6 +237,11 @@ t( 'Bingbot από τη λίστα: επαληθευμένο', PNCP_Bots::is_ver
 /* ---------- Εργαλείο εικόνων (AJAX) ---------- */
 list( $code, $body ) = http( '/wp-admin/admin-ajax.php', array( 'action' => 'pncp_wm_batch', 'nonce' => 'bad', 'mode' => 'remove' ) );
 t( 'εργαλείο: λάθος nonce 403', 403 === $code, (string) $code );
+// Τέσσερις δικές της εικόνες (οι παρτίδες είναι των 3), ώστε να μη χρειάζονται όσες αφήνει το t_watermark.
+$own_images = array();
+for ( $i = 1; $i <= 4; $i++ ) {
+	$own_images[] = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg', 'post_title' => 't_admin ' . $i, 'post_status' => 'inherit' ) );
+}
 $cursor = 0;
 $loops  = 0;
 do {
@@ -251,6 +257,9 @@ list( , $body ) = http( '/wp-admin/admin-ajax.php', array( 'action' => 'pncp_wm_
 $json = json_decode( $body, true );
 t( 'εργαλείο: μετά από διακοπή συνεχίζει από εκεί που σταμάτησε', $json['data']['cursor'] > 5 );
 delete_option( 'pncp_wm_cursor_remove' );
+foreach ( $own_images as $id ) {
+	wp_delete_attachment( $id, true );
+}
 
 /* ---------- Κανόνες server ---------- */
 $nginx = PNCP_Rules::nginx();

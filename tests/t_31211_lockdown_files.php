@@ -366,7 +366,8 @@ if ( ! PNCP_Seal::can_write_guard() ) {
 	t( 'A ο φύλακας μέσω HTTP: κενή απάντηση (ABSPATH)', '' === trim( $pncp_b ), $pncp_c . ' ' . substr( $pncp_b, 0, 80 ) );
 	list( $pncp_c ) = http( '/' );
 	t( 'A το site απαντά κλειδωμένο με τον στατικό φύλακα', 200 === $pncp_c, (string) $pncp_c );
-	t( 'A ο έλεγχος ακεραιότητας: ο φύλακας γνήσιος', PNCP_Seal::guard_genuine() );
+	fresh(); // The integrity check is a request of its own: it reads the lock after the requests above, not from before them.
+	t( 'A ο έλεγχος ακεραιότητας: ο φύλακας γνήσιος', PNCP_Seal::guard_genuine(), wp_json_encode( array( PNCP_Lockdown::state(), PNCP_Lockdown::tampered(), PNCP_Seal::read_guard_data() ) ) );
 
 	/* ---------- B. Ο φύλακας μόνος του ---------- */
 

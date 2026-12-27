@@ -44,6 +44,7 @@ function reread() {
 	wp_cache_delete( PNCP_OPTION, 'options' );
 	wp_cache_delete( 'alloptions', 'options' );
 	wp_cache_delete( PNCP_Settings_Io::BACKUPS, 'options' );
+	wp_cache_delete( 'notoptions', 'options' ); // The site may have had no earlier version yet.
 	PNCP_Options::flush();
 	return PNCP_Options::stored();
 }
