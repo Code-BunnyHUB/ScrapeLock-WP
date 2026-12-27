@@ -399,8 +399,8 @@ foreach ( array( 'apcu', 'redis', 'files' ) as $mode ) {
 		t( 'apcu: a minute later, after the scheduled event, still no database query of ScrapeLock', array() === $later, count( $later ) . ': ' . implode( ' | ', array_slice( $later, 0, 3 ) ) );
 	}
 	$php_log = (string) @file_get_contents( "$tmp/logs/php-$mode.log" );
-	// Not the ones of the SQLite drop-in (wp-content/db.php): two first requests that add the same new row at once.
-	$php_log = implode( "\n", preg_grep( '#PHP .*/wp-content/db\.php on line#', explode( "\n", $php_log ), PREG_GREP_INVERT ) );
+	// Not WordPress's own warning that it cannot reach wordpress.org (the tests have no network there).
+	$php_log = implode( "\n", preg_grep( '#PHP Warning:\s+wp_(version_check|update_plugins|update_themes)\(\)#', explode( "\n", $php_log ), PREG_GREP_INVERT ) );
 	t( "$mode: no PHP warning, notice or error", ! preg_match( '/PHP (Warning|Notice|Deprecated|Fatal).*/', $php_log, $m ), $m ? substr( $m[0], 0, 600 ) : '' );
 	stop_stack( $stack );
 	$procs = array();
